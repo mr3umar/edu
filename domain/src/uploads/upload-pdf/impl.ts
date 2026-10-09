@@ -24,37 +24,37 @@ export const createService = (
         processPdf: Service<ProcessPdf>
     },
 ) =>
-    createBaseService<Def>(serviceName, ["fileId", "fileName", "fileSize"], async (params, scope, errorout, warn) => {
+    createBaseService<Def>(serviceName, ["uploadUid", "fileName", "fileSize"], async (params, scope, errorout, warn) => {
 
         console.log(params.chunkIndex, params.completed, ">>>>")
-        if(params.chunkIndex === 0) {
-            const data: UploadE['data'] = {
-                fileName: params.fileName,
-                size: params.fileName,
-            };
+        // if(params.chunkIndex === 0) {
+        //     const data: UploadE['data'] = {
+        //         fileName: params.fileName,
+        //         size: params.fileName,
+        //     };
 
-            await depends.tajData.createItem(
-                {
-                    pk: {
-                        cid: DATA_SCHEMA.collections.uploads,
-                        id: params.fileId
-                    },
-                    data,
-                },
-                scope,
-            );
-        }
+        //     await depends.tajData.createItem(
+        //         {
+        //             pk: {
+        //                 cid: DATA_SCHEMA.collections.uploads,
+        //                 id: params.fileId
+        //             },
+        //             data,
+        //         },
+        //         scope,
+        //     );
+        // }
 
         if(!params.completed) {
-            await context.appendFile(scope, "pdf", params.fileId, params.fileName, params.fileSize, false, params.chunkIndex!, params.chunk)
+            await context.appendFile(scope, "pdf", params.uploadUid, params.fileName, params.fileSize, false, params.chunkIndex!, params.chunk)
         }
         
         if(params.completed) {
 
-            await context.appendFile(scope, "pdf", params.fileId, params.fileName, params.fileSize, true)
+            await context.appendFile(scope, "pdf", params.uploadUid, params.fileName, params.fileSize, true)
 
             const bookUid = (await depends.createBook({
-                id: params.fileId,
+                id: params.uploadUid,
                 title: params.fileName,
             }, scope)).data.uid
 
@@ -62,7 +62,7 @@ export const createService = (
                 aPK: UID_SCHEMA.books.parse(bookUid),
                 bPK: {
                     cid: DATA_SCHEMA.collections.uploads,
-                    id: params.fileId,
+                    id: params.uploadUid,
                 },
                 linkId: DATA_SCHEMA.links.book_pdf,
                 aKey: UploadLinkKeys.book,
@@ -72,14 +72,14 @@ export const createService = (
 
             // await depends.processPdf({
             //     bookUid,
-            //     uploadUid: params.fileId,
+            //     uploadUid: params.uploadUid,
             // }, scope)
 
-            await context.pdfToImages(scope, params.fileId)
+            await context.pdfToImages(scope, params.uploadUid)
 
             return {
                 progressPercent: 100,
-                uploadUid: params.fileId,
+                uploadUid: params.uploadUid,
                 bookUid,
             };
         }

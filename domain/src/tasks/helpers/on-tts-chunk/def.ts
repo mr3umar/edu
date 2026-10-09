@@ -4,8 +4,8 @@ export type Def = {
     Params: {
         taskUid: string, 
         chunkIndex: number, 
-        chunk?: Buffer<ArrayBuffer>
-        completed?: boolean
+        chunk: Buffer<ArrayBuffer>
+        // completed?: boolean
     };
     Data: {
     };

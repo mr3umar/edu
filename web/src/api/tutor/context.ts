@@ -28,6 +28,10 @@ export type TutorContextType = {
   // Pause / resume the answer that's playing, here and on the backend.
   pauseRequest: () => Promise<void>,
   resumeRequest: () => Promise<void>,
+  // Leaving the conversation (switching to another, or starting a new one):
+  // stops its answer, here and on the backend, and clears what it left in
+  // the panel (board, caption, options, tasks).
+  resetTutor: () => void,
 };
 
 export const TutorContext =

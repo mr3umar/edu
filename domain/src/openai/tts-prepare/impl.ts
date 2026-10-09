@@ -1,11 +1,13 @@
 import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
 import { Context } from '../../context.js';
-import { TextStepsInput, TTSPrepareInput } from '../../entities/Task.js';
+import { TextStepOutput, TextStepsInput, TTSPrepareInput } from '../../entities/Task.js';
 import { CreateUsage } from '../../usage/create/index.js';
 import { GetTask } from '../../tasks/get/index.js';
 import { Def, serviceName } from './def.js';
 import { PROMPT_NORMALIZE_TEXT } from '../../prompts/normalize-text.js';
 import { calculateCost } from '../../functions/pricing.js';
+import { findTaskPath } from '../../functions/find-task-path.js';
+import { ProcessTextStep } from '../../tasks/index.js';
 
 interface PendingToolCall {
     id: string;
@@ -25,9 +27,14 @@ export const createService = (
 ) =>
     createBaseService<Def>(serviceName, ['taskUid'], async (params, scope, errorout, warn) => {
 
-        const task = (await depends.getTask({ uid: params.taskUid }, scope)).data.task
-
+        const {task, taskGroup} = (await depends.getTask({ uid: params.taskUid, include: ["taskGroup"] }, scope)).data
         const input = task.input as TTSPrepareInput
+        
+        const paths = findTaskPath(task, taskGroup?.tasks!);
+        const stepProcessingTask = paths.flat().find(t => t.type == "step-processing")
+
+        const stepProcessingOutput = stepProcessingTask!.output as TextStepOutput
+        const line = stepProcessingOutput.processedLines.find(l => l.lineId == input.lineId)
 
         // const model = 'gpt-5.4-mini-2026-03-17'
         const model = 'gpt-5.6-luna'
@@ -41,7 +48,7 @@ export const createService = (
                 { role: 'system', content: PROMPT_NORMALIZE_TEXT },
                 {
                     role: 'user',
-                    content: input.text
+                    content: line?.textToSay!
                 }
             ],
             // max_completion_tokens: 300,

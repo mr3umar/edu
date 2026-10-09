@@ -1,7 +1,7 @@
 import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
 import { Context } from '../../../context.js';
-import { TTSInput } from '../../../entities/Task.js';
+import { PreTTSInput, TTSInput } from '../../../entities/Task.js';
 import { CreateTask } from '../../create/index.js';
 import { GetTask } from '../../get/index.js';
 import { PreTTS } from '../../pre-tts/index.js';
@@ -32,6 +32,7 @@ export const createService = (
         createBaseService<Def>(serviceName, ["taskUid"], async (params, scope, errorout, warn) => {
                 
                 const task = (await depends.getTask({uid: params.taskUid}, scope)).data.task
+                const input = task.input as PreTTSInput
 
                 const {output} = (
                         await depends.preTTS({
@@ -39,6 +40,7 @@ export const createService = (
                         }, scope)).data
 
                 const nextInput: TTSInput = {
+                        lineId: input.lineId,
                         text: output.text,
                 }
                 const taskRes = (await depends.createTask({

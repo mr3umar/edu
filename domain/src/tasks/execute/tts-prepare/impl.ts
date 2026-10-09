@@ -1,7 +1,7 @@
 import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
 import { Context } from '../../../context.js';
-import { PreTTSInput, TextStepInput } from '../../../entities/Task.js';
+import { PreTTSInput, TextStepInput, TTSPrepareInput } from '../../../entities/Task.js';
 import { findTaskPath } from '../../../functions/find-task-path.js';
 import { CreateTask } from '../../create/index.js';
 import { GetTask } from '../../get/index.js';
@@ -34,8 +34,7 @@ export const createService = (
 
                 const {task, taskGroup} = (await depends.getTask({ uid: params.taskUid, include: ["taskGroup"] }, scope)).data
 
-                const input = task.input! as TextStepInput
-
+                const input = task.input! as TTSPrepareInput
                 
             // const input = task.input as TTSPrepareInput
             const paths = findTaskPath(task, taskGroup?.tasks!)
@@ -48,7 +47,7 @@ export const createService = (
                 }, scope)).data
 
             const nextInput: PreTTSInput = {
-                    text: output.text,
+                    lineId: input.lineId,
             }
             const taskRes = (await depends.createTask({
                         taskGroupUid: task.taskGroupUid,

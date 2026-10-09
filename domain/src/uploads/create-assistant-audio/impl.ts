@@ -4,6 +4,7 @@ import { DATA_SCHEMA, UID_SCHEMA } from '../../config.js';
 import { BookE } from '../../entities/Book.js';
 import { Def, serviceName } from './def.js';
 import { PageE } from '../../entities/Page.js';
+import { UploadE } from '../../entities/Upload.js';
 
 export const createService = (
     context: {},
@@ -16,29 +17,26 @@ export const createService = (
         };
     },
 ) =>
-    createBaseService<Def>(serviceName, ["bookUid", "fileSize", "height", "index", "width"], async (params, scope, errorout, warn) => {
-        const data: PageE['data'] = {
-            width: params.width,
-            height: params.height,
-            fileSize: params.fileSize,
-            pageNumber: params.pageNumber,
+    createBaseService<Def>(serviceName, [], async (params, scope, errorout, warn) => {
+        
+        const data: UploadE['data'] = {
+            fileName: params.fileName,
+            type: "assistant-audio",
+            size: params.fileSize,
         };
 
-        const {pk} = UID_SCHEMA.books.generate()
+        const {pk} = UID_SCHEMA.uploads.generate()
 
         await depends.tajData.createItem(
             {
-                pk: {
-                    cid: DATA_SCHEMA.collections.pages,
-                    id: String(params.index),
-                    parent: UID_SCHEMA.books.parse(params.bookUid),
-                },
+                pk,
                 data,
             },
             scope,
         );
+
         
         return {
-            uid: `${params.bookUid}/${params.index}`,
+            uid: UID_SCHEMA.uploads.toUid(pk),
         };
     });

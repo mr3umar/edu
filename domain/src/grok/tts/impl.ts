@@ -6,7 +6,7 @@ import { CreateUsage } from '../../usage/create/index.js';
 import { GetTask } from '../../tasks/get/index.js';
 import { OnTextStepChunk } from '../../tasks/index.js';
 import { Def, serviceName } from './def.js';
-import { TTSInput } from '../../entities/Task.js';
+import { TTSInput, TTSOutput } from '../../entities/Task.js';
 import { calculateTTSCost } from '../../functions/pricing.js';
 import { OnTTSChunk } from '../../tasks/helpers/on-tts-chunk/index.js';
 
@@ -35,12 +35,16 @@ export const createService = (
 
         const input = task.input as TTSInput
 
+        const chunks: Buffer[] = []
+
         // const streamId = generateStreamId()
 
         try {
             const textToken = input.text;
 
-            if (!textToken.trim()) return { output: {}};
+            if (!textToken.trim()) { 
+                throw new Error("Empty text message")
+             };
 
             console.log(
                 `🗣️ Dispatching line to Grok TTS: "${textToken.trim()}"`
@@ -117,7 +121,7 @@ export const createService = (
             while (true) {
                 if (abortController.signal.aborted) {
                     await reader.cancel();
-                    return { output: {} };
+                    throw new Error(`TTS cancelde`)
                 }
 
                 const { done, value } = await reader.read();
@@ -148,9 +152,11 @@ export const createService = (
 
                     if (abortController.signal.aborted) {
                         await reader.cancel();
-                        return { output: {} };
+                        throw new Error(`TTS cancelde`)
                     }
-                    
+
+                    chunks.push(toSend)
+
                     await depends.onTTSChunk({
                         taskUid: params.taskUid,
                         chunkIndex: chunkSeq,
@@ -173,31 +179,33 @@ export const createService = (
                         usableLength
                     );
 
+                    chunks.push(finalChunk)
 
                     await depends.onTTSChunk({
                         taskUid: params.taskUid,
                         chunkIndex: chunkSeq,
                         chunk: finalChunk,
-                        completed: true
+                        // completed: true
                     }, scope)
                 }
             }
-            else {
-                await depends.onTTSChunk({
-                    taskUid: params.taskUid,
-                    chunkIndex: chunkSeq,
-                    completed: true
-                }, scope)
-            }
+            // else {
+            //     await depends.onTTSChunk({
+            //         taskUid: params.taskUid,
+            //         chunkIndex: chunkSeq,
+            //         completed: true
+            //     }, scope)
+            // }
 
             console.log(`🗣️ Grok TTS generation completed`);
         } catch (err: any) {
             if (err.name !== "AbortError") {
-                console.error("❌ Grok TTS error:", err.message);
+                throw new Error(" Grok TTS error:", err.message);
             }
+            throw err
         }
 
         return {
-            output: {},
+            chunks,
         };
     });

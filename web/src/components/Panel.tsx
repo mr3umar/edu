@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import './Panel.css';
 import { useTutor } from '../api/tutor/hook';
@@ -14,14 +14,30 @@ import AiTasks from './AiTasks';
 import { useApp } from '../App';
 import type { Message, MessageOptionsData } from '../types/book';
 import { onLaserShown, sendText } from '../api/books';
-import { fitFrameToBox, fitToBox } from '../lib/fitToBox';
-import { ArrowLeft, ArrowRight, History, Mic, RotateCcw, RotateCw, WifiOff } from 'lucide-react';
+import { useBoardFit } from '../lib/useBoardFit';
+import { loadStepAudio, meterStepAudio } from '../lib/stepAudio';
+import { useWakeLock } from '../lib/useWakeLock';
+import { Camera, ChevronLeft, ChevronRight, LoaderCircle, Play, Pause, Image as ImageIcon, Mic, Plus, RotateCcw, RotateCw, WifiOff } from 'lucide-react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { requireConnection, useSocketConnected } from '../lib/connection';
 import { SpeedometerIcon } from './icons/SpeedIcons';
+import { ChatIcon } from './icons/ChatIcon';
 import AiDotMatrix from './AiDotMatrix';
 import AiCharacter from './AiCharacter';
 import { AI_ICON_STYLE } from '../config/aiIcon';
 import ConversationHistory, { type HistoryStep } from './ConversationHistory';
+import ConversationList from './ConversationList';
+import ConversationHeader from './ConversationHeader';
+import { tabId, tabPanelId, type ConversationTab } from '../lib/conversationTabs';
+import ConversationFiles from './ConversationFiles';
+import { getConversationUid, resetConversation, subscribeConversation, switchConversation } from '../api/conversation';
+import { requestSent } from '../lib/conversationEvents';
+import { uploadImageToConversation } from '../api/uploadImage';
+import { loadConversationImages, type ChatImage } from '../api/conversationImages';
+import ImageViewer from './ImageViewer';
+import CameraDialog from './CameraDialog';
+import { ApiError, errorMessage } from '../api/rest/apiError';
+import { showMessage } from './ui/message-dialog';
 
 // Sliding between the top and bottom of the screen.
 const PANEL_SLIDE_MS = 350;
@@ -35,10 +51,6 @@ const LASER_CHECKS = 10;
 // theirs (it fades out, resizes and fades in, well within this).
 const USER_RESIZE_MS = 1500;
 
-// How often, and how many times, to re-check a board frame's fonts and images
-// while they load (about 6 seconds in all).
-const FRAME_CHECK_MS = 150;
-const FRAME_CHECKS = 40;
 
 // Whether closed captions are on, remembered between visits.
 const CC_STORAGE_KEY = 'panel-cc';
@@ -81,7 +93,7 @@ const Panel = forwardRef<
   ) => {
 
 
-    const { isBoardOpen, setIsBoardHidden, boardContent, captionText, aiTasks, stopAiTask, dismissAiTask, messages, aiStatus, micStarting, startMic, stopMic, cancelRequest, pauseRequest, resumeRequest } = useTutor()
+    const { isBoardOpen, setIsBoardHidden, boardContent, captionText, aiTasks, stopAiTask, dismissAiTask, messages, aiStatus, micStarting, startMic, stopMic, cancelRequest, pauseRequest, resumeRequest, resetTutor } = useTutor()
     const { mic, playback, micStatus } = useApp()
 
     // Follows the page: the book's language in the reader, the UI language elsewhere.
@@ -100,15 +112,107 @@ const Panel = forwardRef<
 
     const [draft, setDraft] = useState('');
 
+    // Attaching a file to the conversation, from the + in the input. Only
+    // images for now; the menu has room for more kinds.
+    const imageInputRef = useRef<HTMLInputElement>(null);
+    // Taking a photo: phones and tablets open their own camera app from a
+    // file input (`capture`); elsewhere that would only open the file picker,
+    // so the camera opens in a dialog instead.
+    const cameraInputRef = useRef<HTMLInputElement>(null);
+    const [cameraOpen, setCameraOpen] = useState(false);
+    const takePhoto = () => {
+      if (window.matchMedia('(pointer: coarse)').matches) cameraInputRef.current?.click()
+      else setCameraOpen(true)
+    }
+    // How far the upload has got (0–1), while one is going.
+    const [uploadProgress, setUploadProgress] = useState<number>();
+    const uploading = uploadProgress !== undefined;
+
+    // The image viewer, over the page and under the panel: the conversation's
+    // images, at the one being shown. The panel itself is left as it is.
+    const [viewer, setViewer] = useState<{ images: ChatImage[]; index: number }>();
+    const openImages = (images: ChatImage[], index: number) => setViewer({ images, index })
+
+    // An image picked to upload shows straight away, from the device, until
+    // it's uploaded (see uploadImage); its local url is freed once it's
+    // no longer in the viewer.
+    const localImageUrl = useRef<string | undefined>(undefined);
+    useEffect(() => {
+      const url = localImageUrl.current
+      if (url && !viewer?.images.some(image => image.url === url)) {
+        URL.revokeObjectURL(url)
+        localImageUrl.current = undefined
+      }
+    }, [viewer])
+
+    const uploadImage = async (file: File) => {
+      const lang = isEnglish ? 'en' : 'ar'
+      if (!file.type.startsWith('image/')) {
+        void showMessage({
+          tone: 'warning',
+          title: isEnglish ? "That isn't an image" : 'هذا الملف ليس صورة',
+          description: isEnglish ? 'Choose a photo or picture file.' : 'اختر ملف صورة.',
+          actions: [{ id: 'close', label: isEnglish ? 'Close' : 'إغلاق', variant: 'secondary' }],
+        })
+        return
+      }
+      setUploadProgress(0)
+      const localUrl = URL.createObjectURL(file)
+      const local: ChatImage = { key: `local:${localUrl}`, url: localUrl }
+      localImageUrl.current = localUrl
+      setViewer({ images: [local], index: 0 })
+      try {
+        const { uploadUid, conversationUid } = await uploadImageToConversation({ file, language: lang, onProgress: setUploadProgress })
+        // Sent like a message: the conversation view picks it up.
+        requestSent.emit()
+        // Once it's in, the conversation's other images come before it, so
+        // the arrows go back through them. It keeps showing from the device
+        // (no reload), and only if it's still what the viewer shows.
+        void loadConversationImages(conversationUid)
+          .then(images => {
+            const earlier = images.filter(image => image.uploadUid !== uploadUid)
+            setViewer(current => current && current.images.length === 1 && current.images[0] === local
+              ? { images: [...earlier, { ...local, uploadUid }], index: earlier.length }
+              : current)
+          })
+          .catch(() => {
+            // Just this image, then.
+          })
+      } catch (err) {
+        // It wasn't sent, so it isn't in the conversation to show.
+        setViewer(current => (current?.images.includes(local) ? undefined : current))
+        const choice = await showMessage({
+          tone: 'warning',
+          title: isEnglish ? "Couldn't upload the image" : 'تعذّر رفع الصورة',
+          description: errorMessage(err, lang),
+          actions: [
+            { id: 'close', label: isEnglish ? 'Close' : 'إغلاق', variant: 'secondary' },
+            { id: 'retry', label: isEnglish ? 'Try again' : 'حاول مرة أخرى' },
+          ],
+        })
+        if (choice === 'retry') return uploadImage(file)
+      } finally {
+        setUploadProgress(undefined)
+      }
+    }
+
     // Offline, nothing can be asked: the input is disabled and the AI icon
     // says so (tapping it explains why).
     const connected = useSocketConnected()
-    const iconStatus = connected ? aiStatus : "offline"
+    // A step of an earlier answer playing from the step view (see
+    // toggleStepAudio): the tutor is speaking, as far as the icon shows.
+    const stepAudio = useRef<HTMLAudioElement | undefined>(undefined);
+    const stepMeterStop = useRef<(() => void) | undefined>(undefined);
+    const [stepPlaying, setStepPlaying] = useState(false);
+    useWakeLock(stepPlaying)
+    const iconStatus = !connected ? "offline" : stepPlaying ? "speaking" : aiStatus
 
     // The AI icon acts only while there's an answer: cancel it while it's
     // coming, pause it while it plays, resume it while paused.
     const aiAction =
       !connected ? () => { requireConnection() }
+      // Speaking a replayed step: pauses it, as it would the live answer.
+      : stepPlaying ? () => { stepAudio.current?.pause() }
       : aiStatus === "thinking" ? cancelRequest
       : aiStatus === "speaking" ? pauseRequest
       : aiStatus === "paused" ? resumeRequest
@@ -144,37 +248,97 @@ const Panel = forwardRef<
     // laser check after a resize, below).
     const userResizedAt = useRef(-Infinity);
 
-    // What the panel shows: the live tutor (caption, options and board), the
-    // conversation's history in their place, or a step picked from it.
-    const [view, setView] = useState<'live' | 'history' | 'step'>('live');
-    const [historyStep, setHistoryStep] = useState<HistoryStep>();
-    // Bumped each time the history opens, so it loads the latest messages.
+    // What the panel shows: the live tutor (caption, options and board), or,
+    // expanded in their place, the list of conversations or the current one
+    // in tabs (its chat and its files), or one step of it: the step view,
+    // opened from the chat (or by a board from the tutor), with the way back
+    // to the conversation.
+    const [view, setView] = useState<'live' | 'list' | 'conversation' | 'step'>('live');
+    const [tab, setTab] = useState<ConversationTab>('chat');
+    // The step showing in the step view: one picked from the chat, or none
+    // for the live one (what the tutor is explaining now). Both show the
+    // same way; only where they come from differs.
+    const [boardStep, setBoardStep] = useState<HistoryStep>();
+    // The conversation's steps in order (from the chat), for Previous/Next.
+    const [chatSteps, setChatSteps] = useState<HistoryStep[]>([]);
+    // Bumped each time the chat / files / list opens, so it loads afresh.
     const [historyLoadKey, setHistoryLoadKey] = useState(0);
+    const [filesLoadKey, setFilesLoadKey] = useState(0);
+    const [listLoadKey, setListLoadKey] = useState(0);
+    const conversationUid = useSyncExternalStore(subscribeConversation, getConversationUid);
 
+    const selectTab = (next: ConversationTab) => {
+      if (next === 'files' && tab !== 'files') setFilesLoadKey(key => key + 1)
+      setTab(next)
+    }
+    const openConversationView = (next: ConversationTab = 'chat') => {
+      if (next === 'chat') setHistoryLoadKey(key => key + 1)
+      if (next === 'files') setFilesLoadKey(key => key + 1)
+      setTab(next)
+      setView('conversation')
+    }
     const toggleHistory = () => {
       userResizedAt.current = performance.now()
       if (view === 'live') {
-        setHistoryLoadKey(key => key + 1)
-        setView('history')
+        openConversationView('chat')
       } else {
+        // Shown as minimize while open: closes the conversation down to the
+        // minimized live panel.
         setView('live')
+        setIsMinimized(true)
       }
     }
+    // A step picked from the chat opens in the step view.
     const openHistoryStep = (step: HistoryStep) => {
-      userResizedAt.current = performance.now()
-      setHistoryStep(step)
+      setBoardStep(step)
       setView('step')
     }
-    const backToHistory = () => {
+    // Back from the step view to the conversation (the tab it was on).
+    const backToConversation = () => {
+      setView('conversation')
+    }
+    // A new board from the tutor opens the live step in the step view while
+    // the conversation (or the list) is open, to follow it as it's
+    // explained. Only a board does this; the rest of an answer leaves the
+    // view alone.
+    useEffect(() => {
+      if (!boardContent || view === 'live') return
+      setBoardStep(undefined)
+      setView('step')
+    }, [boardContent])
+
+    const showAllConversations = () => {
+      setListLoadKey(key => key + 1)
+      setView('list')
+    }
+    // Continues a conversation from the list: what the one being left had in
+    // the panel is cleared, and its chat shows.
+    const openConversation = (uid: string) => {
+      if (uid !== conversationUid) {
+        resetTutor()
+        switchConversation(uid)
+        setBoardStep(undefined)
+      }
+      openConversationView('chat')
+    }
+    // A fresh conversation, created with its first message; back to the live
+    // tutor to ask it.
+    const startNewConversation = () => {
       userResizedAt.current = performance.now()
-      setView('history')
+      resetTutor()
+      resetConversation()
+      setBoardStep(undefined)
+      setView('live')
     }
 
-    // A minimized board isn't active, nor is one the history is showing in
-    // place of: its step stops going out with messages.
+    // The live board is active (its step goes out with messages) while it can
+    // be seen: in the open live panel, or in the step view showing it.
+    const liveBoardVisible = view === 'live'
+      ? !isMinimized
+      : view === 'step' && !boardStep
     useEffect(() => {
-      setIsBoardHidden(isMinimized || view !== 'live')
-    }, [isMinimized, view])
+      setIsBoardHidden(!liveBoardVisible)
+    }, [liveBoardVisible])
 
     useEffect(() => {
       if (visibleCount > 0) {
@@ -221,32 +385,175 @@ const Panel = forwardRef<
     // the animation (what leaves fades out, the panel resizes, what arrives
     // fades in).
     const historyRef = useRef<HTMLDivElement>(null);
-    const showingStep = view === 'step' && !!historyStep;
+
+    // The step view is the live panel's own main area and board (same layout,
+    // captions if on, options), opened in the conversation: showing a step
+    // picked from the chat, or else what's live. With nothing live yet, the
+    // main area says so.
+    const onBoardTab = view === 'step'
+    const hasLive = showMain || isBoardOpen
+    const boardTabEmpty = onBoardTab && !boardStep && !hasLive
     const { shown, animating } = usePanelLayout(
-      view === 'history'
+      view === 'list' || view === 'conversation'
         ? { main: false, board: false, controls: false, history: true, open: true }
-        : showingStep
-          ? { main: !!historyStep.text, board: !!historyStep.board, controls: false, history: false, open: true }
+        : onBoardTab && boardStep
+          ? {
+            // The main area: the step's text if captions are on, the way back
+            // to live if there's any, and (with no board for them to sit
+            // under) Previous/Next.
+            main: !boardStep.board || (ccEnabled && !!boardStep.text) || hasLive,
+            board: !!boardStep.board,
+            controls: !!boardStep.board,
+            history: false,
+            open: true,
+          }
           : {
-            main: showMain,
+            main: showMain || boardTabEmpty,
             board: isBoardOpen,
             controls: showPlayback,
             history: false,
-            open: !isMinimized && (showMain || isBoardOpen),
+            open: onBoardTab || (!isMinimized && hasLive),
           },
       { panel: panelRef, content: contentAreaRef, main: mainRef, board: boardColumnRef, controls: controlsRef, history: historyRef },
     );
 
     // Whose content the main area and board hold: the step picked from the
-    // history while it shows, and still while they fade out on the way back
-    // to the history (the step stays until the live tutor's comes back).
-    const stepSource = useRef(false);
-    if (showingStep) stepSource.current = true;
-    else if (view === 'live') stepSource.current = false;
-    const shownStep = stepSource.current ? historyStep : undefined;
+    // chat while the step view shows it, and still while they fade out (it
+    // stays until the live tutor's comes back).
+    const stepSource = useRef<HistoryStep | undefined>(undefined);
+    if (onBoardTab && boardStep) stepSource.current = boardStep;
+    else if (view === 'live' || onBoardTab) stepSource.current = undefined;
+    const shownStep = stepSource.current;
     const board = shownStep ? shownStep.board : boardContent;
     const boardDir = shownStep ? (shownStep.lang === 'en' ? 'ltr' : 'rtl') : (isEnglish ? 'ltr' : 'rtl');
+
+    // Previous/Next through the conversation's steps. A step that streamed in
+    // is found again by its step id once the saved one has replaced it.
+    const stepIndex = shownStep
+      ? (() => {
+        const byKey = chatSteps.findIndex(step => step.key === shownStep.key)
+        if (byKey >= 0 || !shownStep.stepId) return byKey
+        return chatSteps.findIndex(step => step.stepId === shownStep.stepId)
+      })()
+      : -1
+    const previousStep = stepIndex > 0 ? chatSteps[stepIndex - 1] : undefined
+    const nextStep = stepIndex >= 0 ? chatSteps[stepIndex + 1] : undefined
+
+    // A step's recorded audio, played from the step view's play button
+    // (pausing the live answer first), at the app's playback speed. It stops
+    // when another step shows, when the step is left (another tab, the live
+    // panel), and when the tutor starts on a new answer.
+    // Fetching it the first time (see loadStepAudio): the button waits.
+    const [stepAudioLoading, setStepAudioLoading] = useState(false);
+    const stepAudioUrl = onBoardTab && boardStep ? boardStep.audioUrl : undefined;
+    // The step it's for, so audio that arrives after the step was left
+    // doesn't start.
+    const stepAudioFor = useRef(stepAudioUrl);
+    stepAudioFor.current = stepAudioUrl;
+    useEffect(() => () => {
+      stepAudio.current?.pause();
+      stepAudio.current = undefined;
+      stepMeterStop.current?.();
+      stepMeterStop.current = undefined;
+      setStepPlaying(false);
+      setStepAudioLoading(false);
+    }, [stepAudioUrl]);
+    useEffect(() => {
+      if (aiStatus === 'thinking' || aiStatus === 'speaking') stepAudio.current?.pause();
+    }, [aiStatus]);
+    useEffect(() => {
+      if (stepAudio.current) stepAudio.current.playbackRate = playback.rate;
+    }, [playback.rate]);
+    const stepAudioFailed = (reason: unknown) => {
+      setStepPlaying(false);
+      setStepAudioLoading(false);
+      stepAudio.current = undefined;
+      stepMeterStop.current?.();
+      stepMeterStop.current = undefined;
+      const lang = isEnglish ? 'en' : 'ar';
+      void showMessage({
+        tone: 'warning',
+        title: isEnglish ? "Couldn't play this step" : 'تعذّر تشغيل هذه الخطوة',
+        description: reason instanceof ApiError
+          ? errorMessage(reason, lang)
+          : (isEnglish ? "Its audio couldn't be played. Try again in a moment." : 'تعذّر تشغيل الصوت. حاول مرة أخرى بعد قليل.'),
+      });
+    };
+    const toggleStepAudio = async () => {
+      const url = stepAudioUrl;
+      if (!url || stepAudioLoading) return;
+      if (stepPlaying) {
+        stepAudio.current?.pause();
+        return;
+      }
+      if (aiStatus === 'speaking') void pauseRequest();
+      let audio = stepAudio.current;
+      if (!audio) {
+        setStepAudioLoading(true);
+        let source: string;
+        try {
+          source = await loadStepAudio(url);
+        } catch (err) {
+          if (stepAudioFor.current === url) stepAudioFailed(err);
+          return;
+        }
+        setStepAudioLoading(false);
+        // Left the step meanwhile: don't start it.
+        if (stepAudioFor.current !== url) return;
+        audio = new Audio(source);
+        stepAudio.current = audio;
+        audio.onplay = () => setStepPlaying(true);
+        audio.onpause = audio.onended = () => setStepPlaying(false);
+        audio.onerror = () => {
+          console.warn('[step audio] the browser could not play it', url, audio?.error?.code, audio?.error?.message);
+          stepAudioFailed(undefined);
+        };
+        // Its loudness drives the AI icon while it speaks.
+        const playing = audio;
+        void meterStepAudio(playing).then(stop => {
+          if (stepAudio.current === playing) stepMeterStop.current = stop;
+          else stop();
+        });
+      }
+      audio.playbackRate = playback.rate;
+      void audio.play().catch(err => {
+        console.warn('[step audio] play() refused', url, err);
+        setStepPlaying(false);
+      });
+    };
+
+    // Which of the list and the conversation the expanded area holds; it
+    // keeps it while fading out on the way back to the live panel.
+    const historyPaneRef = useRef<'list' | 'conversation'>('conversation');
+    if (view === 'list' || view === 'conversation') historyPaneRef.current = view;
+    const historyPane = historyPaneRef.current;
+
+    // Between the list and a conversation (both in the expanded area, so no
+    // layout animation runs), the one arriving fades in rather than popping.
+    const listPaneRef = useRef<HTMLDivElement>(null);
+    const conversationPaneRef = useRef<HTMLDivElement>(null);
+    const lastPane = useRef(historyPane);
+    useLayoutEffect(() => {
+      if (lastPane.current === historyPane) return;
+      lastPane.current = historyPane;
+      if (!shown.history || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const pane = historyPane === 'list' ? listPaneRef.current : conversationPaneRef.current;
+      pane?.animate(
+        [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+      );
+    }, [historyPane]);
     const shownCount = shown.open ? Number(shown.main) + Number(shown.board) : 0
+
+    // Which header is over the content: by what's displayed (which follows
+    // the layout animation), not by the view being gone to, so the header,
+    // and the height kept for it, change together with the content, when its
+    // resize starts, rather than ahead of it (which made the panel jump taller
+    // for a moment before resizing).
+    const header: 'conversation' | 'step' | undefined =
+      shown.history ? (historyPane === 'conversation' ? 'conversation' : undefined)
+      : view === 'step' && shown.open ? 'step'
+      : undefined
 
     // The main area keeps its last caption/options while it fades out,
     // including the options' key: if that changed (the messages were cleared),
@@ -262,74 +569,13 @@ const Panel = forwardRef<
     useAutoHeightTransition(
       contentAreaRef,
       !animating && shown.open && shown.main && !shown.board,
-      [captionText, showOptionsMessage, messages.length, aiTasks, shownStep],
+      [captionText, showOptionsMessage, messages.length, aiTasks, shownStep, boardTabEmpty, ccEnabled],
     );
     const contentRef = useRef<HTMLDivElement>(null);
 
-    // Fits the board content to the whiteboard. Re-fits when the board
-    // resizes (it opens with a width animation from 0, and can be minimized),
-    // and when images or web fonts inside the content finish loading.
-    useLayoutEffect(() => {
-      const container = containerRef.current;
-      const content = contentRef.current;
-
-      if (!container || !content) return;
-
-      let cancelled = false;
-
-      const fit = () => {
-        // HTML boards sit in an isolated frame, which is fitted from inside;
-        // the wrapper then just takes the frame's size.
-        const frame = content.querySelector<HTMLIFrameElement>('iframe[data-board-frame]');
-        if (!frame) return fitToBox(container, content);
-        content.style.width = '';
-        content.style.setProperty('zoom', '1');
-        return fitFrameToBox(container, frame);
-      };
-      fit();
-
-      const observer = new ResizeObserver(fit);
-      observer.observe(container);
-
-      // A board frame's images and web fonts load in its own document. It's
-      // sandboxed without scripts, so no listener may be attached in there:
-      // the browser refuses to run it, even one added from here (and logs
-      // "Blocked script execution"). So check from out here instead, re-fitting
-      // until its fonts and images have all loaded, for a few seconds at most.
-      let frameCheck: ReturnType<typeof setTimeout> | undefined;
-      const watchFrame = (frame: HTMLIFrameElement, checksLeft = FRAME_CHECKS) => {
-        if (cancelled) return;
-        fit();
-        const frameDoc = frame.contentDocument;
-        if (!frameDoc) return;
-        const fontsLoading = frameDoc.fonts?.status === 'loading';
-        const imagesLoading = Array.from(frameDoc.images).some(image => !image.complete);
-        if ((fontsLoading || imagesLoading) && checksLeft > 0) {
-          frameCheck = setTimeout(() => watchFrame(frame, checksLeft - 1), FRAME_CHECK_MS);
-        }
-      };
-
-      // `load` doesn't bubble, so listen in the capture phase for <img>/<svg>
-      // loads, and for the board frame's own load.
-      const onLoad = (event: Event) => {
-        if (event.target instanceof HTMLIFrameElement) {
-          clearTimeout(frameCheck);
-          watchFrame(event.target);
-        } else {
-          fit();
-        }
-      };
-      content.addEventListener('load', onLoad, true);
-
-      void document.fonts?.ready.then(() => { if (!cancelled) fit(); });
-
-      return () => {
-        cancelled = true;
-        clearTimeout(frameCheck);
-        observer.disconnect();
-        content.removeEventListener('load', onLoad, true);
-      };
-    }, [board]);
+    // Fits the board content to the whiteboard, as it opens, resizes, and
+    // its images and fonts load.
+    useBoardFit(containerRef, contentRef, board);
 
 
     const [toolLocation, setToolLocation] = useState<'up' | 'down'>('down');
@@ -419,44 +665,157 @@ const Panel = forwardRef<
     }, [animating]);
 
 
+    // The tutor's latest options, to answer with a tap: in the live panel's
+    // main area, and in the step view.
+    const renderOptions = (message: Message<MessageOptionsData>, key: number) => (
+      // Keyed by the message, so each new set of options animates in.
+      <div className='panel-message' key={key}>
+        {isEnglish ? 'Choose' : 'اختر'}:
+        {/* Options can be simple HTML (MathML, simple SVG); each shows on
+            one line, cut with an ellipsis if too long (in full on hover). */}
+        {message.data.options.map((opt, i) => (
+          <button
+            key={i}
+            type='button'
+            dir='auto'
+            className='pannel-message-option'
+            onClick={() => { if (requireConnection()) sendText(opt.text) }}
+            title={htmlText(opt.text)}
+            dangerouslySetInnerHTML={{ __html: inlineHtml(opt.text) }}
+          />
+        ))}
+      </div>
+    )
+
+    // A picked step's Previous / Play / Next. Like the live controls, they
+    // keep the same order and direction in RTL.
+    const renderStepControls = (ref?: React.Ref<HTMLDivElement>) => (
+      <div ref={ref} className='playback-controls' dir='ltr'>
+        <button
+          className='playback-btn'
+          disabled={!previousStep}
+          onClick={() => previousStep && setBoardStep(previousStep)}
+          aria-label={isEnglish ? 'Previous' : 'السابق'}
+          title={isEnglish ? 'Previous' : 'السابق'}
+        >
+          <RotateCcw strokeWidth={2.25} />
+        </button>
+        {shownStep?.audioUrl && (
+          <button
+            className='playback-btn'
+            onClick={() => void toggleStepAudio()}
+            disabled={stepAudioLoading}
+            aria-label={stepPlaying ? (isEnglish ? 'Pause' : 'إيقاف مؤقت') : (isEnglish ? 'Play' : 'تشغيل')}
+            title={stepPlaying ? (isEnglish ? 'Pause' : 'إيقاف مؤقت') : (isEnglish ? 'Play' : 'تشغيل')}
+          >
+            {stepAudioLoading
+              ? <LoaderCircle className='playback-btn-spinner' strokeWidth={2.25} />
+              : stepPlaying ? <Pause strokeWidth={2.25} /> : <Play strokeWidth={2.25} />}
+          </button>
+        )}
+        <button
+          className='playback-btn'
+          disabled={!nextStep}
+          onClick={() => nextStep && setBoardStep(nextStep)}
+          aria-label={isEnglish ? 'Next' : 'التالي'}
+          title={isEnglish ? 'Next' : 'التالي'}
+        >
+          <RotateCw strokeWidth={2.25} />
+        </button>
+      </div>
+    )
+
     return (
-      <div ref={panelRef} style={{ '--keyboard-inset': `${keyboardInset}px` } as React.CSSProperties} className={`panel panel-content-${shownCount} ${toolLocation} ${shown.open ? '' : 'minimized'} ${shown.open && shown.controls ? 'has-playback' : ''} ${shown.open && shown.main && !shown.board ? 'main-only' : ''} ${shown.open && shown.history ? 'history-open' : ''} ${shownStep && shown.open && !shown.history ? 'history-step' : ''}`}>
-        <div ref={contentAreaRef} className={`panel-content`}>
+      <div ref={panelRef} style={{ '--keyboard-inset': `${keyboardInset}px` } as React.CSSProperties} className={`panel panel-content-${shownCount} ${toolLocation} ${shown.open ? '' : 'minimized'} ${shown.open && shown.controls ? 'has-playback' : ''} ${shown.open && shown.main && !shown.board ? 'main-only' : ''} ${shown.open && shown.history ? 'history-open' : ''} ${header === 'conversation' ? 'conv-open' : ''} ${header === 'step' ? 'step-open' : ''}`}>
+        {/* The conversation's header and tabs, over whichever tab is open. */}
+        {/* The step view's header: back to the conversation, and which step
+            this is (live, or its place among the conversation's). */}
+        {header === 'step' && (
+          <div className='panel-step-head'>
+            <button type='button' className='conv-header-back' onClick={backToConversation}>
+              {isEnglish
+                ? <ChevronLeft strokeWidth={2.25} aria-hidden='true' />
+                : <ChevronRight strokeWidth={2.25} aria-hidden='true' />}
+              <span className='conv-header-label'>{isEnglish ? 'Back to conversation' : 'العودة إلى المحادثة'}</span>
+            </button>
+            {boardStep ? (
+              stepIndex >= 0 && (
+                <span className='panel-step-position' dir='auto'>
+                  {isEnglish
+                    ? `Step ${stepIndex + 1} of ${chatSteps.length}`
+                    : `الخطوة ${stepIndex + 1} من ${chatSteps.length}`}
+                </span>
+              )
+            ) : (
+              <span className='panel-step-live'>
+                <span className='conv-board-live-dot' aria-hidden='true' />
+                {isEnglish ? 'Live' : 'مباشر'}
+              </span>
+            )}
+          </div>
+        )}
+
+        {header === 'conversation' && (
+          <div className='panel-conv-head'>
+            <ConversationHeader
+              lang={isEnglish ? 'en' : 'ar'}
+              tab={tab}
+              onTab={selectTab}
+              onShowAll={showAllConversations}
+              onNew={startNewConversation}
+            />
+          </div>
+        )}
+
+        <div
+          ref={contentAreaRef}
+          className={`panel-content`}
+        >
 
           <div
             ref={mainRef}
             className={`panel-content-main ${shown.main ? "visible" : ""
               }`}
           >
-            {/* A step picked from the history: what the tutor said then. */}
-            {shownStep && (
-              <div className='panel-caption' dir={shownStep.lang === 'en' ? 'ltr' : 'rtl'}>
-                {shownStep.text}
+            {/* A step picked from the chat: what the tutor said then, and the
+                way back to what's live, if anything is. */}
+            {shownStep && hasLive && (
+              <button type='button' className='conv-board-live' onClick={() => setBoardStep(undefined)}>
+                <span className='conv-board-live-dot' aria-hidden='true' />
+                {isEnglish ? 'Back to live' : 'العودة إلى المباشر'}
+              </button>
+            )}
+            {shownStep?.text && ccEnabled && (
+              // As the live caption: only the text follows its language, the
+              // bubble keeps the panel's direction (its tail on the AI's side).
+              <div className='panel-caption'>
+                <div className='panel-caption-text' dir='auto'>{shownStep.text}</div>
               </div>
             )}
-
-            {!shownStep && main.showCaption && <CaptionText text={main.captionText!} />}
-
-            {!shownStep && main.showOptionsMessage && main.lastMsg && (
-
-              // Keyed by the message, so each new set of options animates in.
-              <div className='panel-message' key={main.optionsKey}>
-                {isEnglish ? 'Choose' : 'اختر'}:
-                {/* Options can be simple HTML (MathML, simple SVG); each shows on
-                    one line, cut with an ellipsis if too long (in full on hover). */}
-                {main.lastMsg.data.options.map((opt, i) => (
-                  <button
-                    key={i}
-                    type='button'
-                    dir='auto'
-                    className='pannel-message-option'
-                    onClick={() => { if (requireConnection()) sendText(opt.text) }}
-                    title={htmlText(opt.text)}
-                    dangerouslySetInnerHTML={{ __html: inlineHtml(opt.text) }}
-                  />
-                ))}
-              </div>
+            {/* No board and captions off: nothing to see but how to read it. */}
+            {shownStep && !shownStep.board && !ccEnabled && (
+              <p className='panel-board-empty'>
+                {isEnglish
+                  ? 'Captions are off. Turn on CC to read what the tutor said here.'
+                  : 'الترجمة النصية متوقفة. شغّل CC لقراءة ما قاله المعلم هنا.'}
+              </p>
             )}
+            {/* With no board to sit under, Previous/Next go here. */}
+            {shownStep && !shownStep.board && (
+              <div className='panel-step-controls'>{renderStepControls()}</div>
+            )}
+
+            {!shownStep && boardTabEmpty && (
+              <p className='panel-board-empty'>
+                {isEnglish
+                  ? 'Nothing on the board yet. When the tutor explains with the board, it shows here.'
+                  : 'لا شيء على السبورة بعد. عندما يشرح المعلم باستخدام السبورة، يظهر الشرح هنا.'}
+              </p>
+            )}
+
+            {!shownStep && !boardTabEmpty && main.showCaption && <CaptionText text={main.captionText!} />}
+
+            {!shownStep && !boardTabEmpty && main.showOptionsMessage && main.lastMsg && renderOptions(main.lastMsg, main.optionsKey)}
 
             {/* What the AI is working on in the background, under the options. */}
             <AiTasks
@@ -481,7 +840,8 @@ const Panel = forwardRef<
 
             {/* Media controls keep the same order and direction in RTL, as in
                 every major player; they follow time, not reading order. */}
-            {shown.controls && (
+            {shown.controls && shownStep && renderStepControls(controlsRef)}
+            {shown.controls && !shownStep && (
               <div ref={controlsRef} className='playback-controls' dir='ltr'>
                 <button
                   className='playback-btn'
@@ -493,7 +853,30 @@ const Panel = forwardRef<
                   <RotateCcw strokeWidth={2.25} />
                 </button>
 
-                {/* Pause/resume live on the AI icon, which also tells the backend. */}
+                {/* Pause / resume, like the AI icon (the same calls, which also
+                    tell the backend; the icon itself is unchanged). Resume
+                    also plays a step gone back to with Previous, which waits
+                    paused at its start. Disabled while the answer is still
+                    coming (stopping it stays on the AI icon) or when nothing
+                    is playing. */}
+                <button
+                  className='playback-btn'
+                  disabled={aiStatus !== 'speaking' && aiStatus !== 'paused'}
+                  onClick={() => {
+                    if (aiStatus === 'speaking') void pauseRequest()
+                    else if (aiStatus === 'paused') void resumeRequest()
+                  }}
+                  aria-label={aiStatus === 'paused'
+                    ? (isEnglish ? 'Resume' : 'استئناف')
+                    : (isEnglish ? 'Pause' : 'إيقاف مؤقت')}
+                  title={aiStatus === 'paused'
+                    ? (isEnglish ? 'Resume' : 'استئناف')
+                    : (isEnglish ? 'Pause' : 'إيقاف مؤقت')}
+                >
+                  {aiStatus === 'speaking' || aiStatus === 'thinking'
+                    ? <Pause strokeWidth={2.25} />
+                    : <Play strokeWidth={2.25} />}
+                </button>
 
                 <button
                   className='playback-btn'
@@ -508,30 +891,56 @@ const Panel = forwardRef<
             )}
           </div>
 
-          {/* The conversation so far, in place of the main area and board. */}
-          <div ref={historyRef} className={`panel-history ${shown.history ? 'visible' : ''}`} aria-hidden={!shown.history}>
-            <ConversationHistory
-              loadKey={historyLoadKey}
-              lang={isEnglish ? 'en' : 'ar'}
-              selectedKey={historyStep?.key}
-              onSelect={openHistoryStep}
-            />
+          {/* Expanded, in place of the main area and board: all conversations,
+              or the current one in tabs. */}
+          <div ref={historyRef} className={`panel-history ${shown.history ? 'visible' : ''}`} inert={!shown.history}>
+            <div ref={listPaneRef} className='panel-history-pane' hidden={historyPane !== 'list'}>
+              <ConversationList
+                loadKey={listLoadKey}
+                lang={isEnglish ? 'en' : 'ar'}
+                currentUid={conversationUid}
+                onOpen={openConversation}
+                onNew={startNewConversation}
+              />
+            </div>
+            <div ref={conversationPaneRef} className='panel-history-pane conv-pane' hidden={historyPane !== 'conversation'}>
+<div className='conv-tabpanel' role='tabpanel' id={tabPanelId('chat')} aria-labelledby={tabId('chat')} hidden={tab !== 'chat'}>
+                <ConversationHistory
+                  loadKey={historyLoadKey}
+                  conversationUid={conversationUid}
+                  following={view === 'conversation' || view === 'step'}
+                  visible={shown.history && historyPane === 'conversation' && tab === 'chat'}
+                  lang={isEnglish ? 'en' : 'ar'}
+                  selectedKey={boardStep?.key}
+                  onSelect={openHistoryStep}
+                  onOpenImage={openImages}
+                  onStepsChange={setChatSteps}
+                />
+              </div>
+
+              <div className='conv-tabpanel' role='tabpanel' id={tabPanelId('files')} aria-labelledby={tabId('files')} hidden={tab !== 'files'}>
+                <ConversationFiles
+                  loadKey={filesLoadKey}
+                  conversationUid={conversationUid}
+                  active={shown.history && historyPane === 'conversation' && tab === 'files'}
+                  lang={isEnglish ? 'en' : 'ar'}
+                  onOpenImage={openImages}
+                />
+              </div>
+            </div>
           </div>
 
         </div>
 
-        {/* Over the step picked from the history (no extra row, so the panel
-            keeps its height): back to the history. */}
-        {showingStep && shown.open && !shown.history && (
-          <button
-            type='button'
-            className='panel-history-back'
-            onClick={backToHistory}
-            aria-label={isEnglish ? 'Back to conversation' : 'العودة إلى المحادثة'}
-            title={isEnglish ? 'Back to conversation' : 'العودة إلى المحادثة'}
-          >
-            {isEnglish ? <ArrowLeft strokeWidth={2.25} /> : <ArrowRight strokeWidth={2.25} />}
-          </button>
+        {viewer && (
+          <ImageViewer
+            images={viewer.images}
+            index={viewer.index}
+            onIndexChange={index => setViewer(current => current && { ...current, index })}
+            onClose={() => setViewer(undefined)}
+            panelAt={toolLocation}
+            lang={isEnglish ? 'en' : 'ar'}
+          />
         )}
 
         <div className='tools-bar'>
@@ -623,7 +1032,94 @@ const Panel = forwardRef<
                     }
                   }}
                 />
+
+                {/* At the input's end: attach something to the conversation.
+                    While an image uploads, its progress shows here instead. */}
+                {uploading ? (
+                  <span
+                    className='input-attach-progress'
+                    role='progressbar'
+                    aria-label={isEnglish ? 'Uploading image' : 'جارٍ رفع الصورة'}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(uploadProgress * 100)}
+                    style={{ '--progress': uploadProgress } as React.CSSProperties}
+                  />
+                ) : (
+                  <DropdownMenu.Root dir={isEnglish ? 'ltr' : 'rtl'}>
+                    <DropdownMenu.Trigger asChild>
+                      <button
+                        type='button'
+                        className='input-attach-btn'
+                        disabled={!connected}
+                        aria-label={isEnglish ? 'Add' : 'إضافة'}
+                        title={isEnglish ? 'Add' : 'إضافة'}
+                      >
+                        <Plus strokeWidth={2.25} />
+                      </button>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content
+                        side={toolLocation === 'up' ? 'bottom' : 'top'}
+                        align='end'
+                        sideOffset={10}
+                        collisionPadding={12}
+                        onCloseAutoFocus={e => e.preventDefault()}
+                        // Above the panel (z-index 100).
+                        className='z-[200] min-w-40 rounded-2xl border border-border bg-surface p-1.5 shadow-e2'
+                      >
+                        <DropdownMenu.Item
+                          onSelect={() => imageInputRef.current?.click()}
+                          className='flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl px-3 text-[14px] text-text outline-none transition-colors data-[highlighted]:bg-surface-2'
+                        >
+                          <ImageIcon className='size-4 text-text-muted' strokeWidth={2} aria-hidden='true' />
+                          {isEnglish ? 'Image' : 'صورة'}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item
+                          onSelect={takePhoto}
+                          className='flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl px-3 text-[14px] text-text outline-none transition-colors data-[highlighted]:bg-surface-2'
+                        >
+                          <Camera className='size-4 text-text-muted' strokeWidth={2} aria-hidden='true' />
+                          {isEnglish ? 'Take photo' : 'التقاط صورة'}
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
+                )}
                 </label>
+
+                <input
+                  ref={imageInputRef}
+                  type='file'
+                  accept='image/*'
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (file && requireConnection()) void uploadImage(file)
+                  }}
+                />
+                <input
+                  ref={cameraInputRef}
+                  type='file'
+                  accept='image/*'
+                  capture='environment'
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (file && requireConnection()) void uploadImage(file)
+                  }}
+                />
+                <CameraDialog
+                  open={cameraOpen}
+                  lang={isEnglish ? 'en' : 'ar'}
+                  onClose={() => setCameraOpen(false)}
+                  onCapture={(file) => {
+                    setCameraOpen(false)
+                    if (requireConnection()) void uploadImage(file)
+                  }}
+                />
           </div>
 
 
@@ -675,26 +1171,22 @@ const Panel = forwardRef<
 </svg>
 </button>
 
-            {(visibleCount > 0 || view !== 'live') && (
+            {/* Only for the live panel: while the conversation is open, the
+                chat button itself minimizes it. */}
+            {visibleCount > 0 && view === 'live' && (
             <button
                 className="control-btn toggle"
-                title={isMinimized && view === 'live' ? "Restore" : "Minimize"}
-                aria-label={isMinimized && view === 'live' ? "Restore" : "Minimize"}
-                aria-pressed={!isMinimized || view !== 'live'}
+                title={isMinimized ? "Restore" : "Minimize"}
+                aria-label={isMinimized ? "Restore" : "Minimize"}
+                aria-pressed={!isMinimized}
 
                 onClick={() => {
                   userResizedAt.current = performance.now()
-                  // Minimizing from the history goes back to the live tutor.
-                  if (view !== 'live') {
-                    setView('live')
-                    setIsMinimized(true)
-                  } else {
-                    setIsMinimized(!isMinimized)
-                  }
+                  setIsMinimized(!isMinimized)
                 }}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                  {isMinimized && view === 'live' ? (
+                  {isMinimized ? (
                     <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" />
 
                   ) : (
@@ -706,14 +1198,26 @@ const Panel = forwardRef<
 
             {/* At the panel's edge: the conversation's history in place of
                 the live tutor, and back. */}
+            {/* While the conversation is open, it shows the minimize line
+                (and does that), in place of the separate minimize button. */}
             <button
               className={`control-btn history-btn ${view !== 'live' ? 'on' : ''}`}
               onClick={toggleHistory}
               aria-pressed={view !== 'live'}
-              aria-label={isEnglish ? 'Conversation history' : 'سجل المحادثة'}
-              title={isEnglish ? 'Conversation history' : 'سجل المحادثة'}
+              aria-label={view === 'live'
+                ? (isEnglish ? 'Conversation history' : 'سجل المحادثة')
+                : (isEnglish ? 'Minimize conversation' : 'تصغير المحادثة')}
+              title={view === 'live'
+                ? (isEnglish ? 'Conversation history' : 'سجل المحادثة')
+                : (isEnglish ? 'Minimize conversation' : 'تصغير المحادثة')}
             >
-              <History strokeWidth={2} />
+              {view === 'live'
+                ? <ChatIcon style={isEnglish ? undefined : { transform: 'scaleX(-1)' }} />
+                : (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14" />
+                  </svg>
+                )}
             </button>
           </div>
         </div>

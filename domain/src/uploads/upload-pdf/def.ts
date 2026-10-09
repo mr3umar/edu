@@ -2,7 +2,7 @@
 export const serviceName = 'uploadPdf';
 export type Def = {
     Params: {
-        fileId: string;
+        uploadUid: string;
         fileName: string;
         fileSize: number;
         chunkIndex?: number;

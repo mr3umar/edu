@@ -4,12 +4,12 @@ import he from "he";
 import { Context } from '../../../context.js';
 import { PreTTSInput, TextStepInput, TextStepOutput, TTSPrepareInput, ValidateBoardInput } from '../../../entities/Task.js';
 import { hasLettersOrNumbers } from '../../../functions/others.js';
+import { SocketNewStepMessage } from '../../../types.js';
 import { CreateTask } from '../../create/index.js';
 import { GetTask } from '../../get/index.js';
 import { StartTask } from '../../start/index.js';
 import { UpdateTask } from '../../update/index.js';
 import { Def, serviceName } from './def.js';
-import { PreTTS } from '../../helpers/index.js';
 
 const wordRegexWithPrefixAndXmlTag = /(?:\[word\s*|<word\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/word\]|<\/word>|\[\/word>|<\/word\])/g;
 const labelRegexWithPrefixAndXmlTag = /(?:\[label\s*|<label\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/label\]|<\/label>|\[\/label>|<\/label\])/g;
@@ -23,6 +23,7 @@ export const generateStreamId = () => String(++streamSeq)
 export const createService = (
     context: {
         getClientLanguage: Context.getClientLanguage
+        sendToClient: Context.sendToClient
         // getTaskAbortContoller: Context.getTaskAbortContoller,
     },
     depends: {
@@ -40,119 +41,84 @@ export const createService = (
 ) =>
     createBaseService<Def>(serviceName, ["taskUid"], async (params, scope, errorout, warn) => {
         
-        const task = (await depends.getTask({uid: params.taskUid}, scope)).data.task
+        const {task, taskGroup} = (await depends.getTask({uid: params.taskUid, include: ["taskGroup"]}, scope)).data
 
         const input = task.input as TextStepInput
         let htmlForBoard = input.boardContent?.richHtmlWithSVGAndMathML
 
-        // const abortSignal = await context.getTaskAbortContoller(scope, task.uid)
-
+        const processedLines: TextStepOutput["processedLines"] = []
+        
         const options: string[] = []
 
-        const wordsIds: string[] = []
-        {
-        // let raw = textToSpeak.replace(
-        //   tagRegex,
-        //   (_, idVal, xVal, yVal, wVal, hVal, wordText) => {
+        for(const line of input.lines) {
 
-        //     wordsIds.push(idVal)
+                const wordsIds: string[] = []
+                {
+                // let raw = textToSpeak.replace(
+                //   tagRegex,
+                //   (_, idVal, xVal, yVal, wVal, hVal, wordText) => {
 
-        //     return wordText
-        //   }
-        // );
-        // raw = raw.replace(
-        //   tagRegex2,
-        //   (_, idVal, wordText) => {
+                //     wordsIds.push(idVal)
 
-        //     wordsIds.push(idVal)
+                //     return wordText
+                //   }
+                // );
+                // raw = raw.replace(
+                //   tagRegex2,
+                //   (_, idVal, wordText) => {
 
-        //     return wordText
-        //   }
-        // );
-        // if(wordsIds.length > 0) {
+                //     wordsIds.push(idVal)
 
-        //   wsClient.send(JSON.stringify({
-        //           event: 'showLaser',
-        //           wordsIds,
-        //   }));
-        // }
-        }
-        {
-        // if (options.length > 0) {
+                //     return wordText
+                //   }
+                // );
+                // if(wordsIds.length > 0) {
 
-        //   wsClient.send(JSON.stringify({
-        //     event: 'showOptions',
-        //     options: options.map(opt => ({ content: opt }))
-        //   }));
-        // }
-
-        // lineToSay = lineToSay.replace(/<[^>]*>/g, '');
-        }
-        const lineToSay = he.decode(input.textToSay);
-        
-        let raw = lineToSay.replace(
-                wordRegexWithPrefixAndXmlTag,
-                (_, attrs, wordText) => {
-                        const attributes: Record<string, string> = {};
-
-                        let match;
-                        while ((match = attrRegex.exec(attrs)) !== null) {
-                                attributes[match[1]] = match[2];
-                        }
-
-                        if (attributes.id) {
-                                wordsIds.push(attributes.id);
-                        }
-
-                        return wordText;
+                //   wsClient.send(JSON.stringify({
+                //           event: 'showLaser',
+                //           wordsIds,
+                //   }));
+                // }
                 }
-        );
-        raw = raw.replace(
-                labelRegexWithPrefixAndXmlTag,
-                (_, attrs, wordText) => {
-                        return wordText;
+                {
+                // if (options.length > 0) {
+
+                //   wsClient.send(JSON.stringify({
+                //     event: 'showOptions',
+                //     options: options.map(opt => ({ content: opt }))
+                //   }));
+                // }
+
+                // textToSay = textToSay.replace(/<[^>]*>/g, '');
                 }
-        );
-
-
-        raw = raw.replace(
-                optionRegexWithPrefixAndXmlTag,
-                (_, attrs, text) => {
-                        // const attributes: Record<string, string> = {};
-
-                        // let match;
-                        // while ((match = attrRegex.exec(attrs)) !== null) {
-                        //   attributes[match[1]] = match[2];
-                        // }
-
-                        // if (attributes.id) {
-
-                        text = he.decode(text);
-                        options.push(text);
-                        // }
-
-                        return '';
-                }
-        );
-
-        if (htmlForBoard) {
-
-                const optionsIsEmpty = options.length == 0
-                htmlForBoard = htmlForBoard.replace(
+                let textToSay = he.decode(line.textToSay);
+                
+                textToSay = textToSay.replace(
                         wordRegexWithPrefixAndXmlTag,
                         (_, attrs, wordText) => {
+                                const attributes: Record<string, string> = {};
+
+                                let match;
+                                while ((match = attrRegex.exec(attrs)) !== null) {
+                                        attributes[match[1]] = match[2];
+                                }
+
+                                if (attributes.id) {
+                                        wordsIds.push(attributes.id);
+                                }
 
                                 return wordText;
                         }
                 );
-                htmlForBoard = htmlForBoard.replace(
+                textToSay = textToSay.replace(
                         labelRegexWithPrefixAndXmlTag,
                         (_, attrs, wordText) => {
-
                                 return wordText;
                         }
                 );
-                htmlForBoard = htmlForBoard.replace(
+
+
+                textToSay = textToSay.replace(
                         optionRegexWithPrefixAndXmlTag,
                         (_, attrs, text) => {
                                 // const attributes: Record<string, string> = {};
@@ -163,74 +129,140 @@ export const createService = (
                                 // }
 
                                 // if (attributes.id) {
-                                // }
 
-                                if (optionsIsEmpty) {
-                                        text = he.decode(text);
-                                        options.push(text);
-                                }
+                                text = he.decode(text);
+                                options.push(text);
+                                // }
 
                                 return '';
                         }
                 );
-        }
-        console.log(`wordsIds: ${wordsIds}, raw: ${raw}\n=======\n`)
+
+                if (htmlForBoard) {
+
+                        const optionsIsEmpty = options.length == 0
+                        htmlForBoard = htmlForBoard.replace(
+                                wordRegexWithPrefixAndXmlTag,
+                                (_, attrs, wordText) => {
+
+                                        return wordText;
+                                }
+                        );
+                        htmlForBoard = htmlForBoard.replace(
+                                labelRegexWithPrefixAndXmlTag,
+                                (_, attrs, wordText) => {
+
+                                        return wordText;
+                                }
+                        );
+                        htmlForBoard = htmlForBoard.replace(
+                                optionRegexWithPrefixAndXmlTag,
+                                (_, attrs, text) => {
+                                        // const attributes: Record<string, string> = {};
+
+                                        // let match;
+                                        // while ((match = attrRegex.exec(attrs)) !== null) {
+                                        //   attributes[match[1]] = match[2];
+                                        // }
+
+                                        // if (attributes.id) {
+                                        // }
+
+                                        if (optionsIsEmpty) {
+                                                text = he.decode(text);
+                                                options.push(text);
+                                        }
+
+                                        return '';
+                                }
+                        );
+                }
+                console.log(`wordsIds: ${wordsIds}, textToSay: ${textToSay}\n=======\n`)
 
 
-        const streamId = generateStreamId()
 
-        const output: TextStepOutput = {
-                streamId,
-                textToSay: hasLettersOrNumbers(raw) ? raw : undefined,
-                wordsIds,
-                options,
-        }
 
-        if(output.textToSay) {
-                if(input.stepIndex !== 0) {
-                        const nextInput: TTSPrepareInput = {
-                                text: output.textToSay,
-                        }
-                        const taskRes = (await depends.createTask({
-                                taskGroupUid: task.taskGroupUid,
-                                predecessorUids: [task.uid],
-                                type: 'tts-prepare',
-                                input: nextInput,
-                        }, scope)).data
-                        await depends.startTask({
-                                taskUid: taskRes.uid
-                        }, scope)
+                if(textToSay) {
 
-                        if(htmlForBoard) {
-                                const nextInput: ValidateBoardInput = {
-                                        html: htmlForBoard
+                                //TODO: enable this
+                        const htmlValidateEnabled = false
+
+                        if(input.stepIndex !== 0) {
+                                const nextInput: TTSPrepareInput = {
+                                        lineId: line.lineId,
                                 }
                                 const taskRes = (await depends.createTask({
                                         taskGroupUid: task.taskGroupUid,
                                         predecessorUids: [task.uid],
-                                        type: 'validate-board',
+                                        type: 'tts-prepare',
+                                        input: nextInput,
+                                }, scope)).data
+                                await depends.startTask({
+                                        taskUid: taskRes.uid
+                                }, scope)
+
+                                if(htmlValidateEnabled && htmlForBoard) {
+                                        const nextInput: ValidateBoardInput = {
+                                                html: htmlForBoard
+                                        }
+                                        const taskRes = (await depends.createTask({
+                                                taskGroupUid: task.taskGroupUid,
+                                                predecessorUids: [task.uid],
+                                                type: 'validate-board',
+                                                input: nextInput,
+                                        }, scope)).data
+                                        await depends.startTask({
+                                                taskUid: taskRes.uid
+                                        }, scope)
+                                }
+                        }
+                        else {
+                                console.log(">>>>>>>>0")
+                                const nextInput: PreTTSInput = {
+                                        lineId: line.lineId
+                                }
+                                const taskRes = (await depends.createTask({
+                                        taskGroupUid: task.taskGroupUid,
+                                        predecessorUids: [task.uid],
+                                        type: 'pre-tts',
                                         input: nextInput,
                                 }, scope)).data
                                 await depends.startTask({
                                         taskUid: taskRes.uid
                                 }, scope)
                         }
-                }
-                else {
-                        console.log(">>>>>>>>0")
-                        const nextInput: PreTTSInput = {
-                                text: output.textToSay                        
+
+                        if(!htmlValidateEnabled) {
+
+                                const msg: SocketNewStepMessage = {
+                                        event: "new-step",
+                                        requestId: taskGroup?.clientRequestId!,
+                                        stepId: input.stepId,
+                                        boardData: {
+                                                type: "general",
+                                                content: {
+                                                        html: input.boardContent?.richHtmlWithSVGAndMathML!
+                                                }
+                                        }
+                                }
+                                await context.sendToClient(scope, msg);
                         }
-                        const taskRes = (await depends.createTask({
-                                taskGroupUid: task.taskGroupUid,
-                                predecessorUids: [task.uid],
-                                type: 'pre-tts',
-                                input: nextInput,
-                        }, scope)).data
-                        await depends.startTask({
-                                taskUid: taskRes.uid
-                        }, scope)
                 }
+
+                if(hasLettersOrNumbers(textToSay)) {
+                        processedLines.push({
+                                lineId: line.lineId,
+                                textToSay,
+                                wordsIds
+                        })
+                }
+        }
+
+        const streamId = generateStreamId()
+        const output: TextStepOutput = {
+                streamId,
+                processedLines,
+                options,
         }
 
         await depends.updateTask({

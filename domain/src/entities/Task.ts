@@ -69,8 +69,11 @@ export type TextStepsOutput = {
 export type TextStepOutputChunk = {
     stepIndex: number, 
     stepId: string, 
-    language: 'ar' | 'en', 
-    textToSay: string, 
+    lines: {
+      lineId: string;
+      lang: "ar" | "en";
+      textToSay: string;
+    }[];
     boardContent?: {
         type: BoardContentType,
         richHtmlWithSVGAndMathML: string;
@@ -80,14 +83,20 @@ export type TextStepInput = TextStepOutputChunk & {
 }
 
 export type TextStepOutput = {
-    textToSay?: string;
+    processedLines: {
+        lineId: string;
+        textToSay: string;
+        wordsIds: string[]
+    }[];
     streamId: string;
-    wordsIds: string[], 
     options: string[], 
 }
 
 
 export type TTSPrepareInput = {
+    lineId: string
+}
+export type TTSPrepareOutput = {
     text: string
 }
 
@@ -97,7 +106,7 @@ export type ValidateBoardInput = {
 
 export type PreTTSInput = {
     // language: string;
-    text: string;
+    lineId: string
 }
 export type PreTTSOutput = {
     text: string;
@@ -105,6 +114,7 @@ export type PreTTSOutput = {
 }
 
 export type TTSInput = {
+    lineId: string;
     text: string,
     // cc: string,
     // stepId: string,
@@ -112,7 +122,9 @@ export type TTSInput = {
     // options: string[]
     // boardData?: {type: BoardContentType, content: any}
 }
-
+export type TTSOutput = {
+    uploadUid: string
+}
 
 export type UploadedImageInput = {
     uploadUid: string,

@@ -106,7 +106,7 @@ export const createService = (
 
         messages.forEach((message, i) => {
             const estimatedTokens = calculateEstimatedToken([{ content: message.content }])
-            if (estimatedTokens > MAX_INPUT_TOKENS && message.type != "page-image" && message.type != "user-audio") {
+            if (estimatedTokens > MAX_INPUT_TOKENS && message.type != "page-image" && message.type != "user-upload-image" && message.type != "user-audio") {
                 console.error(`MAX_INPUT_TOKEN_EXCEEDED.`, message.type, message.content)
                 throw new Error(`MAX_INPUT_TOKEN_EXCEEDED. tokens: ${estimatedTokens}. key: ${message.uid}`)
             }
@@ -150,8 +150,11 @@ export const createService = (
             const chunk: TextStepOutputChunk = {
                 stepIndex: index,
                 stepId: line.stepId,
-                language: line.lang as 'ar' | 'en',
-                textToSay: line.textToSay,
+                lines: [{
+                    lineId: "0",
+                    lang: line.lang,
+                    textToSay: line.textToSay
+                }],
                 boardContent: line.boardContent,
             }
             console.log(chunk, 33333)

@@ -1,4 +1,4 @@
-import type { CreateConversation, GetConversationLite } from '../../../domain';
+import type { CreateConversation, GetConversationLite, ListConversations } from '../../../domain';
 import { createRestService } from '../createRestService';
 
 export const createConversation = createRestService<CreateConversation>('createConversation', (params) => {
@@ -17,6 +17,17 @@ export const getConversationLite = createRestService<GetConversationLite>('getCo
   return {
     method: 'POST',
     path: `/api/getConversationLite`,
+    body: {
+      params
+    }
+  };
+});
+
+export const listConversations = createRestService<ListConversations>('listConversations', (params) => {
+
+  return {
+    method: 'POST',
+    path: `/api/listConversations`,
     body: {
       params
     }

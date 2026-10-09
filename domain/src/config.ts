@@ -35,6 +35,7 @@ export const DATA_SCHEMA = {
         credentials_user: 'c_u',
         taskGroup_conversation: 'tg_c',
         user_conversation: 'u_c',
+        upload_conversation: 'up_c',
     },
     sequences: {
         // subinventories: "subinventories"
@@ -55,6 +56,9 @@ export const UID_SCHEMA = {
         mode: 'uuid-v7'
     }),
     sections: createUidSchema([DATA_SCHEMA.collections.sections], {
+        mode: 'uuid-v7'
+    }),
+    uploads: createUidSchema([DATA_SCHEMA.collections.uploads], {
         mode: 'uuid-v7'
     }),
     users: createUidSchema([DATA_SCHEMA.collections.users], {

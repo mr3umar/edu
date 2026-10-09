@@ -104,7 +104,8 @@ function TopBar({ onBack }: { onBack: () => void }) {
   const processing = bookProcessingInfo(book).processing;
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-4 border-b border-border bg-surface px-5">
+    // Tighter on a phone, so the title keeps as much room as it can.
+    <header className="flex h-16 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 sm:gap-4 sm:px-5">
       <button
         onClick={onBack}
         aria-label={isEnglish ? 'Back to library' : 'العودة إلى المكتبة'}
@@ -306,7 +307,9 @@ function PageScrubber({ total, isEnglish, dir }: { total: number; isEnglish: boo
         onPointerUp={endDrag}
         onPointerCancel={cancelDrag}
         onKeyDown={onKeyDown}
-        className="group flex h-6 w-28 cursor-pointer touch-none items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent-600/40"
+        // As narrow as it can usefully be on a phone (the title needs the
+        // room); wider where there's space.
+        className="group flex h-6 w-16 cursor-pointer touch-none items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent-600/40 sm:w-28"
       >
         <div ref={trackRef} className="relative h-1.5 w-full rounded-full bg-surface-2">
           <div

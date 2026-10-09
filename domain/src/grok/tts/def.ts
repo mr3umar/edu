@@ -1,4 +1,4 @@
-import { TaskE } from "../../entities/Task.js";
+import { TaskE, TTSOutput } from "../../entities/Task.js";
 
 export const serviceName = 'grokTTS';
 export type Def = {
@@ -8,7 +8,7 @@ export type Def = {
         // mode?: 'normal' | 'options'
     };
     Data: {
-        output: TaskE["data"]["output"];
+        chunks: Buffer[]
     };
     ErrorCodes: never;
 };

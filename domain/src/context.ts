@@ -3,6 +3,7 @@ import { BookE } from './entities/Book.js';
 import { PageAnalysisE } from './entities/PageAnalysis.js';
 import { ExcelBook, Scope, ServiceDef, ServiceResult } from './types.js';
 import WebSocket from 'ws';
+import { UploadE } from './entities/Upload.js';
 
 export namespace Context {
     export type GetEnvTarget = (scope: Scope) => 'PROD' | 'TEST' | 'DEV';
@@ -22,7 +23,7 @@ export namespace Context {
     export type GetIAMInstanceId = (scope: any) => Promise<string>;
     export type CallService = (scope: any, instanceId: string, serviceName: string, params: ServiceDef["Params"]) => Promise<ServiceResult<ServiceDef>>;
     
-    export type AppendFile = (scope: any, type: "pdf" | 'conv-uploaded-image', fileId: string, fileName: string, fileSize: number, isCompleted: boolean, chunkIndex?: number, data?: Buffer) => Promise<void>
+    export type AppendFile = (scope: any, type: "pdf" | 'conv-image' | 'assistant-audio', fileId: string, fileName: string | undefined, fileSize: number | undefined, isCompleted: boolean, chunkIndex?: number, data?: Buffer) => Promise<void>
     export type PdfToImages = (scope: any, fileId: string) => Promise<void>
     export type extractText = (scope: any, bookUid: string, pageIndex: number) => Promise<string>
     export type generateBookStructure = (scope: any, pageText: string[]) => Promise<{
@@ -41,6 +42,7 @@ export namespace Context {
     // export type getGrokSession = (scope: any) => Promise<WebSocket>
     // export type getTaskAbortContoller = (scope: any, taskUid: string) => Promise<AbortController | undefined>
     export type getPageImageBase64 = (scope: any, bookUid: string, pageIndex: number) => Promise<string>
+    export type getUploadBase64 = (scope: any, type: UploadE["data"]["type"], uploadUid: string) => Promise<string>
     export type startTask = (scope: any, taskUid: string) => Promise<void>
     export type cancelTask = (scope: any, taskUid: string) => Promise<void>
     export type pauseTaskGroup = (scope: any, taskGroupUid: string) => Promise<void>

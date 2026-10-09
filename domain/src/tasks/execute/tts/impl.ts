@@ -1,25 +1,26 @@
 import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
+import { input } from 'zod';
 import { Context } from '../../../context.js';
-import { PreTTSOutput, TextStepInput, TextStepOutput, TextStepsOutput } from '../../../entities/Task.js';
+import { PreTTSInput, PreTTSOutput, TextStepInput, TextStepOutput, TextStepsInput, TextStepsOutput, TTSInput, TTSOutput, TTSPrepareInput, TTSPrepareOutput } from '../../../entities/Task.js';
+import { calculateBuffers } from '../../../functions/calculate-buffers.js';
 import { findTaskPath } from '../../../functions/find-task-path.js';
+import { GrokTTS } from '../../../grok/tts/index.js';
+import { SocketNewAudioStreamMessage } from '../../../types.js';
+import { CreateAssistantAudioFile } from '../../../uploads/create-assistant-audio/index.js';
 import { CreateTask } from '../../create/index.js';
 import { GetTask } from '../../get/index.js';
-import { GrokTTS } from '../../../grok/tts/index.js';
+import { CheckCompletion } from '../../helpers/check-completion/index.js';
 import { StartTask } from '../../start/index.js';
 import { UpdateTask } from '../../update/index.js';
 import { Def, serviceName } from './def.js';
-import { generateStreamId } from '../process-text-step/impl.js';
-import { removeTashkeel } from '../../../functions/others.js';
-import he from 'he';
-import { delayPromise } from '../../../functions/delay-promise.js';
-import { CheckCompletion } from '../../helpers/check-completion/index.js';
 
 
 export const createService = (
         context: {
                 getClientLanguage: Context.getClientLanguage
                 sendToClient: Context.sendToClient
+                appendFile: Context.AppendFile
         },
         depends: {
                 tajData: {
@@ -34,44 +35,74 @@ export const createService = (
                 grokTTS: Service<GrokTTS>;
                 updateTask: Service<UpdateTask>;
                 checkCompletion: Service<CheckCompletion>;
+                createAssistantAudioFile: Service<CreateAssistantAudioFile>;
         },
 ) =>
         createBaseService<Def>(serviceName, ["taskUid"], async (params, scope, errorout, warn) => {
 
                 const {task, taskGroup} = (await depends.getTask({uid: params.taskUid, include: ["taskGroup"]}, scope)).data
 
-                // const input = task.input as StepChunkInput
+                const input = task.input as TTSInput
         
-                const paths = findTaskPath(task, taskGroup?.tasks!)
-                
-                const textStepTask = paths.flat().find(t => t.type == "step-processing")
+                const paths = findTaskPath(task, taskGroup?.tasks!).flat()
+
+                const textStepsTask = paths.find(t => t.type == "text-steps")
+                const textStepsInput = textStepsTask?.input as TextStepsInput
+                const textStepsOutput = textStepsTask?.output as TextStepsOutput
+
+                const textStepTask = paths.find(t => t.type == "step-processing")
                 const textStepInput = textStepTask?.input as TextStepInput
                 const textStepOutput = textStepTask?.output as TextStepOutput
 
-                const preTTSTask = paths.flat().find(t => t.type == "pre-tts")
+                const ttsPrepareTask = paths.find(t => t.type == "tts-prepare")
+                const ttsPrepareInput = ttsPrepareTask?.input as TTSPrepareInput
+                const ttsPrepareOutput = ttsPrepareTask?.output as TTSPrepareOutput
+                
+        
+                const line = textStepsOutput.steps.find(s => s.stepId == textStepInput.stepId)?.lines.find(l => l.lineId == input.lineId)
+                const processedLine = textStepOutput.processedLines.find(l => l.lineId == input.lineId)
+                        
+                // const textStepTask = paths.flat().find(t => t.type == "step-processing")
+                // const textStepInput = textStepTask?.input as TextStepInput
+                // const textStepOutput = textStepTask?.output as TextStepOutput
+
+                const preTTSTask = paths.find(t => t.type == "pre-tts")
+                const preTTSInput = preTTSTask?.output as PreTTSInput
                 const preTTSOutput = preTTSTask?.output as PreTTSOutput
 
-                await context.sendToClient(scope, {
+                const msg: SocketNewAudioStreamMessage = {
                         event: "new-audio-stream",
-                        requestId: taskGroup?.clientRequestId,
+                        requestId: taskGroup?.clientRequestId!,
                         streamId: textStepOutput.streamId,
                         stepId: textStepInput.stepId,
-                        wordsIds: textStepOutput.wordsIds,
-                        boardData: {
-                                type: "general",
-                                content: {
-                                        html: textStepInput.boardContent?.richHtmlWithSVGAndMathML
-                                }
+                        line: {
+                                lineId: preTTSInput.lineId,
+                                lang: line!.lang,
+                                text: preTTSOutput.cc,
+                                wordsIds: processedLine!.wordsIds
                         },
-                        options: (textStepOutput.options ?? []).map(opt => ({ content: opt })),
-                        text: preTTSOutput.cc,
-                });
+                }
+                await context.sendToClient(scope, msg);
 
-                const { output } = (
+                const { chunks } = (
                         await depends.grokTTS({
                                 taskUid: params.taskUid,
                         }, scope)).data
 
+                const fileSize = calculateBuffers(chunks)
+                const uploadUid = (await depends.createAssistantAudioFile({
+                        fileSize
+                }, scope)).data.uid
+
+                await Promise.all(
+                        chunks.map(async (chunk, i) => {
+                                await context.appendFile(scope, "assistant-audio", uploadUid, undefined, undefined, i == chunks.length - 1, i, chunk)
+                        })
+                )
+
+                const output: TTSOutput = {
+                        uploadUid,
+                }
                 await depends.updateTask({
                         uid: params.taskUid,
                         status: "completed",

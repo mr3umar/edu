@@ -57,7 +57,7 @@ export const createService = (
         for(const message of messages) {
 
             const estimatedTokens= calculateEstimatedToken([{content: message.content}])
-            if(estimatedTokens > MAX_INPUT_TOKENS && message.type != "page-image") {
+            if(estimatedTokens > MAX_INPUT_TOKENS && message.type != "page-image" && message.type != "user-upload-image" && message.type != "user-audio") {
                 console.error(`MAX_INPUT_TOKEN_EXCEEDED.`, message.type, message.content)
                 throw new Error(`MAX_INPUT_TOKEN_EXCEEDED. tokens: ${estimatedTokens}. key: ${message.uid}`)
             }
@@ -76,6 +76,27 @@ export const createService = (
                 case "assistant": role = "assistant"; break;
             }
             if(message.type == "page-image") {
+                openaiMessages.push({
+                    role: "system",
+                    content: "Next content is an image represent the textbook page that user looking to."
+                })
+                openaiMessages.push({
+                    role: "user",
+                    content: [
+                        {
+                            type: "image_url",
+                            image_url: {
+                                url: message.content,
+                            },
+                        },
+                    ]
+                })
+            }
+            if(message.type == "user-upload-image") {
+                openaiMessages.push({
+                    role: "system",
+                    content: "Next content is an image that user upload it."
+                })
                 openaiMessages.push({
                     role: "user",
                     content: [
@@ -135,8 +156,11 @@ export const createService = (
             const chunk: TextStepOutputChunk = {
                 stepIndex: index, 
                 stepId: line.stepId, 
-                language: line.lang as 'ar' | 'en', 
-                textToSay: line.textToSay, 
+                lines: [{
+                    lineId: "0",
+                    lang: line.lang,
+                    textToSay: line.textToSay
+                }],
                 boardContent: line.boardContent,
             }
             await depends.onTextStepChunk({

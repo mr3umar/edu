@@ -10,12 +10,14 @@ import { GetBook } from '../../books/index.js';
 import { isServiceError } from '../../types.js';
 import { AnalyzePage } from '../../pages/index.js';
 import { ListCoversationTaskGroups } from '../../task-groups/index.js';
-import { TextStepsInput, TextStepsOutput } from '../../entities/Task.js';
+import { TextStepsInput, TextStepsOutput, UploadedImageInput } from '../../entities/Task.js';
+import { GetUpload } from '../../uploads/index.js';
 
 export const createService = (
     context: {
         getUserId: Context.GetUserId
         getPageImageBase64: Context.getPageImageBase64
+        getUploadBase64: Context.getUploadBase64
         sendToClient: Context.sendToClient
 
     },
@@ -29,6 +31,7 @@ export const createService = (
         getPageAnalysis: Service<GetPageAnalysis>;
         analyzePage: Service<AnalyzePage>;
         listCoversationTaskGroups: Service<ListCoversationTaskGroups>;
+        getUpload: Service<GetUpload>;
     },
 ) =>
     createBaseService<Def>(serviceName, ["conversationUid"], async (params, scope, errorout, warn) => {
@@ -203,6 +206,24 @@ export const createService = (
                         })
                     }
 
+                }
+                if (t.type == "uploaded-image") {
+
+                    try {
+                        const input = t.input as UploadedImageInput
+                        const upload = await (await depends.getUpload({ uid: input.uploadUid }, scope)).data.item
+
+                        const base64 = await context.getUploadBase64(scope, upload.type, input.uploadUid)
+                        const dataUrl = `data:image/png;base64,${base64}`;
+                        messages.push({
+                            uid: t.uid,
+                            type: "user-upload-image",
+                            content: dataUrl
+                        })
+                    }
+                    catch(err: any) {
+                        console.error(`Cannot add task to messages. Error: ${err.message}. Stack: ${err.stack}`)
+                    }
                 }
             }
         }

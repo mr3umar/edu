@@ -10,6 +10,7 @@ import { CreateBook } from '../../books/index.js';
 import { CreateTask } from '../../tasks/index.js';
 import { CreateTaskGroup } from '../../task-groups/index.js';
 import { TextStepsInput, UploadedImageInput } from '../../entities/Task.js';
+import { GetUpload } from '../get/index.js';
 
 export const createService = (
     context: {
@@ -26,45 +27,34 @@ export const createService = (
         // processPdf: Service<ProcessPdf>
         createTaskGroup: Service<CreateTaskGroup>
         createTask: Service<CreateTask>
+        getUpload: Service<GetUpload>
     },
 ) =>
-    createBaseService<Def>(serviceName, ["fileId", "fileName", "fileSize", "conversationUid"], async (params, scope, errorout, warn) => {
+    createBaseService<Def>(serviceName, ["uploadUid", "fileName", "fileSize"], async (params, scope, errorout, warn) => {
 
-        console.log(params.chunkIndex, params.completed, ">>>>")
-        if(params.chunkIndex === 0) {
-            const data: UploadE['data'] = {
-                fileName: params.fileName,
-                size: params.fileName,
-            };
+        const upload = await (await depends.getUpload({uid: params.uploadUid}, scope)).data.item
 
-            await depends.tajData.createItem(
-                {
-                    pk: {
-                        cid: DATA_SCHEMA.collections.uploads,
-                        id: params.fileId
-                    },
-                    data,
-                },
-                scope,
-            );
+        if(!upload.conversationUid) {
+            throw errorout({
+                code: "MISSING_CONVERSATION_UID"
+            })
         }
-
         if(!params.completed) {
-            await context.appendFile(scope, "conv-uploaded-image", params.fileId, params.fileName, params.fileSize, false, params.chunkIndex!, params.chunk)
+            await context.appendFile(scope, "conv-image", params.uploadUid, params.fileName, params.fileSize, false, params.chunkIndex!, params.chunk)
         }
         
         if(params.completed) {
 
-            await context.appendFile(scope, "conv-uploaded-image", params.fileId, params.fileName, params.fileSize, true)
+            await context.appendFile(scope, "conv-image", params.uploadUid, params.fileName, params.fileSize, true)
 
             const taskGroupUid = (await depends.createTaskGroup({
-                    conversationUid: params.conversationUid,
+                    conversationUid: upload.conversationUid!,
                     clientRequestId: "",
             }, scope)).data.uid
 
 
             const input: UploadedImageInput = {
-                    uploadUid: params.fileId
+                    uploadUid: params.uploadUid
             }
             const taskRes = (await depends.createTask({
                     taskGroupUid,
@@ -74,7 +64,7 @@ export const createService = (
 
             return {
                 progressPercent: 100,
-                uploadUid: params.fileId,
+                uploadUid: params.uploadUid,
             };
         }
         

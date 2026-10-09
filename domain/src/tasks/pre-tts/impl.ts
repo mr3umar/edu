@@ -2,7 +2,7 @@ import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
 import { LocaleCode, ToWords } from 'to-words';
 import { Context } from '../../context.js';
-import { PreTTSInput, PreTTSOutput, TextStepInput } from '../../entities/Task.js';
+import { PreTTSInput, PreTTSOutput, TextStepInput, TextStepOutput, TextStepsInput, TextStepsOutput, TTSPrepareInput, TTSPrepareOutput } from '../../entities/Task.js';
 import { removeTashkeel, simplifyTashkeel, toLocale } from '../../functions/others.js';
 import { CreateTask } from '../create/index.js';
 import { GetTask } from '../get/index.js';
@@ -30,21 +30,34 @@ export const createService = (
 
                 
                 const {task, taskGroup} = (await depends.getTask({ uid: params.taskUid, include: ["taskGroup"] }, scope)).data
-        
-                const paths = findTaskPath(task, taskGroup?.tasks!)
-                const textStepTask = paths.flat().find(t => t.type == "step-processing")
-                const textStepInput = textStepTask?.input as TextStepInput
-                
                 const input = task.input as PreTTSInput
+        
+                const paths = findTaskPath(task, taskGroup?.tasks!).flat()
+
+                const textStepsTask = paths.find(t => t.type == "text-steps")
+                const textStepsInput = textStepsTask?.input as TextStepsInput
+                const textStepsOutput = textStepsTask?.output as TextStepsOutput
+
+                const textStepTask = paths.find(t => t.type == "step-processing")
+                const textStepInput = textStepTask?.input as TextStepInput
+                const textStepOutput = textStepTask?.output as TextStepOutput
+
+                const ttsPrepareTask = paths.find(t => t.type == "tts-prepare")
+                const ttsPrepareInput = ttsPrepareTask?.input as TTSPrepareInput
+                const ttsPrepareOutput = ttsPrepareTask?.output as TTSPrepareOutput
                 
-                let localeCode = toLocale(textStepInput.language) as LocaleCode
+        
+                const line = textStepsOutput.steps.find(s => s.stepId == textStepInput.stepId)?.lines.find(l => l.lineId == input.lineId)
+                const processedLine = textStepOutput.processedLines.find(l => l.lineId == input.lineId)
+                                
+                let localeCode = toLocale(line!.lang) as LocaleCode
 
                 const currentUserLanguage = await context.getClientLanguage(scope)
                 if (!localeCode && currentUserLanguage) {
                         localeCode = toLocale(currentUserLanguage) as LocaleCode
                 }
 
-                let text = input.text;
+                let text = ttsPrepareOutput?.text ?? processedLine!.textToSay;
 
                 text = text.replace(/<[^>]*>/g, ''); // should be after prepareForTTS task to make task reads MathML
 

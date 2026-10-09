@@ -7,6 +7,7 @@ import { useWakeLock } from '../../lib/useWakeLock';
 import { micErrorMessage } from '../../lib/micError';
 import { showMessage } from '../../components/ui/message-dialog';
 import { useDocumentLang } from '../../lib/useDocumentLang';
+import { answerComplete } from '../../lib/conversationEvents';
 
 // The AI tutor's state: conversation, mic/speaking status and whiteboard.
 // Mounted once for the whole app, so the tutor can be asked from any page;
@@ -163,6 +164,22 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
     void resumeAnswer();
   }
 
+  const resetTutor: TutorContextType["resetTutor"] = () => {
+    if (aiStatus === "thinking" || aiStatus === "speaking" || aiStatus === "paused") {
+      mic.cancelPlayback();
+      void cancelAnswer();
+    }
+    endBusy()
+    autoDismissTimers.current.forEach(clearTimeout)
+    autoDismissTimers.current.clear()
+    setMessages([])
+    setCaptionText(undefined)
+    setAiTasks([])
+    setBoardContent(undefined)
+    setBoardStepId(undefined)
+    setIsBoardOpen(false)
+  }
+
   // Safety net: if the backend never says "ready" (it failed, or the
   // connection dropped), don't spin forever. Resets whenever audio plays.
   useEffect(() => {
@@ -236,6 +253,7 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
         } else if (status === "ready") {
           // No more streams for this answer (the audio may still be playing).
           micRef.current?.answerComplete()
+          answerComplete.emit()
           setServerListening(false)
           if (!busyRef.current || sawAudioRef.current) {
             endBusy()
@@ -289,6 +307,7 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
         cancelRequest,
         pauseRequest,
         resumeRequest,
+        resetTutor,
       }}
     >
       {children}

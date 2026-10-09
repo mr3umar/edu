@@ -6,7 +6,7 @@ import { ItemPK, MetaData } from '@dija/taj-data-services';
 import OpenAI from 'openai';
 import * as _dija_gormic_cloud_public from '@dija/gormic-cloud-public';
 
-type Def$1e = {
+type Def$1h = {
     Params: {
         uid: string;
     };
@@ -20,7 +20,7 @@ type Def$1e = {
 /**
  * Restores an archived user.
  */
-type Def$1d = {
+type Def$1g = {
     Params: {
         uid: string;
     };
@@ -34,7 +34,7 @@ type Def$1d = {
 /**
  * Archives a specific user.
  */
-type Def$1c = {
+type Def$1f = {
     Params: {
         uid: string;
     };
@@ -232,7 +232,7 @@ type ExcelBorderStyle = {
     };
 };
 
-type Def$1b = {
+type Def$1e = {
     Params: {
         uid: string;
     };
@@ -370,6 +370,26 @@ type PageAnalysisM = PageAnalysisE['data'] & PageAnalysisE['meta'] & {
 };
 declare const mapPageAnalysis: (entity: PageAnalysisE) => PageAnalysisM;
 
+type UploadE = {
+    pk: ItemPK;
+    data: {
+        fileName?: string;
+        size?: number;
+        type: 'pdf' | 'conv-image' | 'assistant-audio';
+    };
+    meta: MetaData;
+    links: {
+        book?: ItemPK;
+        conversation?: ItemPK;
+    };
+};
+type UploadM = UploadE['data'] & UploadE['meta'] & {
+    uid: string;
+    bookUid?: string;
+    conversationUid?: string;
+    url: string;
+};
+
 declare namespace Context {
     type GetEnvTarget = (scope: Scope) => 'PROD' | 'TEST' | 'DEV';
     type GetUserId = (scope: Scope) => Promise<string | undefined>;
@@ -391,7 +411,7 @@ declare namespace Context {
     type CreateExcelWorkbook = (scope: any) => ExcelBook;
     type GetIAMInstanceId = (scope: any) => Promise<string>;
     type CallService = (scope: any, instanceId: string, serviceName: string, params: ServiceDef["Params"]) => Promise<ServiceResult<ServiceDef>>;
-    type AppendFile = (scope: any, type: "pdf" | 'conv-uploaded-image', fileId: string, fileName: string, fileSize: number, isCompleted: boolean, chunkIndex?: number, data?: Buffer) => Promise<void>;
+    type AppendFile = (scope: any, type: "pdf" | 'conv-image' | 'assistant-audio', fileId: string, fileName: string | undefined, fileSize: number | undefined, isCompleted: boolean, chunkIndex?: number, data?: Buffer) => Promise<void>;
     type PdfToImages = (scope: any, fileId: string) => Promise<void>;
     type extractText = (scope: any, bookUid: string, pageIndex: number) => Promise<string>;
     type generateBookStructure = (scope: any, pageText: string[]) => Promise<{
@@ -413,6 +433,7 @@ declare namespace Context {
     type sendToClient = (scope: any, data: Record<string, any>) => Promise<void>;
     type getOpenaiSession = (scope: any) => Promise<OpenAI>;
     type getPageImageBase64 = (scope: any, bookUid: string, pageIndex: number) => Promise<string>;
+    type getUploadBase64 = (scope: any, type: UploadE["data"]["type"], uploadUid: string) => Promise<string>;
     type startTask = (scope: any, taskUid: string) => Promise<void>;
     type cancelTask = (scope: any, taskUid: string) => Promise<void>;
     type pauseTaskGroup = (scope: any, taskGroupUid: string) => Promise<void>;
@@ -423,7 +444,7 @@ declare namespace Context {
 /**
  * Lists all journeys for a specific customer
  */
-type Def$1a = {
+type Def$1d = {
     Params: {
         userUid: string;
         query?: ListQueryParams$1<never, never>;
@@ -436,7 +457,7 @@ type Def$1a = {
     WarningCodes: never;
 };
 
-type ListBooks = Def$1a;
+type ListBooks = Def$1d;
 declare const listBooks: (context: {
     getUserId: Context.GetUserId;
 }, depends: {
@@ -447,12 +468,12 @@ declare const listBooks: (context: {
 }) => (params: {
     userUid: string;
     query?: _dija_gormic_service_kit_domain.ListQueryParams<never, never>;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1a, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1d, any>>;
 
 /**
  * Lists all journeys for a specific customer
  */
-type Def$19 = {
+type Def$1c = {
     Params: {
         query?: ListQueryParams$1<never, never>;
     };
@@ -461,7 +482,7 @@ type Def$19 = {
     WarningCodes: never;
 };
 
-type Def$18 = {
+type Def$1b = {
     Params: {
         uid: string;
     };
@@ -503,7 +524,7 @@ declare const mapUser: (item: UserE) => UserM;
 /**
  * Returns a specific book
  */
-type Def$17 = {
+type Def$1a = {
     Params: {
         uid: string;
     };
@@ -514,7 +535,7 @@ type Def$17 = {
     WarningCodes: never;
 };
 
-type Def$16 = {
+type Def$19 = {
     Params: {
         uid: string;
         title?: BookE["data"]["title"];
@@ -528,7 +549,7 @@ type Def$16 = {
     WarningCodes: never;
 };
 
-type Def$15 = {
+type Def$18 = {
     Params: {
         id?: string;
         title?: BookE["data"]["title"];
@@ -540,7 +561,7 @@ type Def$15 = {
     ErrorCodes: never;
 };
 
-type Def$14 = {
+type Def$17 = {
     Params: {
         uid: string;
     };
@@ -550,7 +571,7 @@ type Def$14 = {
     ErrorCodes: never;
 };
 
-type Def$13 = {
+type Def$16 = {
     Params: {
         uid: string;
         width?: PageE["data"]["width"];
@@ -567,7 +588,7 @@ type Def$13 = {
     WarningCodes: never;
 };
 
-type Def$12 = {
+type Def$15 = {
     Params: {
         bookUid: string;
         pageIndex: number;
@@ -583,10 +604,9 @@ type Def$12 = {
     ErrorCodes: never;
 };
 
-type Def$11 = {
+type Def$14 = {
     Params: {
-        conversationUid: string;
-        fileId: string;
+        uploadUid: string;
         fileName: string;
         fileSize: number;
         chunkIndex?: number;
@@ -600,7 +620,7 @@ type Def$11 = {
     ErrorCodes: never;
 };
 
-type Def$10 = {
+type Def$13 = {
     Params: {
         uploadUid: string;
     };
@@ -608,7 +628,7 @@ type Def$10 = {
     ErrorCodes: never;
 };
 
-type Def$$ = {
+type Def$12 = {
     Params: {
         uploadUid: string;
         pageIndex: number;
@@ -620,7 +640,7 @@ type Def$$ = {
     ErrorCodes: never;
 };
 
-type Def$_ = {
+type Def$11 = {
     Params: {
         uploadUid: string;
         title?: string;
@@ -630,7 +650,7 @@ type Def$_ = {
     ErrorCodes: never;
 };
 
-type Def$Z = {
+type Def$10 = {
     Params: {
         bookUid: string;
         uploadUid: string;
@@ -639,9 +659,9 @@ type Def$Z = {
     ErrorCodes: never;
 };
 
-type Def$Y = {
+type Def$$ = {
     Params: {
-        fileId: string;
+        uploadUid: string;
         fileName: string;
         fileSize: number;
         chunkIndex?: number;
@@ -656,26 +676,10 @@ type Def$Y = {
     ErrorCodes: never;
 };
 
-type UploadE = {
-    pk: ItemPK;
-    data: {
-        fileName: string;
-        size: string;
-    };
-    meta: MetaData;
-    links: {
-        book?: ItemPK;
-    };
-};
-type UploadM = UploadE['data'] & UploadE['meta'] & {
-    uid: string;
-    bookUid?: string;
-};
-
 /**
  * Returns a specific book
  */
-type Def$X = {
+type Def$_ = {
     Params: {
         uid: string;
     };
@@ -686,14 +690,10 @@ type Def$X = {
     WarningCodes: never;
 };
 
-type Def$W = {
+type Def$Z = {
     Params: {
-        bookUid: string;
-        index: number;
-        width: PageE["data"]["width"];
-        height: PageE["data"]["height"];
-        fileSize: PageE["data"]["fileSize"];
-        pageNumber?: PageE["data"]["pageNumber"];
+        fileName?: UploadE["data"]["fileName"];
+        fileSize?: UploadE["data"]["size"];
     };
     Data: {
         uid: string;
@@ -701,7 +701,28 @@ type Def$W = {
     ErrorCodes: never;
 };
 
-type Def$V = {
+type Def$Y = {
+    Params: {
+        fileName: string;
+        conversationUid: string;
+    };
+    Data: {
+        uid: string;
+    };
+    ErrorCodes: never;
+};
+
+type Def$X = {
+    Params: {
+        fileName: string;
+    };
+    Data: {
+        uid: string;
+    };
+    ErrorCodes: never;
+};
+
+type Def$W = {
     Params: {
         query?: ListQueryParams$1<never, never>;
     };
@@ -712,7 +733,7 @@ type Def$V = {
     ErrorCodes: never;
 };
 
-type Def$U = {
+type Def$V = {
     Params: {
         uid: string;
         name?: UserE["data"]["gender"];
@@ -727,7 +748,7 @@ type Def$U = {
     WarningCodes: never;
 };
 
-type UpdateUser = Def$U;
+type UpdateUser = Def$V;
 declare const updateUser: (context: {}, depends: {
     tajData: {
         updateItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.UpdateItem>;
@@ -742,9 +763,9 @@ declare const updateUser: (context: {}, depends: {
     gender?: UserE["data"]["gender"];
     birthdate?: UserE["data"]["birthdate"];
     preferedLang?: UserE["data"]["preferedLang"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$U, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$V, any>>;
 
-type Def$T = {
+type Def$U = {
     Params: {
         name?: UserE["data"]["gender"];
         gender?: UserE["data"]["gender"];
@@ -756,7 +777,7 @@ type Def$T = {
     WarningCodes: never;
 };
 
-type Def$S = {
+type Def$T = {
     Params: {
         oldPassword: string;
         newPassword: string;
@@ -767,7 +788,7 @@ type Def$S = {
     ErrorCodes: never;
 };
 
-type Def$R = {
+type Def$S = {
     Params: {
         token: string;
         newPassword: string;
@@ -778,7 +799,7 @@ type Def$R = {
     ErrorCodes: never;
 };
 
-type Def$Q = {
+type Def$R = {
     Params: {
         email: string;
         token: string;
@@ -790,7 +811,7 @@ type Def$Q = {
     ErrorCodes: never;
 };
 
-type Def$P = {
+type Def$Q = {
     Params: {
         email: string;
     };
@@ -800,7 +821,7 @@ type Def$P = {
     ErrorCodes: never;
 };
 
-type Def$O = {
+type Def$P = {
     Params: {
         email: string;
     };
@@ -810,7 +831,7 @@ type Def$O = {
     ErrorCodes: never;
 };
 
-type Def$N = {
+type Def$O = {
     Params: {
         refreshToken: string;
     };
@@ -824,7 +845,7 @@ type Def$N = {
     ErrorCodes: never;
 };
 
-type Def$M = {
+type Def$N = {
     Params: {
         uid: string;
     };
@@ -835,22 +856,22 @@ type Def$M = {
     ErrorCodes: never;
 };
 
-type GetUser = Def$M;
+type GetUser = Def$N;
 declare const getUser: (context: {}, depends: {
     tajData: {
         getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
     };
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$M, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$N, any>>;
 
-type Def$L = {
+type Def$M = {
     Params: {};
     Data: GetUser["Data"];
     ErrorCodes: 'MISSING_TOKEN';
 };
 
-type Def$K = {
+type Def$L = {
     Params: {
         email: string;
     };
@@ -860,7 +881,7 @@ type Def$K = {
     ErrorCodes: 'NOT_FOUND';
 };
 
-type Def$J = {
+type Def$K = {
     Params: {
         email: string;
         password: string;
@@ -878,7 +899,7 @@ type Def$J = {
     ErrorCodes: 'NOT_FOUND' | 'INCORRECT_CREDENTIAL';
 };
 
-type Def$I = {
+type Def$J = {
     Params: {
         email: string;
         password: string;
@@ -890,7 +911,7 @@ type Def$I = {
     ErrorCodes: 'ALREADY_REGISTERED';
 };
 
-type Def$H = {
+type Def$I = {
     Params: {
         bookUid: string;
         pageIndex: number;
@@ -906,7 +927,7 @@ type Def$H = {
 /**
  * Returns a specific book
  */
-type Def$G = {
+type Def$H = {
     Params: {
         uid: string;
     };
@@ -947,7 +968,7 @@ type BookTextM = BookTextE['data'] & BookTextE['meta'] & {
 /**
  * Returns a specific book
  */
-type Def$F = {
+type Def$G = {
     Params: {
         uid: string;
     };
@@ -958,7 +979,7 @@ type Def$F = {
     WarningCodes: never;
 };
 
-type Def$E = {
+type Def$F = {
     Params: {
         bookUid: string;
         pageIndex: number;
@@ -970,7 +991,7 @@ type Def$E = {
     ErrorCodes: never;
 };
 
-type Def$D = {
+type Def$E = {
     Params: {
         bookUid: string;
         sectionIndex: number;
@@ -980,6 +1001,38 @@ type Def$D = {
         uid: string;
     };
     ErrorCodes: never;
+};
+
+type ConversationE = {
+    pk: ItemPK;
+    data: {
+        language: 'ar' | 'en';
+        title?: string;
+    };
+    meta: MetaData;
+    links: {
+        user: ItemPK;
+    };
+    childs: {};
+};
+type ConversationM = ConversationE['data'] & ConversationE['meta'] & {
+    uid: string;
+    userUid: string;
+};
+
+/**
+ * Lists all journeys for a specific customer
+ */
+type Def$D = {
+    Params: {
+        query?: ListQueryParams$1<never, never>;
+    };
+    Data: {
+        items: ConversationM[];
+        next?: string;
+    };
+    ErrorCodes: never;
+    WarningCodes: never;
 };
 
 type BoardContentType = "general" | "simpleDivision" | "longDivision" | "longMultiplication" | "columnArithmetic" | "polynomialDivision" | "syntheticDivision" | "numberLine" | "coordinateGraph" | "geometryDiagram" | "factorTree" | "probabilityTree";
@@ -1043,26 +1096,23 @@ type Def$C = {
     Data: {
         messages: {
             uid: string;
-            type: "page-image" | "page-analysis" | "user-text" | "instructions" | "assistant" | 'user-audio' | 'user-uploaded-image';
+            type: "user-text" | "assistant" | 'user-audio' | 'user-uploaded-image';
             userText?: string;
-            assistant?: TextStepsOutput;
-            uploadUid?: string;
+            assistant?: {
+                steps: (TextStepOutputChunk & {
+                    audioUrl?: string;
+                })[];
+                options?: string[];
+            };
+            userUpload?: {
+                type: "image";
+                uid: string;
+                url: string;
+            };
         }[];
     };
     ErrorCodes: never;
     WarningCodes: never;
-};
-
-type ConversationE = {
-    pk: ItemPK;
-    data: {
-        language: 'ar' | 'en';
-    };
-    meta: MetaData;
-    links: {
-        user: ItemPK;
-    };
-    childs: {};
 };
 
 type Def$B = {
@@ -1135,7 +1185,7 @@ type Def$y = {
     Data: {
         messages: {
             uid: string;
-            type: "page-image" | "page-analysis" | "user-text" | "instructions" | "assistant" | 'user-audio';
+            type: "page-image" | "page-analysis" | "user-text" | "instructions" | "assistant" | 'user-audio' | 'user-upload-image';
             content: string;
         }[];
     };
@@ -1532,7 +1582,7 @@ type Def$3 = {
         taskUid: string;
     };
     Data: {
-        output: TaskE["data"]["output"];
+        chunks: Buffer[];
     };
     ErrorCodes: never;
 };
@@ -1560,7 +1610,7 @@ type Def$1 = {
 
 type CallTool$1 = Def$1;
 
-type CreateBook = Def$15;
+type CreateBook = Def$18;
 declare const createBook: (context: {
     getUserId: Context.GetUserId;
 }, depends: {
@@ -1574,9 +1624,9 @@ declare const createBook: (context: {
     id?: string;
     title?: BookE["data"]["title"];
     language?: BookE["data"]["language"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$15, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$18, any>>;
 
-type UpdateBook = Def$16;
+type UpdateBook = Def$19;
 declare const updateBook: (context: {}, depends: {
     tajData: {
         updateItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.UpdateItem>;
@@ -1590,27 +1640,27 @@ declare const updateBook: (context: {}, depends: {
     title?: BookE["data"]["title"];
     language?: BookE["data"]["language"];
     pagesCount?: BookE["data"]["pagesCount"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$16, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$19, any>>;
 
-type GetBook = Def$17;
+type GetBook = Def$1a;
 declare const getBook: (context: {}, depends: {
     tajData: {
         getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
     };
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$17, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1a, any>>;
 
-type DeleteBook = Def$18;
+type DeleteBook = Def$1b;
 declare const deleteBook: (context: {}, depends: {
     tajData: {
         deleteItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.DeleteItem>;
     };
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$18, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1b, any>>;
 
-type ListMyBooks = Def$19;
+type ListMyBooks = Def$1c;
 declare const listMyBooks: (context: {
     getUserId: Context.GetUserId;
 }, depends: {
@@ -1621,9 +1671,9 @@ declare const listMyBooks: (context: {
     listBooks: _dija_gormic_service_kit_domain.Service<ListBooks>;
 }) => (params: {
     query?: _dija_gormic_service_kit_domain.ListQueryParams<never, never>;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$19, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1c, any>>;
 
-type AnalyzeBook = Def$1b;
+type AnalyzeBook = Def$1e;
 declare const analyzeBook: (context: {
     getUserId: Context.GetUserId;
     generateBookStructure: Context.generateBookStructure;
@@ -1640,9 +1690,9 @@ declare const analyzeBook: (context: {
     };
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1b, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1e, any>>;
 
-type ArchiveBook = Def$1c;
+type ArchiveBook = Def$1f;
 declare const archiveBook: (context: {
     getClientIamId: Context.GetClientIamId;
     getClientUserId: Context.GetClientUserId;
@@ -1655,9 +1705,9 @@ declare const archiveBook: (context: {
     };
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<ServiceResult<Def$1c>>;
+}, scope: any) => Promise<ServiceResult<Def$1f>>;
 
-type RestoreBook = Def$1d;
+type RestoreBook = Def$1g;
 declare const restoreBook: (context: {}, depends: {
     tajData: {
         getItem: Service<_dija_taj_data_services.GetItem>;
@@ -1665,9 +1715,9 @@ declare const restoreBook: (context: {}, depends: {
     };
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<ServiceResult<Def$1d>>;
+}, scope: any) => Promise<ServiceResult<Def$1g>>;
 
-type DeleteMyBook = Def$1e;
+type DeleteMyBook = Def$1h;
 declare const deleteMyBook: (context: {
     getUserId: Context.GetUserId;
 }, depends: {
@@ -1678,10 +1728,10 @@ declare const deleteMyBook: (context: {
     getBook: _dija_gormic_service_kit_domain.Service<GetBook>;
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1e, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1h, any>>;
 
-type CreateUpload = Def$W;
-declare const createUpload: (context: {}, depends: {
+type CreatePdfUpload = Def$X;
+declare const createPdfUpload: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
         getLinkedItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinkedItems>;
@@ -1689,24 +1739,45 @@ declare const createUpload: (context: {}, depends: {
         link: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.Link>;
     };
 }) => (params: {
-    bookUid: string;
-    index: number;
-    width: PageE["data"]["width"];
-    height: PageE["data"]["height"];
-    fileSize: PageE["data"]["fileSize"];
-    pageNumber?: PageE["data"]["pageNumber"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$W, any>>;
+    fileName: string;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$X, any>>;
 
-type GetUpload = Def$X;
+type CreateConversationImageUpload = Def$Y;
+declare const createConversationImageUpload: (context: {}, depends: {
+    tajData: {
+        getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
+        getLinkedItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinkedItems>;
+        createItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.CreateItem>;
+        link: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.Link>;
+    };
+}) => (params: {
+    fileName: string;
+    conversationUid: string;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Y, any>>;
+
+type CreateAssistantAudioFile = Def$Z;
+declare const createAssistantAudioFile: (context: {}, depends: {
+    tajData: {
+        getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
+        getLinkedItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinkedItems>;
+        createItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.CreateItem>;
+        link: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.Link>;
+    };
+}) => (params: {
+    fileName?: UploadE["data"]["fileName"];
+    fileSize?: UploadE["data"]["size"];
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Z, any>>;
+
+type GetUpload = Def$_;
 declare const getUpload: (context: {}, depends: {
     tajData: {
         getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
     };
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$X, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$_, any>>;
 
-type UploadPdf = Def$Y;
+type UploadPdf = Def$$;
 declare const uploadPdf: (context: {
     appendFile: Context.AppendFile;
     pdfToImages: Context.PdfToImages;
@@ -1720,15 +1791,15 @@ declare const uploadPdf: (context: {
     createBook: _dija_gormic_service_kit_domain.Service<CreateBook>;
     processPdf: _dija_gormic_service_kit_domain.Service<ProcessPdf>;
 }) => (params: {
-    fileId: string;
+    uploadUid: string;
     fileName: string;
     fileSize: number;
     chunkIndex?: number;
     chunk?: any;
     completed?: boolean;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Y, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$$, any>>;
 
-type ProcessPdf = Def$Z;
+type ProcessPdf = Def$10;
 declare const processPdf: (context: {
     pdfToImages: Context.PdfToImages;
 }, depends: {
@@ -1743,9 +1814,9 @@ declare const processPdf: (context: {
 }) => (params: {
     bookUid: string;
     uploadUid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Z, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$10, any>>;
 
-type onPdfParsed = Def$_;
+type onPdfParsed = Def$11;
 declare const onPdfParsed: (context: {
     pdfToImages: Context.PdfToImages;
 }, depends: {
@@ -1762,9 +1833,9 @@ declare const onPdfParsed: (context: {
     uploadUid: string;
     title?: string;
     pagesCount: number;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$_, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$11, any>>;
 
-type OnPdfPageParsed = Def$$;
+type OnPdfPageParsed = Def$12;
 declare const onPdfPageParsed: (context: {
     pdfToImages: Context.PdfToImages;
     extractText: Context.extractText;
@@ -1785,9 +1856,9 @@ declare const onPdfPageParsed: (context: {
     width: number;
     height: number;
     fileSize: number;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$$, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$12, any>>;
 
-type OnPdfParseEnd = Def$10;
+type OnPdfParseEnd = Def$13;
 declare const onPdfParseEnd: (context: {
     pdfToImages: Context.PdfToImages;
     extractText: Context.extractText;
@@ -1807,9 +1878,9 @@ declare const onPdfParseEnd: (context: {
     };
 }) => (params: {
     uploadUid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$10, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$13, any>>;
 
-type UploadImageToConversation = Def$11;
+type UploadImageToConversation = Def$14;
 declare const uploadImageToConversation: (context: {
     appendFile: Context.AppendFile;
 }, depends: {
@@ -1821,17 +1892,17 @@ declare const uploadImageToConversation: (context: {
     };
     createTaskGroup: _dija_gormic_service_kit_domain.Service<CreateTaskGroup>;
     createTask: _dija_gormic_service_kit_domain.Service<CreateTask>;
+    getUpload: _dija_gormic_service_kit_domain.Service<GetUpload>;
 }) => (params: {
-    conversationUid: string;
-    fileId: string;
+    uploadUid: string;
     fileName: string;
     fileSize: number;
     chunkIndex?: number;
     chunk?: any;
     completed?: boolean;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$11, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$14, any>>;
 
-type CreatePage = Def$12;
+type CreatePage = Def$15;
 declare const createPage: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -1847,9 +1918,9 @@ declare const createPage: (context: {}, depends: {
     fileSize: PageE["data"]["fileSize"];
     pageNumber?: PageE["data"]["pageNumber"];
     sectionId?: PageE["data"]["sectionId"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$12, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$15, any>>;
 
-type UpdatePage = Def$13;
+type UpdatePage = Def$16;
 declare const updatePage: (context: {}, depends: {
     tajData: {
         updateItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.UpdateItem>;
@@ -1866,9 +1937,9 @@ declare const updatePage: (context: {}, depends: {
     pageNumber?: PageE["data"]["pageNumber"];
     sectionId?: PageE["data"]["sectionId"];
     textExtracted?: PageE["data"]["textExtracted"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$13, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$16, any>>;
 
-type AnalyzePage = Def$14;
+type AnalyzePage = Def$17;
 declare const analyzePage: (context: {
     analyzePage: Context.analyzePage;
 }, depends: {
@@ -1882,9 +1953,9 @@ declare const analyzePage: (context: {
     getBook: _dija_gormic_service_kit_domain.Service<GetBook>;
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$14, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$17, any>>;
 
-type SignUp = Def$I;
+type SignUp = Def$J;
 declare const signUp: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -1897,9 +1968,9 @@ declare const signUp: (context: {}, depends: {
 }) => (params: {
     email: string;
     password: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$I, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$J, any>>;
 
-type SignIn = Def$J;
+type SignIn = Def$K;
 declare const signIn: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -1915,9 +1986,9 @@ declare const signIn: (context: {}, depends: {
 }) => (params: {
     email: string;
     password: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$J, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$K, any>>;
 
-type GetUserByEmail = Def$K;
+type GetUserByEmail = Def$L;
 declare const getUserByEmail: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -1929,9 +2000,9 @@ declare const getUserByEmail: (context: {}, depends: {
     getUser: _dija_gormic_service_kit_domain.Service<GetUser>;
 }) => (params: {
     email: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$K, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$L, any>>;
 
-type GetCurrentUser = Def$L;
+type GetCurrentUser = Def$M;
 declare const getCurrentUser: (context: {
     getUserId: Context.GetUserId;
 }, depends: {
@@ -1939,9 +2010,9 @@ declare const getCurrentUser: (context: {
         getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
     };
     getUser: _dija_gormic_service_kit_domain.Service<GetUser>;
-}) => (params: {}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$L, any>>;
+}) => (params: {}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$M, any>>;
 
-type RefreshAccessToken = Def$N;
+type RefreshAccessToken = Def$O;
 declare const refreshAccessToken: (context: {
     getUserId: Context.GetUserId;
 }, depends: {
@@ -1958,9 +2029,9 @@ declare const refreshAccessToken: (context: {
     };
 }) => (params: {
     refreshToken: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$N, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$O, any>>;
 
-type SendResetPassword = Def$O;
+type SendResetPassword = Def$P;
 declare const sendResetPassword: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -1972,9 +2043,9 @@ declare const sendResetPassword: (context: {}, depends: {
     getUserByEmail: _dija_gormic_service_kit_domain.Service<GetUserByEmail>;
 }) => (params: {
     email: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$O, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$P, any>>;
 
-type SendEmailOtp = Def$P;
+type SendEmailOtp = Def$Q;
 declare const sendEmailOtp: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -1987,9 +2058,9 @@ declare const sendEmailOtp: (context: {}, depends: {
     getUserByEmail: _dija_gormic_service_kit_domain.Service<GetUserByEmail>;
 }) => (params: {
     email: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$P, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Q, any>>;
 
-type VerifyEmailOtp = Def$Q;
+type VerifyEmailOtp = Def$R;
 declare const verifyEmailOtp: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -2004,9 +2075,9 @@ declare const verifyEmailOtp: (context: {}, depends: {
     email: string;
     token: string;
     otp: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Q, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$R, any>>;
 
-type ResetPassword = Def$R;
+type ResetPassword = Def$S;
 declare const resetPassword: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -2020,9 +2091,9 @@ declare const resetPassword: (context: {}, depends: {
 }) => (params: {
     token: string;
     newPassword: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$R, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$S, any>>;
 
-type ChangePassword = Def$S;
+type ChangePassword = Def$T;
 declare const changePassword: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -2036,9 +2107,9 @@ declare const changePassword: (context: {}, depends: {
 }) => (params: {
     oldPassword: string;
     newPassword: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$S, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$T, any>>;
 
-type UpdateMyInfo = Def$T;
+type UpdateMyInfo = Def$U;
 declare const updateMyInfo: (context: {
     getUserId: Context.GetUserId;
 }, depends: {
@@ -2055,27 +2126,27 @@ declare const updateMyInfo: (context: {
     gender?: UserE["data"]["gender"];
     birthdate?: UserE["data"]["birthdate"];
     preferedLang?: UserE["data"]["preferedLang"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$T, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$U, any>>;
 
-type ListUsers = Def$V;
+type ListUsers = Def$W;
 declare const listUsers: (context: {}, depends: {
     tajData: {
         getItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItems>;
     };
 }) => (params: {
     query?: _dija_gormic_service_kit_domain.ListQueryParams<never, never>;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$V, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$W, any>>;
 
-type GetPageAnalysis = Def$G;
+type GetPageAnalysis = Def$H;
 declare const getPageAnalysis: (context: {}, depends: {
     tajData: {
         getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
     };
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$G, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$H, any>>;
 
-type CreatePageAnalysis = Def$H;
+type CreatePageAnalysis = Def$I;
 declare const createPageAnalysis: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -2088,18 +2159,18 @@ declare const createPageAnalysis: (context: {}, depends: {
     pageIndex: number;
     parts: PageAnalysisE["data"]["parts"];
     words: PageAnalysisE["data"]["words"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$H, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$I, any>>;
 
-type GetBookText = Def$F;
+type GetBookText = Def$G;
 declare const getBookText: (context: {}, depends: {
     tajData: {
         getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
     };
 }) => (params: {
     uid: string;
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$F, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$G, any>>;
 
-type CreatePageText = Def$E;
+type CreatePageText = Def$F;
 declare const createPageText: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -2111,9 +2182,9 @@ declare const createPageText: (context: {}, depends: {
     bookUid: string;
     pageIndex: number;
     text: PageTextE["data"]["text"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$E, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$F, any>>;
 
-type CreateSection = Def$D;
+type CreateSection = Def$E;
 declare const createSection: (context: {}, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -2125,7 +2196,7 @@ declare const createSection: (context: {}, depends: {
     bookUid: string;
     sectionIndex: number;
     title: SectionE["data"]["title"];
-}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$D, any>>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$E, any>>;
 
 type HandleMsg = Def$z;
 declare const handleMsg: (context: {
@@ -2211,14 +2282,28 @@ declare const getConversationLite: (context: {
     getPageAnalysis: _dija_gormic_service_kit_domain.Service<GetPageAnalysis>;
     analyzePage: _dija_gormic_service_kit_domain.Service<AnalyzePage>;
     listCoversationTaskGroups: _dija_gormic_service_kit_domain.Service<ListCoversationTaskGroups>;
+    getUpload: _dija_gormic_service_kit_domain.Service<GetUpload>;
 }) => (params: {
     conversationUid: string;
 }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$C, any>>;
+
+type ListConversations = Def$D;
+declare const listConversations: (context: {
+    getUserId: Context.GetUserId;
+}, depends: {
+    tajData: {
+        getItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItems>;
+        getLinkedItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinkedItems>;
+    };
+}) => (params: {
+    query?: _dija_gormic_service_kit_domain.ListQueryParams<never, never>;
+}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$D, any>>;
 
 type CompactForTextSteps = Def$y;
 declare const compactForTextSteps: (context: {
     getUserId: Context.GetUserId;
     getPageImageBase64: Context.getPageImageBase64;
+    getUploadBase64: Context.getUploadBase64;
     sendToClient: Context.sendToClient;
 }, depends: {
     tajData: {
@@ -2230,6 +2315,7 @@ declare const compactForTextSteps: (context: {
     getPageAnalysis: _dija_gormic_service_kit_domain.Service<GetPageAnalysis>;
     analyzePage: _dija_gormic_service_kit_domain.Service<AnalyzePage>;
     listCoversationTaskGroups: _dija_gormic_service_kit_domain.Service<ListCoversationTaskGroups>;
+    getUpload: _dija_gormic_service_kit_domain.Service<GetUpload>;
 }) => (params: {
     conversationUid: string;
 }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$y, any>>;
@@ -2621,6 +2707,7 @@ type ExecuteTTS = Def$k;
 declare const executeTTS: (context: {
     getClientLanguage: Context.getClientLanguage;
     sendToClient: Context.sendToClient;
+    appendFile: Context.AppendFile;
 }, depends: {
     tajData: {
         getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -2634,6 +2721,7 @@ declare const executeTTS: (context: {
     grokTTS: _dija_gormic_service_kit_domain.Service<GrokTTS>;
     updateTask: _dija_gormic_service_kit_domain.Service<UpdateTask>;
     checkCompletion: _dija_gormic_service_kit_domain.Service<CheckCompletion>;
+    createAssistantAudioFile: _dija_gormic_service_kit_domain.Service<CreateAssistantAudioFile>;
 }) => (params: {
     taskUid: string;
 }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$k, any>>;
@@ -2809,6 +2897,7 @@ declare const DATA_SCHEMA: {
         credentials_user: string;
         taskGroup_conversation: string;
         user_conversation: string;
+        upload_conversation: string;
     };
     sequences: {};
 };
@@ -2882,6 +2971,23 @@ declare const UID_SCHEMA: {
         };
     };
     sections: {
+        toUid: (pk: _dija_taj_data_services.ItemPK) => string;
+        parse: (uid: string) => _dija_taj_data_services.ItemPK;
+        generate: (parent?: _dija_taj_data_services.ItemPK, opts?: {
+            msecs?: number;
+        }) => {
+            pk: {
+                cid: string;
+                pid: string | undefined;
+                id: string;
+                parent: _dija_taj_data_services.ItemPK | undefined;
+                childKey: string | undefined;
+            };
+            uid: string;
+            id: string;
+        };
+    };
+    uploads: {
         toUid: (pk: _dija_taj_data_services.ItemPK) => string;
         parse: (uid: string) => _dija_taj_data_services.ItemPK;
         generate: (parent?: _dija_taj_data_services.ItemPK, opts?: {
@@ -3325,6 +3431,7 @@ declare const servicesLib: {
     executeTTS: (context: {
         getClientLanguage: Context.getClientLanguage;
         sendToClient: Context.sendToClient;
+        appendFile: Context.AppendFile;
     }, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3338,6 +3445,7 @@ declare const servicesLib: {
         grokTTS: _dija_gormic_service_kit_domain.Service<GrokTTS>;
         updateTask: _dija_gormic_service_kit_domain.Service<UpdateTask>;
         checkCompletion: _dija_gormic_service_kit_domain.Service<CheckCompletion>;
+        createAssistantAudioFile: _dija_gormic_service_kit_domain.Service<CreateAssistantAudioFile>;
     }) => (params: {
         taskUid: string;
     }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$k, any>>;
@@ -3502,6 +3610,7 @@ declare const servicesLib: {
     compactForTextSteps: (context: {
         getUserId: Context.GetUserId;
         getPageImageBase64: Context.getPageImageBase64;
+        getUploadBase64: Context.getUploadBase64;
         sendToClient: Context.sendToClient;
     }, depends: {
         tajData: {
@@ -3513,6 +3622,7 @@ declare const servicesLib: {
         getPageAnalysis: _dija_gormic_service_kit_domain.Service<GetPageAnalysis>;
         analyzePage: _dija_gormic_service_kit_domain.Service<AnalyzePage>;
         listCoversationTaskGroups: _dija_gormic_service_kit_domain.Service<ListCoversationTaskGroups>;
+        getUpload: _dija_gormic_service_kit_domain.Service<GetUpload>;
     }) => (params: {
         conversationUid: string;
     }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$y, any>>;
@@ -3593,9 +3703,20 @@ declare const servicesLib: {
         getPageAnalysis: _dija_gormic_service_kit_domain.Service<GetPageAnalysis>;
         analyzePage: _dija_gormic_service_kit_domain.Service<AnalyzePage>;
         listCoversationTaskGroups: _dija_gormic_service_kit_domain.Service<ListCoversationTaskGroups>;
+        getUpload: _dija_gormic_service_kit_domain.Service<GetUpload>;
     }) => (params: {
         conversationUid: string;
     }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$C, any>>;
+    listConversations: (context: {
+        getUserId: Context.GetUserId;
+    }, depends: {
+        tajData: {
+            getItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItems>;
+            getLinkedItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinkedItems>;
+        };
+    }) => (params: {
+        query?: _dija_gormic_service_kit_domain.ListQueryParams<never, never>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$D, any>>;
     createSection: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3607,7 +3728,7 @@ declare const servicesLib: {
         bookUid: string;
         sectionIndex: number;
         title: SectionE["data"]["title"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$D, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$E, any>>;
     createPageText: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3619,21 +3740,21 @@ declare const servicesLib: {
         bookUid: string;
         pageIndex: number;
         text: PageTextE["data"]["text"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$E, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$F, any>>;
     getBookText: (context: {}, depends: {
         tajData: {
             getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
         };
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$F, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$G, any>>;
     getPageAnalysis: (context: {}, depends: {
         tajData: {
             getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
         };
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$G, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$H, any>>;
     createPageAnalysis: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3646,7 +3767,7 @@ declare const servicesLib: {
         pageIndex: number;
         parts: PageAnalysisE["data"]["parts"];
         words: PageAnalysisE["data"]["words"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$H, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$I, any>>;
     signUp: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3659,7 +3780,7 @@ declare const servicesLib: {
     }) => (params: {
         email: string;
         password: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$I, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$J, any>>;
     signIn: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3675,14 +3796,14 @@ declare const servicesLib: {
     }) => (params: {
         email: string;
         password: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$J, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$K, any>>;
     getUser: (context: {}, depends: {
         tajData: {
             getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
         };
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$M, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$N, any>>;
     getUserByEmail: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3694,7 +3815,7 @@ declare const servicesLib: {
         getUser: _dija_gormic_service_kit_domain.Service<GetUser>;
     }) => (params: {
         email: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$K, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$L, any>>;
     getCurrentUser: (context: {
         getUserId: Context.GetUserId;
     }, depends: {
@@ -3702,7 +3823,7 @@ declare const servicesLib: {
             getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
         };
         getUser: _dija_gormic_service_kit_domain.Service<GetUser>;
-    }) => (params: {}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$L, any>>;
+    }) => (params: {}, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$M, any>>;
     refreshAccessToken: (context: {
         getUserId: Context.GetUserId;
     }, depends: {
@@ -3719,7 +3840,7 @@ declare const servicesLib: {
         };
     }) => (params: {
         refreshToken: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$N, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$O, any>>;
     sendResetPassword: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3731,7 +3852,7 @@ declare const servicesLib: {
         getUserByEmail: _dija_gormic_service_kit_domain.Service<GetUserByEmail>;
     }) => (params: {
         email: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$O, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$P, any>>;
     sendEmailOtp: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3744,7 +3865,7 @@ declare const servicesLib: {
         getUserByEmail: _dija_gormic_service_kit_domain.Service<GetUserByEmail>;
     }) => (params: {
         email: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$P, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Q, any>>;
     verifyEmailOtp: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3759,7 +3880,7 @@ declare const servicesLib: {
         email: string;
         token: string;
         otp: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Q, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$R, any>>;
     resetPassword: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3773,7 +3894,7 @@ declare const servicesLib: {
     }) => (params: {
         token: string;
         newPassword: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$R, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$S, any>>;
     changePassword: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3787,7 +3908,7 @@ declare const servicesLib: {
     }) => (params: {
         oldPassword: string;
         newPassword: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$S, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$T, any>>;
     updateUser: (context: {}, depends: {
         tajData: {
             updateItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.UpdateItem>;
@@ -3802,7 +3923,7 @@ declare const servicesLib: {
         gender?: UserE["data"]["gender"];
         birthdate?: UserE["data"]["birthdate"];
         preferedLang?: UserE["data"]["preferedLang"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$U, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$V, any>>;
     updateMyInfo: (context: {
         getUserId: Context.GetUserId;
     }, depends: {
@@ -3819,15 +3940,15 @@ declare const servicesLib: {
         gender?: UserE["data"]["gender"];
         birthdate?: UserE["data"]["birthdate"];
         preferedLang?: UserE["data"]["preferedLang"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$T, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$U, any>>;
     listUsers: (context: {}, depends: {
         tajData: {
             getItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItems>;
         };
     }) => (params: {
         query?: _dija_gormic_service_kit_domain.ListQueryParams<never, never>;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$V, any>>;
-    createUpload: (context: {}, depends: {
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$W, any>>;
+    createPdfUpload: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
             getLinkedItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinkedItems>;
@@ -3835,20 +3956,37 @@ declare const servicesLib: {
             link: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.Link>;
         };
     }) => (params: {
-        bookUid: string;
-        index: number;
-        width: PageE["data"]["width"];
-        height: PageE["data"]["height"];
-        fileSize: PageE["data"]["fileSize"];
-        pageNumber?: PageE["data"]["pageNumber"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$W, any>>;
+        fileName: string;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$X, any>>;
+    createConversationImageUpload: (context: {}, depends: {
+        tajData: {
+            getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
+            getLinkedItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinkedItems>;
+            createItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.CreateItem>;
+            link: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.Link>;
+        };
+    }) => (params: {
+        fileName: string;
+        conversationUid: string;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Y, any>>;
+    createAssistantAudioFile: (context: {}, depends: {
+        tajData: {
+            getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
+            getLinkedItems: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinkedItems>;
+            createItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.CreateItem>;
+            link: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.Link>;
+        };
+    }) => (params: {
+        fileName?: UploadE["data"]["fileName"];
+        fileSize?: UploadE["data"]["size"];
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Z, any>>;
     getUpload: (context: {}, depends: {
         tajData: {
             getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
         };
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$X, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$_, any>>;
     uploadPdf: (context: {
         appendFile: Context.AppendFile;
         pdfToImages: Context.PdfToImages;
@@ -3862,13 +4000,13 @@ declare const servicesLib: {
         createBook: _dija_gormic_service_kit_domain.Service<CreateBook>;
         processPdf: _dija_gormic_service_kit_domain.Service<ProcessPdf>;
     }) => (params: {
-        fileId: string;
+        uploadUid: string;
         fileName: string;
         fileSize: number;
         chunkIndex?: number;
         chunk?: any;
         completed?: boolean;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Y, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$$, any>>;
     processPdf: (context: {
         pdfToImages: Context.PdfToImages;
     }, depends: {
@@ -3883,7 +4021,7 @@ declare const servicesLib: {
     }) => (params: {
         bookUid: string;
         uploadUid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$Z, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$10, any>>;
     onPdfParsed: (context: {
         pdfToImages: Context.PdfToImages;
     }, depends: {
@@ -3900,7 +4038,7 @@ declare const servicesLib: {
         uploadUid: string;
         title?: string;
         pagesCount: number;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$_, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$11, any>>;
     onPdfPageParsed: (context: {
         pdfToImages: Context.PdfToImages;
         extractText: Context.extractText;
@@ -3921,7 +4059,7 @@ declare const servicesLib: {
         width: number;
         height: number;
         fileSize: number;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$$, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$12, any>>;
     onPdfParseEnd: (context: {
         pdfToImages: Context.PdfToImages;
         extractText: Context.extractText;
@@ -3941,7 +4079,7 @@ declare const servicesLib: {
         };
     }) => (params: {
         uploadUid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$10, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$13, any>>;
     uploadImageToConversation: (context: {
         appendFile: Context.AppendFile;
     }, depends: {
@@ -3953,15 +4091,15 @@ declare const servicesLib: {
         };
         createTaskGroup: _dija_gormic_service_kit_domain.Service<CreateTaskGroup>;
         createTask: _dija_gormic_service_kit_domain.Service<CreateTask>;
+        getUpload: _dija_gormic_service_kit_domain.Service<GetUpload>;
     }) => (params: {
-        conversationUid: string;
-        fileId: string;
+        uploadUid: string;
         fileName: string;
         fileSize: number;
         chunkIndex?: number;
         chunk?: any;
         completed?: boolean;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$11, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$14, any>>;
     createPage: (context: {}, depends: {
         tajData: {
             getLinks: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetLinks>;
@@ -3977,7 +4115,7 @@ declare const servicesLib: {
         fileSize: PageE["data"]["fileSize"];
         pageNumber?: PageE["data"]["pageNumber"];
         sectionId?: PageE["data"]["sectionId"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$12, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$15, any>>;
     updatePage: (context: {}, depends: {
         tajData: {
             updateItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.UpdateItem>;
@@ -3994,7 +4132,7 @@ declare const servicesLib: {
         pageNumber?: PageE["data"]["pageNumber"];
         sectionId?: PageE["data"]["sectionId"];
         textExtracted?: PageE["data"]["textExtracted"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$13, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$16, any>>;
     analyzePage: (context: {
         analyzePage: Context.analyzePage;
     }, depends: {
@@ -4008,7 +4146,7 @@ declare const servicesLib: {
         getBook: _dija_gormic_service_kit_domain.Service<GetBook>;
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$14, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$17, any>>;
     createBook: (context: {
         getUserId: Context.GetUserId;
     }, depends: {
@@ -4022,7 +4160,7 @@ declare const servicesLib: {
         id?: string;
         title?: BookE["data"]["title"];
         language?: BookE["data"]["language"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$15, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$18, any>>;
     updateBook: (context: {}, depends: {
         tajData: {
             updateItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.UpdateItem>;
@@ -4036,14 +4174,14 @@ declare const servicesLib: {
         title?: BookE["data"]["title"];
         language?: BookE["data"]["language"];
         pagesCount?: BookE["data"]["pagesCount"];
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$16, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$19, any>>;
     getBook: (context: {}, depends: {
         tajData: {
             getItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.GetItem>;
         };
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$17, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1a, any>>;
     listBooks: (context: {
         getUserId: Context.GetUserId;
     }, depends: {
@@ -4054,14 +4192,14 @@ declare const servicesLib: {
     }) => (params: {
         userUid: string;
         query?: _dija_gormic_service_kit_domain.ListQueryParams<never, never>;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1a, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1d, any>>;
     deleteBook: (context: {}, depends: {
         tajData: {
             deleteItem: _dija_gormic_service_kit_domain.Service<_dija_taj_data_services.DeleteItem>;
         };
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$18, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1b, any>>;
     listMyBooks: (context: {
         getUserId: Context.GetUserId;
     }, depends: {
@@ -4072,7 +4210,7 @@ declare const servicesLib: {
         listBooks: _dija_gormic_service_kit_domain.Service<ListBooks>;
     }) => (params: {
         query?: _dija_gormic_service_kit_domain.ListQueryParams<never, never>;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$19, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1c, any>>;
     analyzeBook: (context: {
         getUserId: Context.GetUserId;
         generateBookStructure: Context.generateBookStructure;
@@ -4089,7 +4227,7 @@ declare const servicesLib: {
         };
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1b, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1e, any>>;
     archiveBook: (context: {
         getClientIamId: Context.GetClientIamId;
         getClientUserId: Context.GetClientUserId;
@@ -4102,7 +4240,7 @@ declare const servicesLib: {
         };
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<ServiceResult<Def$1c>>;
+    }, scope: any) => Promise<ServiceResult<Def$1f>>;
     restoreBook: (context: {}, depends: {
         tajData: {
             getItem: Service<_dija_taj_data_services.GetItem>;
@@ -4110,7 +4248,7 @@ declare const servicesLib: {
         };
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<ServiceResult<Def$1d>>;
+    }, scope: any) => Promise<ServiceResult<Def$1g>>;
     deleteMyBook: (context: {
         getUserId: Context.GetUserId;
     }, depends: {
@@ -4121,8 +4259,8 @@ declare const servicesLib: {
         getBook: _dija_gormic_service_kit_domain.Service<GetBook>;
     }) => (params: {
         uid: string;
-    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1e, any>>;
+    }, scope: any) => Promise<_gormic_utils_public.ServiceResult<Def$1h, any>>;
 };
 
-export { APP_ID, BookChildsKeys, BookLinkKeys, Context, DATA_SCHEMA, DEPLOYMENT_ID, HOST, HTTPError, MAX_INPUT_TOKENS, PK, PageId, STATUS_PORTION, STT_MODE, ServiceErrorImpl, UID_SCHEMA, UserChildsKeys, UserLinkKeys, analyzeBook, analyzePage, archiveBook, callTool, cancelCoversationTaskGroups, cancelTask, cancelTaskGroup, changePassword, checkCompletion, checkMissingParams, compactForTextSteps, createBaseService, createBook, createCacheRepo, createConversation, createPage, createPageAnalysis, createPageText, createSection, createTask, createTaskGroup, createUpload, createUsage, deleteBook, deleteMyBook, embeddedUuidV7, executePreTTS, executeProcessTextStep, executeSendText, executeTTS, executeTTSPrepare, executeValidateBoard, geminiSendText, getBook, getBookText, getConversationLite, getCurrentUser, getPageAnalysis, getTask, getTaskGroup, getUpload, getUser, getUserByEmail, grokTTS, handleMsg, initServices, isServiceError, isServiceResult, listBooks, listCoversationTaskGroups, listMyBooks, listUsers, mapBook, mapPage, mapPageAnalysis, mapUser, onPdfPageParsed, onPdfParseEnd, onPdfParsed, onTTSChunk, onTextStepChunk, openaiSendText, openaiTTSPrepare, openaiValidateBoard, pauseCoversationTaskGroups, pauseTaskGroup, preTTS, processPdf, refreshAccessToken, resetPassword, restoreBook, resumeCoversationTaskGroups, resumeTaskGroup, sendEmailOtp, sendResetPassword, servicesLib, signIn, signUp, startTask, updateBook, updateConversation, updateMyInfo, updatePage, updateTask, updateTaskGroup, updateUser, uploadImageToConversation, uploadPdf, verifyEmailOtp };
-export type { AddLog, AnalyzeBook, AnalyzePage, ArchiveBook, BookE, BookM, CacheRule, CallTool, CancelCoversationTaskGroups, CancelTask, CancelTaskGroup, ChangePassword, CheckCompletion, CompactForTextSteps, CreateBook, CreateConversation, CreatePage, CreatePageAnalysis, CreatePageText, CreateSection, CreateTask, CreateTaskGroup, CreateUpload, CreateUsage, DeleteBook, DeleteMyBook, Errors, ExcelBook, ExcelBorderStyle, ExcelCell, ExcelColumn, ExcelRow, ExcelWorksheet, ExecutePreTTS, ExecuteProcessTextStep, ExecuteSendText, ExecuteTTS, ExecuteTTSPrepare, ExecuteValidateBoard, Fetch, GeminiSendText, GetBook, GetBookText, GetConversationLite, GetCurrentUser, GetPageAnalysis, GetTask, GetTaskGroup, GetUpload, GetUser, GetUserByEmail, GrokTTS, HandleMsg, ListBooks, ListCoversationTaskGroups, ListMyBooks, ListQueryParams, ListQueryResult, ListUsers, LongDivisionContent, LongMultiplicationContent, OnPdfPageParsed, OnPdfParseEnd, OnTTSChunk, OnTextStepChunk, OpenaiSendText, OpenaiTTSPrepare, OpenaiValidateBoard, PageAnalysisE, PageAnalysisM, PageE, PageM, PauseCoversationTaskGroups, PauseTaskGroup, PreTTS, ProcessPdf, ProcessTextStep, RefreshAccessToken, ResetPassword, RestoreBook, ResumeCoversationTaskGroups, ResumeTaskGroup, Scope, SendEmailOtp, SendResetPassword, Service, ServiceDef, ServiceError, ServiceOptions, ServiceResult, ServiceResultOld, ServiceWarning, ServicesT, SignIn, SignUp, StartTask, UpdateBook, UpdateConversation, UpdateMyInfo, UpdatePage, UpdateTask, UpdateTaskGroup, UpdateUser, UploadImageToConversation, UploadPdf, UserE, UserM, VerifyEmailOtp };
+export { APP_ID, BookChildsKeys, BookLinkKeys, Context, DATA_SCHEMA, DEPLOYMENT_ID, HOST, HTTPError, MAX_INPUT_TOKENS, PK, PageId, STATUS_PORTION, STT_MODE, ServiceErrorImpl, UID_SCHEMA, UserChildsKeys, UserLinkKeys, analyzeBook, analyzePage, archiveBook, callTool, cancelCoversationTaskGroups, cancelTask, cancelTaskGroup, changePassword, checkCompletion, checkMissingParams, compactForTextSteps, createAssistantAudioFile, createBaseService, createBook, createCacheRepo, createConversation, createConversationImageUpload, createPage, createPageAnalysis, createPageText, createPdfUpload, createSection, createTask, createTaskGroup, createUsage, deleteBook, deleteMyBook, embeddedUuidV7, executePreTTS, executeProcessTextStep, executeSendText, executeTTS, executeTTSPrepare, executeValidateBoard, geminiSendText, getBook, getBookText, getConversationLite, getCurrentUser, getPageAnalysis, getTask, getTaskGroup, getUpload, getUser, getUserByEmail, grokTTS, handleMsg, initServices, isServiceError, isServiceResult, listBooks, listConversations, listCoversationTaskGroups, listMyBooks, listUsers, mapBook, mapPage, mapPageAnalysis, mapUser, onPdfPageParsed, onPdfParseEnd, onPdfParsed, onTTSChunk, onTextStepChunk, openaiSendText, openaiTTSPrepare, openaiValidateBoard, pauseCoversationTaskGroups, pauseTaskGroup, preTTS, processPdf, refreshAccessToken, resetPassword, restoreBook, resumeCoversationTaskGroups, resumeTaskGroup, sendEmailOtp, sendResetPassword, servicesLib, signIn, signUp, startTask, updateBook, updateConversation, updateMyInfo, updatePage, updateTask, updateTaskGroup, updateUser, uploadImageToConversation, uploadPdf, verifyEmailOtp };
+export type { AddLog, AnalyzeBook, AnalyzePage, ArchiveBook, BookE, BookM, CacheRule, CallTool, CancelCoversationTaskGroups, CancelTask, CancelTaskGroup, ChangePassword, CheckCompletion, CompactForTextSteps, CreateAssistantAudioFile, CreateBook, CreateConversation, CreateConversationImageUpload, CreatePage, CreatePageAnalysis, CreatePageText, CreatePdfUpload, CreateSection, CreateTask, CreateTaskGroup, CreateUsage, DeleteBook, DeleteMyBook, Errors, ExcelBook, ExcelBorderStyle, ExcelCell, ExcelColumn, ExcelRow, ExcelWorksheet, ExecutePreTTS, ExecuteProcessTextStep, ExecuteSendText, ExecuteTTS, ExecuteTTSPrepare, ExecuteValidateBoard, Fetch, GeminiSendText, GetBook, GetBookText, GetConversationLite, GetCurrentUser, GetPageAnalysis, GetTask, GetTaskGroup, GetUpload, GetUser, GetUserByEmail, GrokTTS, HandleMsg, ListBooks, ListConversations, ListCoversationTaskGroups, ListMyBooks, ListQueryParams, ListQueryResult, ListUsers, LongDivisionContent, LongMultiplicationContent, OnPdfPageParsed, OnPdfParseEnd, OnTTSChunk, OnTextStepChunk, OpenaiSendText, OpenaiTTSPrepare, OpenaiValidateBoard, PageAnalysisE, PageAnalysisM, PageE, PageM, PauseCoversationTaskGroups, PauseTaskGroup, PreTTS, ProcessPdf, ProcessTextStep, RefreshAccessToken, ResetPassword, RestoreBook, ResumeCoversationTaskGroups, ResumeTaskGroup, Scope, SendEmailOtp, SendResetPassword, Service, ServiceDef, ServiceError, ServiceOptions, ServiceResult, ServiceResultOld, ServiceWarning, ServicesT, SignIn, SignUp, StartTask, UpdateBook, UpdateConversation, UpdateMyInfo, UpdatePage, UpdateTask, UpdateTaskGroup, UpdateUser, UploadImageToConversation, UploadPdf, UserE, UserM, VerifyEmailOtp };

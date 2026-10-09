@@ -1,10 +1,31 @@
 
+/* No browser tap highlight (Chrome on Android flashes a box over every
+   tapped button): the panel's controls show their own pressed and selected
+   states. */
+.panel,
+.panel * {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .panel {
+  /* Never wider than the screen, whatever it holds. */
+  max-width: calc(100vw - 16px);
+
   /* The main area (caption/options) is this wide whether the board is open or
      not, so its text keeps the same line breaks as the board comes and goes.
      It's what's left beside the board in the wide panel:
      800px panel - 2 x 15px padding - 400px board - 14px gap. */
   --panel-main-width: 356px;
+
+  /* The expanded area's whole height (the list, or the conversation's header
+     and tabs plus the open tab), the same for both so switching between them
+     doesn't jump: 440px, less on a short screen (leaving room for the
+     panel's tools), never under 312px. */
+  --expanded-height: max(312px, min(440px, calc(100dvh - 150px)));
+  /* The conversation's header and tabs above the tab: 15px top padding
+     (the list's, so the header row sits at the same place in both), the
+     36px header row, 6px, then the 38px tabs. */
+  --conv-head-height: 95px;
 
   position: fixed;
 
@@ -44,7 +65,9 @@
    end), and the text input on its own row under them, across the panel. */
 .panel .tools-bar {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Halves that may shrink below their buttons, so the row never makes the
+     panel (and the page) wider than a small phone. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: 60px auto;
   align-items: center;
   padding: 0 10px 10px;
@@ -184,6 +207,69 @@
 
 .panel .tools-bar .input-wrapper.disabled input::placeholder {
   color: #ffffff4d;
+}
+
+/* The + at the input's end: attach something to the conversation. Room on
+   that side for it, so the text never runs under it. */
+.panel .tools-bar .input-wrapper {
+  gap: 8px;
+  padding-inline-end: 6px;
+}
+
+.input-attach-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff26;
+  color: #fff;
+  cursor: pointer;
+
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.input-attach-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.input-attach-btn:hover:not(:disabled),
+.input-attach-btn[data-state='open'] {
+  background: #ffffff40;
+}
+
+.input-attach-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.input-attach-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffffb3;
+}
+
+/* Offline: nothing can be attached, like the input itself. */
+.input-attach-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* In the +'s place while an image uploads: a ring filling up with it. */
+.input-attach-progress {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 3px;
+  border-radius: 50%;
+  background: conic-gradient(#fff calc(var(--progress, 0) * 360deg), #ffffff33 0);
+  /* Only the ring: a hole in the middle */
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  transition: background 0.2s ease;
 }
 
 /*
@@ -874,6 +960,16 @@ type AIStatus =
   transform: scale(0.94);
 }
 
+.playback-btn-spinner {
+  animation: panel-task-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playback-btn-spinner {
+    animation: none;
+  }
+}
+
 .playback-btn:disabled {
   opacity: 0.35;
   cursor: default;
@@ -974,11 +1070,31 @@ type AIStatus =
   color: #111;
 }
 
-/* In place of the main area and board, at the panel's usual content height
-   (it scrolls rather than growing the panel). */
+/* Off, hovering only lightens it a little: the shared near-white hover would
+   look just like "on", so it would seem to stay on after closing the history
+   (the pointer is still over it). Touch screens keep :hover after a tap, so
+   there it doesn't change at all. */
+.history-btn:not(.on):hover {
+  background-color: rgb(255 255 255 / 30%);
+  color: #000;
+}
+
+@media (hover: hover) {
+  .history-btn:not(.on):hover {
+    background-color: rgb(255 255 255 / 55%);
+  }
+}
+
+.history-btn.on:hover {
+  background: #fff;
+}
+
+/* In place of the main area and board, taller than their usual 290px so more
+   of the conversation shows at once, but never more than the screen leaves
+   beside the panel's tools (it scrolls rather than growing past that). */
 .panel.history-open .panel-content {
   opacity: 1;
-  height: 290px;
+  height: var(--expanded-height);
   padding: 15px;
 }
 
@@ -1002,6 +1118,477 @@ type AIStatus =
   height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+/* The list and the history share the area; one shows at a time. */
+.panel-history-pane {
+  height: 100%;
+}
+
+.panel-history-pane[hidden] {
+  display: none;
+}
+
+/* Above the list / history, inside the area's fixed height: the way back to
+   all conversations (or the list's title) at the start, New at the end. */
+.conv-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 8px;
+}
+
+/* The step view's header: back to the conversation at the start; at the
+   end, which step it is (its place among the conversation's) or that it's
+   the live one. One row, lined up with the conversation's header row. */
+.panel-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 15px 15px 0;
+  animation: conv-skeleton-in 200ms ease both;
+}
+
+.panel-step-position {
+  flex: none;
+  padding-inline-end: 4px;
+  color: #ffffffb3;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-step-live {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: #ffffff1f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* The conversation's header and tabs, across the top of the panel over
+   whichever tab is open (the Board tab being the live main area and board). */
+.panel-conv-head {
+  /* Fades in with the conversation (it stays put while switching tabs). */
+  animation: conv-skeleton-in 200ms ease both;
+  height: var(--conv-head-height);
+  box-sizing: border-box;
+  /* As the list's content padding: its header row lines up with this one. */
+  padding: 15px 15px 0;
+  overflow: hidden;
+}
+
+.panel-conv-head .conv-head {
+  margin-bottom: 0;
+}
+
+/* Under that header, the Chat and Files tabs take the rest of the expanded
+   height, so the conversation and the list are exactly as tall. */
+.panel.conv-open.history-open .panel-content {
+  height: calc(var(--expanded-height) - var(--conv-head-height));
+}
+
+/* A picked step's Previous/Next under its text, when it has no board. */
+.panel-step-controls {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+
+/* The Board tab with nothing live yet. */
+.panel-board-empty {
+  margin: 0;
+  padding: 4px 2px 6px;
+  color: #ffffffb3;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* The conversation: its header and tabs on top, the open tab under them
+   taking the rest of the area's fixed height. */
+.conv-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.conv-pane[hidden] {
+  display: none;
+}
+
+.conv-head {
+  flex: none;
+  margin-bottom: 10px;
+}
+
+.conv-head .conv-header {
+  margin-bottom: 6px;
+}
+
+/* The tabs: a segmented control across the area; the open one is solid. */
+.conv-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #ffffff14;
+}
+
+.conv-tab {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #ffffffc7;
+
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  /* Switches at once: fading one tab out while the next fades in reads as a
+     flicker, more so on a phone with its tap highlight. */
+}
+
+.conv-tab svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+/* Only with a real hover: touch screens keep :hover on the tab tapped last,
+   which would light up again as soon as another tab is chosen. */
+@media (hover: hover) {
+  /* Eases in on hover only; choosing a tab switches both at once. */
+  .conv-tab:hover:not(.selected) {
+    background: #ffffff14;
+    color: #fff;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+}
+
+.conv-tab.selected {
+  background: #fff;
+  color: #111;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
+}
+
+.conv-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffffb3;
+}
+
+.conv-tabpanel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.conv-tabpanel[hidden] {
+  display: none;
+}
+
+.conv-tabpanel > .conv-history {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+/* Back to the live board from a step picked in the chat: above the step's
+   text in the main area. */
+.conv-board-live {
+  align-self: flex-start;
+  flex: none;
+  margin-bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px;
+
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff1f;
+  color: #fff;
+
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.conv-board-live:hover {
+  background: #ffffff33;
+}
+
+.conv-board-live:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffffb3;
+}
+
+.conv-board-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgb(34 197 94 / 25%);
+}
+
+/* The Files tab: a grid of square thumbnails, newest first. */
+.conv-files {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  align-content: start;
+  gap: 6px;
+  padding: 2px;
+
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 transparent;
+}
+
+.conv-file {
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+
+  border: 0;
+  border-radius: 10px;
+  background: #ffffff14;
+  cursor: zoom-in;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.conv-file img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.conv-file:hover {
+  opacity: 0.9;
+}
+
+.conv-file:active {
+  transform: scale(0.98);
+}
+
+.conv-file:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffffb3;
+}
+
+/* Narrow panels: the tabs keep their icons and labels, a little tighter. */
+
+.conv-header-title {
+  margin: 0;
+  padding-inline-start: 6px;
+  color: #fff;
+  /* The same type as the conversation view's "All Conversations" button,
+     not the app's heading style (its font, size, spacing). */
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 36px;
+  letter-spacing: normal;
+}
+
+.conv-header-back,
+.conv-header-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+/* On a narrow phone the two buttons share the row: their labels shorten
+   with an ellipsis rather than pushing past the panel. */
+.conv-header-back,
+.conv-header-new {
+  min-width: 0;
+}
+
+.conv-header-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conv-header-back svg,
+.conv-header-new svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.conv-header-back {
+  padding-inline: 6px 12px;
+  background: transparent;
+  color: #fff;
+}
+
+.conv-header-back:hover {
+  background: #ffffff1f;
+}
+
+/* The one solid button in the area: starting a new conversation. Compact,
+   so it doesn't outweigh the way back beside it. */
+.conv-header-new {
+  height: 28px;
+  gap: 3px;
+  padding-inline: 7px 10px;
+  background: #fff;
+  color: #111;
+  font-size: 12px;
+}
+
+.conv-header-new svg {
+  width: 13px;
+  height: 13px;
+}
+
+.conv-header-new:hover {
+  background: #f3f4f6;
+}
+
+.conv-header-back:active,
+.conv-header-new:active {
+  transform: scale(0.97);
+}
+
+.conv-header-back:focus-visible,
+.conv-header-new:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffffb3;
+}
+
+/* A conversation in the list: a quiet row, its name and when it started. */
+.conv-list {
+  gap: 4px;
+}
+
+.conv-list-item {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+
+  border: 0;
+  border-radius: 14px;
+  background: #ffffff14;
+  color: #fff;
+
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.conv-list-item:hover {
+  background: #ffffff26;
+}
+
+.conv-list-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffffb3;
+}
+
+/* The one being continued now. */
+.conv-list-item.current {
+  background: #fff;
+  color: #1a1a1a;
+}
+
+.conv-list-item-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  opacity: 0.7;
+}
+
+.conv-list-item.current .conv-list-item-icon {
+  color: var(--color-accent-600, #2563eb);
+  opacity: 1;
+}
+
+.conv-list-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.conv-list-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.conv-list-item-date {
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.65;
+}
+
+.conv-list-item-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-accent-600) 14%, white);
+  color: var(--color-accent-600, #2563eb);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.conv-list-more {
+  align-self: center;
+  flex: none;
+  margin-block: 6px 2px;
+}
+
+.conv-list-more:disabled {
+  cursor: default;
+  opacity: 0.8;
 }
 
 .conv-history-list {
@@ -1040,6 +1627,77 @@ type AIStatus =
   overflow-wrap: anywhere;
 }
 
+/* With an image: the picture fills the top of the bubble, any text under
+   it. A fixed height, so the list doesn't shift as images load. */
+.conv-history-user.has-image {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 4px;
+  max-width: min(220px, 85%);
+}
+
+.conv-history-user-image {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+  overflow: hidden;
+  border-radius: 12px;
+  border-end-end-radius: 2px;
+  background: #ffffff14;
+}
+
+.conv-history-user-image img {
+  display: block;
+  width: 100%;
+  min-width: 120px;
+  height: 140px;
+  object-fit: cover;
+  transition: opacity 0.15s ease;
+}
+
+.conv-history-user-image:hover img {
+  opacity: 0.9;
+}
+
+.conv-history-user-image:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffffb3;
+}
+
+/* Text sent with an image keeps the bubble's usual inset. */
+.conv-history-user-caption {
+  padding: 6px 8px 3px;
+}
+
+/* The caption sets the image's corner square only when there's no text. */
+.conv-history-user.has-image:has(.conv-history-user-caption) .conv-history-user-image {
+  border-end-end-radius: 12px;
+}
+
+/* HTML the user sent (an option they picked): its maths and drawings inline
+   in the text, in the bubble's colour. */
+.conv-history-html math {
+  display: inline math;
+  font-size: 1em;
+  color: inherit;
+}
+
+.conv-history-html svg {
+  display: inline-block;
+  max-height: 1.6em;
+  max-width: 100%;
+  width: auto;
+  vertical-align: middle;
+}
+
+.conv-history-html sup,
+.conv-history-html sub {
+  line-height: 0;
+}
+
 .conv-history-user-icon {
   flex: none;
   width: 14px;
@@ -1047,21 +1705,44 @@ type AIStatus =
   opacity: 0.75;
 }
 
-/* A step of the tutor's answer: a white bubble at the start side, under the
-   AI icon, like the caption; tapping it shows it in the panel. */
-.conv-history-step {
+/* The tutor's answer: one white bubble at the start side, under the AI icon,
+   like the caption, holding its steps one under another (all the steps
+   between two messages of the user's). */
+.conv-history-answer {
+  /* Never shrunk to fit the list: it clips its sections to its corners
+     (overflow: hidden), which in the list's fixed-height column would let
+     it shrink, down to nothing once the chat is longer than the panel. */
+  flex: none;
   align-self: flex-start;
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  flex-direction: column;
   max-width: 92%;
-  padding: 8px 12px;
+  overflow: hidden;
 
-  border: 0;
   border-radius: 16px;
   border-end-start-radius: 4px;
   background: #fff;
   color: #1a1a1a;
+}
+
+/* With a board in any of its steps, it spans the list, so a board's share
+   of it is a useful size (see .conv-history-step-board). */
+.conv-history-answer.has-board {
+  align-self: stretch;
+  max-width: 100%;
+}
+
+/* A step of the answer: a section of the bubble, a hairline between it and
+   the one before; tapping it opens it in the step view. */
+.conv-history-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+
+  border: 0;
+  background: transparent;
+  color: inherit;
 
   font: inherit;
   font-size: 14px;
@@ -1069,7 +1750,11 @@ type AIStatus =
   text-align: start;
   cursor: pointer;
 
-  transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.conv-history-step + .conv-history-step {
+  border-top: 1px solid #0000001a;
 }
 
 .conv-history-step:hover {
@@ -1077,32 +1762,73 @@ type AIStatus =
 }
 
 .conv-history-step:active {
-  transform: scale(0.99);
+  background: #eceef1;
 }
 
-.conv-history-step:focus-visible,
+/* The step open in the step view: a soft tint, no border. */
 .conv-history-step.selected {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--color-accent-600, #2563eb);
+  background: color-mix(in oklch, var(--color-accent-600) 10%, white);
 }
 
-/* Long steps show their first lines; the whole text shows once opened. */
+/* The ring is for keyboard focus only (taps don't focus the step); inset,
+   as the bubble clips anything outside its sections. */
+.conv-history-step:focus {
+  outline: none;
+}
+
+.conv-history-step:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-accent-600, #2563eb);
+}
+
+/* The whole text, however long, wrapping long words rather than overflowing. */
 .conv-history-step-text {
   min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-/* Marks a step that put something on the board. */
+/* With a board: the board floats at the end, 55% of the section's width,
+   and the text wraps beside it at the start and on under it; the section
+   holds the float in. */
+.conv-history-step.has-board {
+  display: flow-root;
+}
+
+/* A block of its own (still wrapping around the board), so it aligns by its
+   own language, not the panel's. */
+.conv-history-step.has-board .conv-history-step-text {
+  display: block;
+}
+
+/* The step's board in the shape of the panel's whiteboard (400 x 250, 16:10),
+   fitted the same way; a hairline sets it off from the white bubble. Just a
+   picture: taps go through to the step. */
 .conv-history-step-board {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 3px;
-  color: var(--color-accent-600, #2563eb);
+  float: right;
+  float: inline-end;
+  width: 55%;
+  margin-block: 2px 8px;
+  margin-inline-start: 12px;
+  aspect-ratio: 8 / 5;
+  padding: 2px;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #e5e7eb;
+  pointer-events: none;
+}
+
+/* Where `float: inline-end` isn't supported, the end side in Arabic. */
+@supports not (float: inline-end) {
+  html[dir='rtl'] .conv-history-step-board {
+    float: left;
+  }
 }
 
 .conv-history-state {
@@ -1118,6 +1844,86 @@ type AIStatus =
   font-size: 14px;
   line-height: 1.5;
   text-align: center;
+}
+
+/* Loading a conversation: placeholder bubbles where the messages will be,
+   the tutor's at the start and the user's at the end, at the bottom (where
+   the conversation opens), each pulsing a little after the one before. */
+.conv-skeleton {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 3px;
+  animation: conv-skeleton-in 200ms ease both;
+}
+
+.conv-skeleton-bubble {
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  border-radius: 16px;
+  animation: conv-skeleton-pulse 1.2s ease-in-out infinite both;
+  animation-delay: calc(var(--i) * 120ms);
+}
+
+/* The shapes of the real bubbles: square tail corner on their side. */
+.conv-skeleton-bubble.tutor {
+  align-self: flex-start;
+  border-end-start-radius: 4px;
+  background: #ffffff2e;
+}
+
+.conv-skeleton-bubble.user {
+  align-self: flex-end;
+  border-end-end-radius: 4px;
+  background: #ffffff17;
+}
+
+/* Fading out once the conversation has loaded, before its messages come
+   (its own animation: the fade-in's would hold it at full opacity). */
+.conv-skeleton.leaving {
+  opacity: 0;
+  animation: conv-skeleton-out 180ms ease both;
+}
+
+@keyframes conv-skeleton-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes conv-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes conv-skeleton-pulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-step-head,
+  .panel-conv-head,
+  .conv-skeleton,
+  .conv-skeleton.leaving,
+  .conv-skeleton-bubble {
+    animation: none;
+  }
 }
 
 .conv-history-spinner {
@@ -1154,55 +1960,6 @@ type AIStatus =
   background: #f3f4f6;
 }
 
-/* Back to the history, over the step picked from it: in the content area's
-   top corner on the AI icon's side, so the panel needs no extra row. */
-.panel-history-back {
-  position: absolute;
-  top: 10px;
-  inset-inline-start: 10px;
-  z-index: 2;
-
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-
-  border: 0;
-  border-radius: 999px;
-  background: #1c1c1ecc;
-  color: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
-
-  animation: panel-message-in 200ms ease both;
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-
-.panel-history-back svg {
-  width: 18px;
-  height: 18px;
-}
-
-.panel-history-back:hover {
-  background: #1c1c1e;
-}
-
-.panel-history-back:active {
-  transform: scale(0.94);
-}
-
-.panel-history-back:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.45);
-}
-
-/* Keeps the step's text clear of the back button. Beside the board, the
-   text sits at the bottom and this only takes room the board already gives. */
-.panel.history-step .panel-content-main {
-  padding-top: 40px;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .conv-history-spinner {
@@ -1212,14 +1969,42 @@ type AIStatus =
 
 
 /* =================================
-   Narrow screens (phones, portrait tablets)
+   Portrait tablets (716–831px wide)
    ================================= */
 
-/* Too narrow for the board and the main area side by side (800px): the panel
-   keeps its usual width, or the screen's less a margin, and the two stack,
-   board on top, main area underneath, each across the panel. The layout's
-   sizes are measured from here by usePanelLayout, so it animates as usual. */
-@media (max-width: 831px) {
+/* Side by side as on wider screens, each part 50px narrower: the board 350px
+   and the main area 306px, in a 700px panel (350 + 306 + 14 gap + 30
+   padding), which fits from 716px. Covers the iPad mini (744), Galaxy Tab
+   (~800) and iPad / iPad Air (810–820) upright. The board keeps its 250px
+   height. Not on a phone turned sideways (as wide, but too short for the
+   panel): see the stacked layout below. */
+@media (min-width: 716px) and (max-width: 831px) and (min-height: 500px) {
+  .panel {
+    --panel-main-width: 306px;
+  }
+
+  .panel.panel-content-2 {
+    width: 700px;
+  }
+
+  /* Width only: in its column a flex-basis would be its height (see
+     .panel-board-column). */
+  .panel-content-whiteboard.visible {
+    width: 350px;
+  }
+}
+
+
+/* =================================
+   Narrow screens (phones, small tablets)
+   ================================= */
+
+/* Too narrow for the board and the main area side by side (700px, see
+   above), or a phone turned sideways (too short for it): the panel keeps
+   its usual width, or the screen's less a margin, and the two stack, board
+   on top, main area underneath, each across the panel. The layout's sizes
+   are measured from here by usePanelLayout, so it animates as usual. */
+@media (max-width: 715px), (max-width: 831px) and (max-height: 499px) {
   .panel,
   .panel.panel-content-2,
   .panel.panel-content-2.minimized {
@@ -1260,5 +2045,126 @@ type AIStatus =
      line up with. */
   .panel.panel-content-2.has-playback .panel-content-main {
     margin-bottom: 0;
+  }
+}
+
+
+/* =================================
+   Phones
+   ================================= */
+
+/* The panel's text is sized for a tablet; on a phone it reads small, so it
+   steps up a size or so. The text input goes to 16px, below which iOS
+   zooms the page in when it's tapped. Boards get more height, so their
+   content can re-wrap narrower and show larger. */
+@media (max-width: 600px) {
+  .panel .tools-bar .input-wrapper input {
+    font-size: 16px;
+  }
+
+  /* Live: captions, options, tasks. */
+  .panel-caption {
+    font-size: 16px;
+  }
+
+  .panel-message {
+    font-size: 16px;
+  }
+
+  .panel-task {
+    font-size: 13.5px;
+  }
+
+  .panel-board-empty {
+    font-size: 15px;
+  }
+
+  /* The whiteboard, alone, a little taller (and the content area with it). */
+  .panel-content-whiteboard {
+    height: 300px;
+  }
+
+  .panel-content {
+    height: 340px;
+  }
+
+  .panel.has-playback .panel-content {
+    height: 390px;
+  }
+
+  /* Header, tabs and list. */
+  .conv-header-back,
+  .conv-header-title {
+    font-size: 14px;
+  }
+
+  .conv-header-new {
+    font-size: 13px;
+  }
+
+  .panel-step-position {
+    font-size: 14px;
+  }
+
+  .conv-tab {
+    font-size: 14px;
+    gap: 5px;
+    padding: 0 6px;
+  }
+
+  .conv-list-item-title {
+    font-size: 15px;
+  }
+
+  .conv-list-item-date {
+    font-size: 13px;
+  }
+
+  .conv-history-state {
+    font-size: 15px;
+  }
+
+  /* Chat bubbles. */
+  .conv-history-user,
+  .conv-history-step {
+    font-size: 15.5px;
+  }
+
+  /* A step's board beside its text would be too small to read here: it
+     goes across the bubble, above the text. */
+  .conv-history-step.has-board .conv-history-step-board,
+  html[dir] .conv-history-step.has-board .conv-history-step-board {
+    float: none;
+    width: 100%;
+    margin: 0 0 8px;
+  }
+}
+
+/* Small phones (iPhone SE and the like): the panel's buttons a little smaller
+   and closer, so both groups fit on their row beside each other. */
+@media (max-width: 380px) {
+  .panel .tools-bar {
+    padding-inline: 6px;
+  }
+
+  .controls-right,
+  .control-group {
+    gap: 2px;
+  }
+
+  .control-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .mic-btn,
+  .rate-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ai-control {
+    width: 46px;
+    height: 46px;
   }
 }

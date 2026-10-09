@@ -89,7 +89,7 @@ export const createServer = (
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
         res.setHeader(
             'Access-Control-Allow-Headers',
-            'Origin, X-Requested-With, Content-Type, Accept, g-locale, g-instance-id, g-branch-id, Authorization, G-Trace, g-client-user-id, g-client-iam-id, g-filename',
+            'Origin, X-Requested-With, Content-Type, Accept, g-locale, g-instance-id, g-branch-id, Authorization, G-Trace, g-client-user-id, g-client-iam-id, g-fileid, g-filename',
         );
         res.setHeader('Access-Control-Allow-Credentials', 'true'); // If needed
 
@@ -292,8 +292,9 @@ export const createServer = (
                         //     throw new Error(`Form parse failed: ${e.message}`);
                         // }
 
-                        const fileId = embeddedUuidV7()
+                        // const fileId = embeddedUuidV7()
                         const fileName = req.headers['g-filename'];
+                        const fileId = req.headers['g-fileid'];
                         let totalFileSize = parseInt(req.headers['content-length']! ?? -1);
                         if(totalFileSize === -1){
                             res.statusCode = 500;
@@ -322,7 +323,7 @@ export const createServer = (
                         
                                 try {
                                     const result = await service({
-                                        fileId,
+                                        uploadUid: fileId,
                                         fileName,
                                         fileSize: totalFileSize,
                                         chunkIndex,
@@ -386,7 +387,7 @@ export const createServer = (
 
                             try{
                                 const result = await service({
-                                    fileId,
+                                    uploadUid: fileId,
                                     fileName,
                                     fileSize: totalFileSize,
                                     completed: true,

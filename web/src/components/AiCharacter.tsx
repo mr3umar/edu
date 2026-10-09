@@ -66,9 +66,16 @@ const smile = (ctx: CanvasRenderingContext2D, R: number, x: number, y: number, r
   ctx.arc(x * R, y * R, r * R, Math.PI * 1.12, Math.PI * 1.88);
   ctx.stroke();
 };
-// The mouth: a capsule, taller as the voice rises.
+// The mouth: a capsule, taller as the voice rises. Speech mostly sits high in
+// the level's range, so the level is curved (squared and a bit): quiet parts
+// close it to almost a line, loud ones open it wide, rather than it staying
+// half open throughout.
+// Shut: barely a line. Fully open: 0.27, as it always was.
+const MOUTH_MIN = 0.02;
+const MOUTH_RANGE = 0.25;
+const MOUTH_CURVE = 2.2;
 const mouth = (ctx: CanvasRenderingContext2D, R: number, level: number, y: number, w: number) =>
-  capsule(ctx, R, 0, y, w, 0.07 + 0.2 * level);
+  capsule(ctx, R, 0, y, w, MOUTH_MIN + MOUTH_RANGE * Math.pow(Math.min(1, Math.max(0, level)), MOUTH_CURVE));
 // The play button, alone, while paused (nudged right to look centred).
 const play = (ctx: CanvasRenderingContext2D, R: number) => {
   const h = 0.14;

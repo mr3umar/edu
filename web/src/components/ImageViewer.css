@@ -1,0 +1,158 @@
+/* Over the page, under the tutor panel (z-index 100), which stays usable. */
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Side room for the arrows; top and bottom room for the close row. */
+  padding: 64px 72px;
+
+  background: rgb(0 0 0 / 70%);
+  animation: image-viewer-in 200ms ease both;
+}
+
+/* The image starts from the end of the screen away from the panel; a large
+   one may still reach behind it. */
+.image-viewer.from-top {
+  justify-content: flex-start;
+}
+
+.image-viewer.from-bottom {
+  justify-content: flex-end;
+}
+
+.image-viewer-image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  object-fit: contain;
+
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 40%);
+  background: #ffffff0d;
+
+  animation: image-viewer-image-in 220ms ease both;
+}
+
+/* Count and close: at the end of the screen the image starts from, so the
+   panel doesn't cover them. */
+.image-viewer-bar {
+  position: absolute;
+  inset-inline-end: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.image-viewer.from-top .image-viewer-bar {
+  top: 12px;
+}
+
+.image-viewer.from-bottom .image-viewer-bar {
+  bottom: 12px;
+}
+
+.image-viewer-count {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #1c1c1ecc;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-viewer-btn {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+
+  border: 0;
+  border-radius: 999px;
+  background: #1c1c1ecc;
+  color: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  cursor: pointer;
+
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.image-viewer-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.image-viewer-btn:hover {
+  background: #1c1c1e;
+}
+
+.image-viewer-btn:active {
+  transform: scale(0.94);
+}
+
+.image-viewer-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px #ffffffb3;
+}
+
+/* Previous at the start side, next at the end, halfway down. */
+.image-viewer-nav {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.image-viewer-nav.previous {
+  inset-inline-start: 14px;
+}
+
+.image-viewer-nav.next {
+  inset-inline-end: 14px;
+}
+
+@keyframes image-viewer-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes image-viewer-image-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* Phones: less side room, and smaller arrows over the image's edges. */
+@media (max-width: 600px) {
+  .image-viewer {
+    padding: 64px 16px;
+  }
+
+  .image-viewer-nav {
+    width: 38px;
+    height: 38px;
+  }
+
+  .image-viewer-nav.previous {
+    inset-inline-start: 8px;
+  }
+
+  .image-viewer-nav.next {
+    inset-inline-end: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-viewer,
+  .image-viewer-image {
+    animation: none;
+  }
+}

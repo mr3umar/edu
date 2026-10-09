@@ -2,8 +2,7 @@
 export const serviceName = 'uploadImageToConversation';
 export type Def = {
     Params: {
-        conversationUid: string;
-        fileId: string;
+        uploadUid: string;
         fileName: string;
         fileSize: number;
         chunkIndex?: number;

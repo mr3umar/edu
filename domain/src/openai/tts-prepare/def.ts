@@ -1,4 +1,4 @@
-import { TaskE } from "../../entities/Task.js";
+import { TaskE, TTSPrepareOutput } from "../../entities/Task.js";
 
 export const serviceName = 'openaiTTSPrepare';
 export type Def = {
@@ -8,9 +8,7 @@ export type Def = {
         // mode?: 'normal' | 'options'
     };
     Data: {
-        output: {
-            text: string
-        }
+        output: TTSPrepareOutput
     };
     ErrorCodes: never;
 };

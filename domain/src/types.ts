@@ -222,3 +222,44 @@ export type ExcelBorderStyle = {
         argb: string
     },
 };
+
+
+export type SocketNewStepMessage = {
+    event: "new-step",
+    requestId: string,
+    stepId: string,
+    boardData: {
+            type: "general",
+            content: {
+                    html: string
+            }
+    }
+}
+
+export type SocketNewAudioStreamMessage = {
+    event: "new-audio-stream",
+    requestId: string,
+    streamId: string,
+    stepId: string,
+    line: {
+        /**
+         * Local ID
+         */
+            lineId: string, // local id
+            /**
+             * html support like step text before
+             */
+            text: string, 
+            lang: "ar" | "en",
+            wordsIds: string[]
+    },
+}
+
+export type SocketAudioChunkMessage = {
+    event: "audio",
+    requestId: string,
+    data: string,
+    seq: number,
+    streamId: string,
+    lineId: string,
+}

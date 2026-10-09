@@ -42,8 +42,7 @@ export const createService = (
         const input: TextStepInput = {
                 stepIndex: chunk.stepIndex, 
                 stepId: chunk.stepId, 
-                language: chunk.language, 
-                textToSay: chunk.textToSay,
+                lines: chunk.lines,
                 boardContent: chunk.boardContent,
         }
         const taskRes = (await depends.createTask({

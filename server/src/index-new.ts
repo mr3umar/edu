@@ -25,6 +25,7 @@ import OpenAI from 'openai';
 import { WebSocket, WebSocketServer } from 'ws';
 import { createTasksContext } from './context/tasks.js';
 import https from 'node:https';
+import { UploadE } from '../../domain/lib/entities/Upload.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -264,6 +265,15 @@ const getServices = async () => {
             const base64Image = imageBuffer.toString("base64");
             return base64Image
     }
+
+    const getUploadBase64: Context.getUploadBase64 = async (scope, type, uploadUid) => {
+
+            const dirPath = path.join(__dirname, '../files/', type);
+    
+            const buffer = await fs.readFileSync(`${dirPath}/${uploadUid}`);
+            const base64 = buffer.toString("base64");
+            return base64
+    }
     
     const tasksContext = createTasksContext()
 
@@ -290,6 +300,7 @@ const getServices = async () => {
         sendToClient,
         getOpenaiSession,
         getPageImageBase64,
+        getUploadBase64,
     }, {
         tajData,
         cloud: {
@@ -415,6 +426,9 @@ const start = async () => {
             const matchBookThumbnail = url.pathname.match(
                 /^\/book\/([^/]+)\/thumbnail\/([^/]+)$/
             );
+            const matchUpload = url.pathname.match(
+                /^\/upload\/([^/]+)\/([^/]+)$/
+            );
 
             if(matchBookPageImage) {
             
@@ -512,6 +526,74 @@ const start = async () => {
                     });
             
                     const stream = fs.createReadStream(thumbnailPath);
+            
+                    stream.on('error', (err) => {
+                        console.error('Image stream error:', err);
+            
+                        if (!res.headersSent) {
+                            res.writeHead(500, {
+                                'Content-Type': 'application/json',
+                            });
+                            res.end(JSON.stringify({
+                                error: 'Could not display the image.',
+                            }));
+                        } else {
+                            res.destroy(err);
+                        }
+                    });
+            
+                    stream.pipe(res);
+                });
+            }
+
+            if(matchUpload) {
+            
+            
+                const [, _type, uploadUid] = matchUpload;
+                const type = _type as UploadE["data"]["type"]
+            
+                const root = path.resolve(__dirname, '..', 'files');
+                const dir = path.join(root, type);
+                const fileName = uploadUid;
+                const fullPath = path.resolve(dir, fileName);
+            
+                console.log(fullPath)
+                // Check file
+                if (!fs.existsSync(fullPath)) {
+                    res.writeHead(404, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: 'file not found' }));
+                    return;
+                }
+            
+                // Get file information
+                fs.stat(fullPath, (statErr, stat) => {
+                    if (statErr || !stat.isFile()) {
+                        res.writeHead(404, { 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ error: 'file not found' }));
+                        return;
+                    }
+            
+                    if(type == "assistant-audio") {
+
+                        res.writeHead(200, {
+                            'Content-Type': 'audio/pcm; rate=24000; channels=1',
+                            'Content-Disposition': 'inline',
+                            'Content-Length': stat.size,
+                        });
+                    }
+                    else if(type == "conv-image") {
+
+                        res.writeHead(200, {
+                            'Content-Type': 'image/png',
+                            'Content-Disposition': 'inline',
+                            'Content-Length': stat.size,
+                        });
+                    }
+                    else {
+                        throw new Error(`Unsupport type ${type} for download`)
+                    }
+            
+                    const stream = fs.createReadStream(fullPath);
             
                     stream.on('error', (err) => {
                         console.error('Image stream error:', err);

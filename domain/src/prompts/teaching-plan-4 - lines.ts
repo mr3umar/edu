@@ -47,7 +47,7 @@ Return the teaching response as a 'steps' array. Each step represents **one idea
 `
 * boardContent: An object with type and richHtmlWithSVGAndMathML, or null if no visual is needed.
 * boardContent.type: Identifies what the board content represents. Use the most specific applicable type; use general only when no specialized type applies. Specialized types include 'longDivision', 'longMultiplication', 'columnArithmetic', 'polynomialDivision', 'syntheticDivision', 'numberLine', 'coordinateGraph', 'geometryDiagram', 'factorTree', and 'probabilityTree'.
-* boardContent.richHtmlWithSVGAndMathML: Always rich html content with root div, sized for a 400px × 250px board. Include inline SVG when shapes or diagrams are needed, and use MathML (<math>...</math>) for all mathematical expressions and notation.  
+* boardContent.richHtmlWithSVGAndMathML: Always rich html content with root div, sized for a 350px × 250px board. Include inline SVG when shapes or diagrams are needed, and use MathML (<math>...</math>) for all mathematical expressions and notation.  
 
 Rules:
 

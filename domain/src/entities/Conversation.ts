@@ -5,6 +5,7 @@ export type ConversationE = {
     pk: ItemPK;
     data: {
         language: 'ar' | 'en';
+        title?: string;
     };
     meta: MetaData
     links: {
@@ -33,6 +34,7 @@ export const mapConversation = (item: ConversationE) => {
     const uid = UID_SCHEMA.conversations.toUid(item.pk)
     const map: ConversationM = {
         ...item.data,
+        ...item.meta,
         uid,
         userUid: UID_SCHEMA.users.toUid(item.links.user),
     };

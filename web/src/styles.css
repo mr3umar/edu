@@ -133,6 +133,22 @@
   height: 150%;
 }
 
+/* Nothing may make the page wider than the screen: a phone browser would
+   zoom the whole page out to fit it (everything wide but small), and in the
+   reader, where pinch zoom is off, it couldn't be zoomed back in. `clip`
+   rather than `hidden`, so the page doesn't become a scroll container. */
+html,
+body {
+  overflow-x: hidden;
+}
+
+@supports (overflow-x: clip) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+}
+
 /* The browser's own zoom is off in the reader (see BlockBrowserZoom). */
 html.no-browser-zoom,
 html.no-browser-zoom body {

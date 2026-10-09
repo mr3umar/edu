@@ -1,4 +1,4 @@
-import { TextStepsOutput } from '../../entities/Task.js';
+import { TextStepOutputChunk, TextStepsOutput } from '../../entities/Task.js';
 
 export const serviceName = 'getConversationLite';
 /**
@@ -11,10 +11,17 @@ export type Def = {
     Data: {
         messages: {
             uid: string;
-            type: "page-image" | "page-analysis" | "user-text" | "instructions" | "assistant" | 'user-audio' | 'user-uploaded-image'
+            type: "user-text" | "assistant" | 'user-audio' | 'user-uploaded-image'
             userText?: string;
-            assistant?: TextStepsOutput;
-            uploadUid?: string;
+            assistant?: {
+                steps: (TextStepOutputChunk & {audioUrl?: string})[];
+                options?: string[]
+            };
+            userUpload?: {
+                type: "image",
+                uid: string
+                url: string
+            };
         }[];
     };
     ErrorCodes: never;

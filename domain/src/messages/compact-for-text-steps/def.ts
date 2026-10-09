@@ -11,7 +11,7 @@ export type Def = {
     Data: {
         messages: {
             uid: string;
-            type: "page-image" | "page-analysis" | "user-text" | "instructions" | "assistant" | 'user-audio'
+            type: "page-image" | "page-analysis" | "user-text" | "instructions" | "assistant" | 'user-audio' | 'user-upload-image'
             content: string;
         }[];
     };

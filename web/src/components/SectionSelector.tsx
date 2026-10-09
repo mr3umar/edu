@@ -77,7 +77,10 @@ export default function SectionSelector({ title, titleOnly = false }: { title: s
   };
 
   const titleText = (
-    <span className="truncate text-[13px] font-semibold leading-tight text-text" title={title}>
+    // max-w-full: in the column it would otherwise be as long as its one line
+    // (it can't wrap), never reaching its ellipsis and running under the
+    // page slider beside it.
+    <span className="max-w-full truncate text-[13px] font-semibold leading-tight text-text" title={title}>
       {limit(title, TITLE_MAX_CHARS)}
     </span>
   );

@@ -9,6 +9,7 @@ import { errorMessage } from "./api/rest/apiError";
 import { currentDocumentLang } from "./lib/useDocumentLang";
 import { showMessage } from "./components/ui/message-dialog";
 import type { StreamInfo } from "./audioStreamPlayer";
+import { requestSent, streamAnnounced } from "./lib/conversationEvents";
 
 
 const WS_HOST = import.meta.env.VITE_WS_HOST;
@@ -177,7 +178,10 @@ export const startSocket = () => {
                         conversationUid,
                         accessToken: getAuthToken(),
                 }))
-                if (isNewRequest(message)) _onRequestSent?.()
+                if (isNewRequest(message)) {
+                        _onRequestSent?.()
+                        requestSent.emit()
+                }
         }
 
         const startConversation = async () => {
@@ -279,6 +283,7 @@ export const startSocket = () => {
                                 audioStreams[streamKey(packet.streamId)] = stream
                                 // Its audio (if it has any) follows as 'audio' packets.
                                 _onStreamAnnounced?.(streamKey(packet.streamId), stream)
+                                streamAnnounced.emit({ key: streamKey(packet.streamId), info: stream })
                         } else if (packet.event === 'status') {
                                 status = packet.data
                         } else if (packet.event === 'writeOnBook') {
