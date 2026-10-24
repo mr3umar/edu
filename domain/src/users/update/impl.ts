@@ -25,8 +25,8 @@ export const createService = (
         if (params.gender !== undefined) {
             props.gender = params.gender;
         }
-        if (params.birthdate !== undefined) {
-            props.birthdate = params.birthdate;
+        if (params.birthdYear !== undefined) {
+            props.birthdYear = params.birthdYear;
         }
         if (params.preferedLang !== undefined) {
             props.preferedLang = params.preferedLang;

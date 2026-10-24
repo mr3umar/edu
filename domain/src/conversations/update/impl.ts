@@ -19,6 +19,9 @@ export const createService = (
 ) =>
     createBaseService<Def>(serviceName, ["uid"], async (params, scope, errorout, warn) => {
         const props: Partial<ConversationE['data']> = {};
+        if (params.title !== undefined) {
+            props.title = params.title;
+        }
         if (params.language !== undefined) {
             props.language = params.language;
         }

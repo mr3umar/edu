@@ -34,21 +34,21 @@ export const createService = (
         
                 const paths = findTaskPath(task, taskGroup?.tasks!).flat()
 
-                const textStepsTask = paths.find(t => t.type == "text-steps")
-                const textStepsInput = textStepsTask?.input as TextStepsInput
-                const textStepsOutput = textStepsTask?.output as TextStepsOutput
+                // const textStepsTask = paths.find(t => t.type == "text-steps")
+                // const textStepsInput = textStepsTask?.input as TextStepsInput
+                // const textStepsOutput = textStepsTask?.output as TextStepsOutput
 
                 const textStepTask = paths.find(t => t.type == "step-processing")
                 const textStepInput = textStepTask?.input as TextStepInput
                 const textStepOutput = textStepTask?.output as TextStepOutput
 
-                const ttsPrepareTask = paths.find(t => t.type == "tts-prepare")
-                const ttsPrepareInput = ttsPrepareTask?.input as TTSPrepareInput
-                const ttsPrepareOutput = ttsPrepareTask?.output as TTSPrepareOutput
+                // const ttsPrepareTask = paths.find(t => t.type == "tts-prepare")
+                // const ttsPrepareInput = ttsPrepareTask?.input as TTSPrepareInput
+                // const ttsPrepareOutput = ttsPrepareTask?.output as TTSPrepareOutput
                 
         
-                const line = textStepsOutput.steps.find(s => s.stepId == textStepInput.stepId)?.lines.find(l => l.lineId == input.lineId)
-                const processedLine = textStepOutput.processedLines.find(l => l.lineId == input.lineId)
+                const line = textStepInput.lines.find(l => l.lineId == input.lineId)
+                // const processedLine = textStepOutput.processedLines.find(l => l.lineId == input.lineId)
                                 
                 let localeCode = toLocale(line!.lang) as LocaleCode
 
@@ -57,12 +57,15 @@ export const createService = (
                         localeCode = toLocale(currentUserLanguage) as LocaleCode
                 }
 
-                let text = ttsPrepareOutput?.text ?? processedLine!.textToSay;
+                // let text = ttsPrepareOutput?.text ?? processedLine!.textToSay;
+                let text = input.text
 
                 text = text.replace(/<[^>]*>/g, ''); // should be after prepareForTTS task to make task reads MathML
 
                 let cc = text
                 cc = removeTashkeel(cc)
+
+                text = decimalToArabicSpeech(text);
 
                 if (localeCode) {
                         const toWords = new ToWords({
@@ -73,32 +76,38 @@ export const createService = (
                         });
 
                         text = text.replace(/[٠-٩]+(?:[.,٫،][٠-٩]+)?/g, (match) => {
+
                                 // Convert Arabic-Indic digits to Western digits
-                                const number = match
+                                let number = match
                                         .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
                                         .replace(/[.,٫،]/g, '.');
+
 
                                 const res = toWordsSA.convert(Number(number));
 
                                 console.log(`[toWords] [ar-SA] ${number} -> ${res} `);
 
-                                return res;
+                                return res + ' . '; // space to fix 10x to ten x, dot to make tts pause between numbers
                         });
                         text = text.replace(/[0-9٠-٩]+(?:[.,٫][0-9٠-٩]+)?/g, (match) => {
+
                                 // Convert Arabic-Indic digits to Western digits
-                                const number = match
+                                let number = match
                                         .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
                                         .replace('٫', '.');
-
+                                
                                 const res = toWords.convert(Number(number));
 
                                 console.log(`[toWords] [${localeCode}] ${number} -> ${res} `);
 
-                                return res;
+                                return res + ' . '; // space to fix 10x to ten x, dot to make tts pause between numbers
                         });
+
                         text = simplifyTashkeel(text)
                         // fs.appendFileSync(`./initOpenAILiveText-3.txt`, raw + (input.stepIndex === 0 ? '\n---------\n' : '\n'), 'utf-8')
                 }
+
+                text = replaceStandaloneArabicLetters(text)
 
                 const output: PreTTSOutput = {
                         text,
@@ -108,3 +117,70 @@ export const createService = (
                         output
                 };
         });
+
+
+        const arabicLetterNames: Record<string, string> = {
+                ا: "ألف",
+                أ: "ألف",
+                ء: "همزة",
+                ب: "باء",
+                ت: "تاء",
+                ث: "ثاء",
+                ج: "جيم",
+                ح: "حاء",
+                خ: "خاء",
+                د: "دال",
+                ذ: "ذال",
+                ر: "راء",
+                ز: "زاء",
+                س: "سين",
+                ش: "شين",
+                ص: "صاد",
+                ض: "ضاد",
+                ط: "طاء",
+                ظ: "ظاء",
+                ع: "عين",
+                غ: "غين",
+                ف: "فاء",
+                ق: "قاف",
+                ك: "كاف",
+                ل: "لام",
+                م: "ميم",
+                ن: "نون",
+                ه: "هاء",
+                // و: "واو", // used normal as stonelone letter
+                ي: "ياء",
+                '÷': "مقسوم على",
+              };
+              
+              export function replaceStandaloneArabicLetters(text: string): string {
+                return text.replace(
+                  /(^|[^\p{L}\p{M}])([\u0621-\u064A])(?=$|[^\p{L}\p{M}])/gu,
+                  (match, prefix: string, letter: string) =>
+                    prefix + (arabicLetterNames[letter] ?? letter),
+                );
+              }
+
+
+              const arabicDigitNames: Record<string, string> = {
+                "٠": "صفر",
+                "١": "واحد",
+                "٢": "اثنان",
+                "٣": "ثلاثة",
+                "٤": "أربعة",
+                "٥": "خمسة",
+                "٦": "ستة",
+                "٧": "سبعة",
+                "٨": "ثمانية",
+                "٩": "تسعة",
+              };
+
+              function decimalToArabicSpeech(text: string): string {
+                return text.replace(
+                  /([٠-٩]+)[.,،٫]([٠-٩]+)/g,
+                  (_, integer: string, fraction: string) =>
+                    `${integer} فاصلة ${[...fraction]
+                      .map((digit) => arabicDigitNames[digit])
+                      .join(" ")}`
+                );
+              }

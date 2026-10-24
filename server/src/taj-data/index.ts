@@ -323,7 +323,7 @@ export const createTajData = async () => {
         'taj-data',
         servicesLib,
         {
-                cacheRepo: createCacheRepo(),
+                cacheRepo: createCacheRepo(INSTANCE_ID),
         },
         )(context, {
                 cloud: {

@@ -54,7 +54,9 @@ export type Scope = {
     clientIamId: string;
     clientUserId: string;
     trace: string;
-    appId: string, deploymentId: string
+    appId: string, 
+    deploymentId: string;
+    profileUid?: string;
 }
 
 export const createServer = (
@@ -89,7 +91,7 @@ export const createServer = (
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
         res.setHeader(
             'Access-Control-Allow-Headers',
-            'Origin, X-Requested-With, Content-Type, Accept, g-locale, g-instance-id, g-branch-id, Authorization, G-Trace, g-client-user-id, g-client-iam-id, g-fileid, g-filename',
+            'Origin, X-Requested-With, Content-Type, Accept, g-locale, g-instance-id, g-branch-id, Authorization, G-Trace, g-client-user-id, g-client-iam-id, g-fileid, g-filename, g-profile-uid',
         );
         res.setHeader('Access-Control-Allow-Credentials', 'true'); // If needed
 
@@ -118,7 +120,8 @@ export const createServer = (
             clientIamId: req.headers['g-client-iam-id'] as string,
             clientUserId: req.headers['g-client-user-id'] as string,
             trace,
-            appId, deploymentId
+            appId, deploymentId,
+            profileUid: req.headers['g-profile-uid'] as string,
         };
         
 

@@ -6,7 +6,7 @@ import { Def, serviceName } from './def.js';
 import { PageE, PageId } from '../../entities/Page.js';
 import { PageTextE } from '../../entities/PageText.js';
 import { BookTextChildsKeys } from '../../entities/BookText.js';
-import { PageAnalysisE } from '../../entities/PageAnalysis.js';
+import { PageAnalysisE1 } from '../../entities/PageAnalysis.js';
 
 export const createService = (
     context: {},
@@ -20,7 +20,7 @@ export const createService = (
     },
 ) =>
     createBaseService<Def>(serviceName, ["bookUid"], async (params, scope, errorout, warn) => {
-        const data: PageAnalysisE['data'] = {
+        const data: PageAnalysisE1['data'] = {
             parts: params.parts,
             words: params.words,
         };

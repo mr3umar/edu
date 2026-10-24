@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
+import { useLoadingPlaceholder } from '../lib/useLoadingPlaceholder';
 
 import { BookProvider } from '../api/book/provider';
 import { useBook } from '../api/book/hook';
@@ -8,6 +9,7 @@ import PopupModal from '../components/popup-modal';
 import Reader from '../components/Reader';
 import SectionSelector from '../components/SectionSelector';
 import TutorialPlayer from '../components/TutorialPlayer';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { BOOK_STATUS_LABELS, bookProcessingInfo } from '../lib/bookStatus';
 import { bookDirection } from '../lib/bookDirection';
 import { messageForCode } from '../api/rest/apiError';
@@ -17,6 +19,12 @@ import { useDocumentLang } from '../lib/useDocumentLang';
 export default function BookReaderView() {
 
   const { bookId, page } = useParams();
+  // `?at=`: the page at this position (see BookProvider's startAt), when the
+  // tutor panel opens a step's page in another book; the URL then gets the
+  // page's own index (PageUrlSync), dropping it.
+  const [search] = useSearchParams();
+  const at = search.get('at');
+  const startAt = at !== null && /^\d+$/.test(at) ? Number(at) : undefined;
 
   const navigate = useNavigate();
 
@@ -34,17 +42,32 @@ export default function BookReaderView() {
 
   }
 
-  return (
-    <BookProvider bookId={bookId} pageIndex={page} openTutorial={openTutorial} changeTutrialStep={changeTutrialStep}>
+  const header = useAutoHideHeader();
 
-    <div className="flex h-dvh w-dvw flex-col overflow-hidden bg-surface">
+  return (
+    <BookProvider bookId={bookId} pageIndex={page} startAt={startAt} openTutorial={openTutorial} changeTutrialStep={changeTutrialStep}>
+
+    {/* The page's own background (as the body behind it), not the card
+        colour: on a phone the body shows at the bottom (behind the
+        browser's sliding toolbar, in an overscroll bounce), which made two
+        greys round the pages. The header keeps the card colour, as a bar. */}
+    <div className="relative h-dvh w-dvw overflow-hidden bg-bg">
       <PageUrlSync bookId={bookId} page={page} />
       <BlockBrowserZoom />
-      <TopBar onBack={() => navigate('/')} />
 
-      <div className="relative min-h-0 flex-1">
+      {/* The pages take the whole screen; the header lies over their top
+          and hides itself (see useAutoHideHeader). */}
+      <div
+        className="absolute inset-0"
+        onPointerDown={header.onAreaPointerDown}
+        onPointerUp={header.onAreaPointerUp}
+        onPointerMove={header.onAreaPointerMove}
+      >
         <ReaderOrError onBack={() => navigate('/')} />
+        <BookOpening />
       </div>
+
+      <TopBar onBack={() => navigate('/')} headerRef={header.ref} shown={header.shown} onUse={header.keep} />
 
       {tutorialsOpen && (
         <PopupModal isOpen={tutorialsOpen} onClose={() => setTutorialsOpen(false)}>
@@ -53,6 +76,26 @@ export default function BookReaderView() {
         )}
     </div>
     </BookProvider>
+  );
+}
+
+// While the book opens: a small spinner and what's happening, over the
+// reader, without flicker (see useLoadingPlaceholder): only once opening has
+// taken a moment, then shown at least a while even if the book arrives
+// sooner, then faded out. The reader sets up underneath meanwhile.
+function BookOpening() {
+  const { book, loadError } = useBook();
+  const lang = useDocumentLang();
+  const phase = useLoadingPlaceholder(!book && !loadError);
+  if (phase === 'hidden') return null;
+
+  return (
+    <div role="status" aria-live="polite" className={`reader-opening ${phase === 'leaving' ? 'leaving' : ''}`}>
+      <div className="reader-loading-indicator">
+        <Loader2 className="h-6 w-6 animate-spin text-accent-600 motion-reduce:animate-none" strokeWidth={2.25} aria-hidden="true" />
+        <span>{lang === 'en' ? 'Opening your book…' : 'جارٍ فتح كتابك…'}</span>
+      </div>
+    </div>
   );
 }
 
@@ -94,7 +137,81 @@ function PageUrlSync({ bookId, page }: { bookId?: string; page?: string }) {
 
 // The page's chrome is in the user's session language; the book's own
 // language only sets the page slider's direction.
-function TopBar({ onBack }: { onBack: () => void }) {
+// The reader's header hides itself: shown when the reader opens, it slides
+// away after HEADER_HIDE_MS, and a tap on the pages (not a drag between
+// them), or a mouse at the top edge, brings it back for as long again; a
+// tap while it shows hides it. It
+// waits while it's in use: the pointer over it, focus in it, a menu of its
+// open; using it starts the wait over.
+const HEADER_HIDE_MS = 3000;
+const TAP_SLOP_PX = 8;
+const TAP_MS = 500;
+// How near the top a mouse brings the header back.
+const HEADER_REVEAL_EDGE_PX = 72;
+
+function useAutoHideHeader() {
+  const ref = useRef<HTMLElement>(null);
+  const [shown, setShown] = useState(true);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const down = useRef<{ x: number; y: number; at: number } | undefined>(undefined);
+
+  const keep = useCallback(() => {
+    clearTimeout(timer.current);
+    const hide = () => {
+      const element = ref.current;
+      if (element && (element.matches(':hover, :focus-within') || element.querySelector('[data-state="open"]'))) {
+        timer.current = setTimeout(hide, HEADER_HIDE_MS);
+        return;
+      }
+      setShown(false);
+    };
+    timer.current = setTimeout(hide, HEADER_HIDE_MS);
+  }, []);
+
+  const show = useCallback(() => {
+    setShown(true);
+    keep();
+  }, [keep]);
+
+  useEffect(() => {
+    keep();
+    return () => clearTimeout(timer.current);
+  }, [keep]);
+
+  return {
+    ref,
+    shown,
+    keep,
+    onAreaPointerDown: (event: React.PointerEvent) => {
+      down.current = event.isPrimary ? { x: event.clientX, y: event.clientY, at: performance.now() } : undefined;
+    },
+    onAreaPointerUp: (event: React.PointerEvent) => {
+      const start = down.current;
+      down.current = undefined;
+      if (!start || !event.isPrimary) return;
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+      if (moved > TAP_SLOP_PX || performance.now() - start.at > TAP_MS) return;
+      // A tap shows it, or, showing, hides it.
+      if (shown) {
+        clearTimeout(timer.current);
+        setShown(false);
+      } else {
+        show();
+      }
+    },
+    onAreaPointerMove: (event: React.PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.buttons === 0 && !shown
+        && event.clientY - event.currentTarget.getBoundingClientRect().top < HEADER_REVEAL_EDGE_PX) show();
+    },
+  };
+}
+
+function TopBar({ onBack, headerRef, shown, onUse }: {
+  onBack: () => void;
+  headerRef: React.RefObject<HTMLElement | null>;
+  shown: boolean;
+  onUse: () => void;
+}) {
   const { book, loadError } = useBook();
   const isEnglish = useDocumentLang() === 'en';
 
@@ -105,7 +222,13 @@ function TopBar({ onBack }: { onBack: () => void }) {
 
   return (
     // Tighter on a phone, so the title keeps as much room as it can.
-    <header className="flex h-16 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 sm:gap-4 sm:px-5">
+    <header
+      ref={headerRef}
+      data-shown={shown ? '' : undefined}
+      onPointerDown={onUse}
+      onKeyDown={onUse}
+      className="reader-header absolute inset-x-0 top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-3 shadow-e1 sm:gap-4 sm:px-5"
+    >
       <button
         onClick={onBack}
         aria-label={isEnglish ? 'Back to library' : 'العودة إلى المكتبة'}
@@ -125,6 +248,7 @@ function TopBar({ onBack }: { onBack: () => void }) {
 
       {total > 0 && <PageScrubber total={total} isEnglish={isEnglish} dir={bookDirection(book)} />}
 
+      <ThemeToggle isEnglish={isEnglish} />
       {book && <ZoomButton isEnglish={isEnglish} />}
     </header>
   );
@@ -309,7 +433,7 @@ function PageScrubber({ total, isEnglish, dir }: { total: number; isEnglish: boo
         onKeyDown={onKeyDown}
         // As narrow as it can usefully be on a phone (the title needs the
         // room); wider where there's space.
-        className="group flex h-6 w-16 cursor-pointer touch-none items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent-600/40 sm:w-28"
+        className="group flex h-6 w-16 cursor-pointer touch-none items-center rounded-full outline-none sm:w-28"
       >
         <div ref={trackRef} className="relative h-1.5 w-full rounded-full bg-surface-2">
           <div

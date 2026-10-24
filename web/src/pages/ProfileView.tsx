@@ -1,9 +1,10 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { BadgeCheck, KeyRound, LogOut, Pencil, UserCircle2 } from 'lucide-react';
+import { BadgeCheck, KeyRound, Loader2, LogOut, Pencil, UserCircle2 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { profileInitial, useProfiles } from '../api/profiles';
 import { signOut } from '../api/auth';
 
 const COPY = {
@@ -12,7 +13,7 @@ const COPY = {
     verified: 'موثّق',
     unverified: 'غير موثّق',
     email: 'البريد الإلكتروني',
-    birthdate: 'تاريخ الميلاد',
+    birthYear: 'سنة الميلاد',
     gender: 'الجنس',
     male: 'ذكر',
     female: 'أنثى',
@@ -29,7 +30,7 @@ const COPY = {
     verified: 'Verified',
     unverified: 'Unverified',
     email: 'Email',
-    birthdate: 'Date of birth',
+    birthYear: 'Birth year',
     gender: 'Gender',
     male: 'Male',
     female: 'Female',
@@ -46,12 +47,29 @@ const COPY = {
 export default function ProfileView() {
   const navigate = useNavigate();
   const t = COPY[document.documentElement.lang === 'en' ? 'en' : 'ar'];
-  const { user } = useCurrentUser();
+  // Refreshes the account (and its profile list) from the server.
+  useCurrentUser();
+  // The active profile: the account itself, or one of its additional ones —
+  // those have no email or password of their own.
+  const { account, active } = useProfiles();
+  const user = active?.user;
+  const isMain = active?.isMain ?? true;
 
   const handleSignOut = () => {
     signOut();
     navigate('/auth');
   };
+
+  if (active && !user) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-bg">
+        <PageHeader title={t.title} onBack={() => navigate('/')} />
+        <main className="flex flex-1 items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-text-faint" />
+        </main>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -69,29 +87,31 @@ export default function ProfileView() {
     );
   }
 
-  const initial = (user.name || user.email || '?').charAt(0).toUpperCase();
+  const initial = profileInitial(user);
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
       <PageHeader title={t.title} onBack={() => navigate('/')} />
 
       <main className="mx-auto w-full max-w-[440px] flex-1 px-6 py-10">
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface p-7 text-center shadow-e1">
+        <div className="flex flex-col items-center gap-3 rounded-lg bg-surface p-7 text-center shadow-card">
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent-100 text-[22px] font-semibold text-accent-700">
             {initial}
           </div>
           <div>
             <p className="text-[16px] font-semibold text-text">{user.name || user.email}</p>
-            <Badge variant={user.emailVerified ? 'success' : 'neutral'} className="mt-1.5">
-              <BadgeCheck className="h-3.5 w-3.5" strokeWidth={2.25} />
-              {user.emailVerified ? t.verified : t.unverified}
-            </Badge>
+            {isMain && (
+              <Badge variant={account?.emailVerified ? 'success' : 'neutral'} className="mt-1.5">
+                <BadgeCheck className="h-3.5 w-3.5" strokeWidth={2.25} />
+                {account?.emailVerified ? t.verified : t.unverified}
+              </Badge>
+            )}
           </div>
         </div>
 
-        <div className="mt-5 divide-y divide-border rounded-xl border border-border bg-surface shadow-e1">
-          <InfoRow label={t.email} value={user.email ?? t.notSet} />
-          <InfoRow label={t.birthdate} value={user.birthdate || t.notSet} />
+        <div className="mt-5 divide-y divide-border overflow-hidden rounded-lg bg-surface shadow-card">
+          {isMain && <InfoRow label={t.email} value={user.email ?? t.notSet} />}
+          <InfoRow label={t.birthYear} value={user.birthdYear || t.notSet} />
           <InfoRow
             label={t.gender}
             value={user.gender === 'm' ? t.male : user.gender === 'f' ? t.female : t.notSet}
@@ -105,12 +125,14 @@ export default function ProfileView() {
               {t.editProfile}
             </Link>
           </Button>
-          <Button asChild variant="secondary" className="w-full">
-            <Link to="/profile/change-password">
-              <KeyRound className="h-4 w-4" strokeWidth={2} />
-              {t.changePassword}
-            </Link>
-          </Button>
+          {isMain && (
+            <Button asChild variant="secondary" className="w-full">
+              <Link to="/profile/change-password">
+                <KeyRound className="h-4 w-4" strokeWidth={2} />
+                {t.changePassword}
+              </Link>
+            </Button>
+          )}
           <Button variant="ghost" onClick={handleSignOut} className="w-full text-danger hover:bg-danger-bg">
             <LogOut className="h-4 w-4" strokeWidth={2} />
             {t.signOut}

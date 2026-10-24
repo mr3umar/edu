@@ -63,7 +63,7 @@ export const initServices = <T extends ServicesT>(
                         cacheLocalKey = `${params[cacheOpts.keyParam]}`;
                     }
                 }
-                const cacheK = cacheOpts ? `${scope?.instanceId}-${name}-${cacheLocalKey}` : undefined;
+                const cacheK = cacheOpts ? `${scope?.instanceId}-${cacheLocalKey}` : undefined;
                 const fallback = cacheOpts?.fallback;
                 const cacheRepo = cacheRule?.repo ?? opts.cacheRepo
                 if (cacheK && !cacheRepo) {

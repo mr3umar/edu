@@ -12,14 +12,26 @@ export type PageE = {
         textExtracted?: boolean;
     };
     meta: MetaData
-    links: {};
+    links: {
+        analysisTask?: ItemPK
+    };
 };
+
+
+
+export enum PageLinkKeys {
+    analysisTask = 'analysisTask',
+}
+
+export enum PageChildsKeys {
+}
 
 export type PageM = PageE['data'] & PageE['meta'] & {
     uid: string;
     id: string;
     index: number;
     imageUrl: string;
+    analysisTaskUid?: string;
 };
 
 export const mapPage = (entity: PageE) => {
@@ -29,7 +41,9 @@ export const mapPage = (entity: PageE) => {
         uid: `${bookUid}/${entity.pk.id}`,
         id: entity.pk.id,
         index: Number(entity.pk.id),
-        imageUrl: `${HOST}/book/${bookUid}/page/${entity.pk.id}`
+        imageUrl: `${HOST}/book/${bookUid}/page/${entity.pk.id}`,
+        analysisTaskUid: entity.links?.analysisTask ? UID_SCHEMA.tasks.toUid(entity.links?.analysisTask) : undefined,
+
     };
 
     return map;

@@ -1,4 +1,4 @@
-import { createCacheRepo, Fetch, Service } from 'edu-ai-domain';
+import { Context, createCacheRepo, Fetch, Service } from 'edu-ai-domain';
 // import ShortUniqueId from 'short-unique-id';
 import { ENV_TARGET } from './config.js';
 import { decrypt, encrypt } from './common/jwt-encrypt.js';
@@ -8,7 +8,7 @@ import { createServiceFetch } from './common/fetch.js';
 //     dictionary: "alphanum_lower"
 // })
 
-export const createContext = (depends: {  }, fetch: Fetch) => {
+export const createContext = (depends: {  }, fetch: Fetch, cacheRepo: Context.CacheRepo) => {
     const TempData: any = {};
 
 
@@ -53,11 +53,14 @@ export const createContext = (depends: {  }, fetch: Fetch) => {
         getClientLangauge: async (scope: any) => {
             return scope.language ?? 'ar'
         },
+        getProfileUid: async (scope: any) => {
+            return scope.profileUid
+        },
         // getShortId: async (scope: any, key: string, max: number) => {
         //     return geenrateShort.rnd()
         // },
         getEnvTarget: () => ENV_TARGET,
-        cacheRepo: createCacheRepo(),
+        cacheRepo,
         // callService
     };
 

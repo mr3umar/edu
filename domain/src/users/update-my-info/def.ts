@@ -6,7 +6,7 @@ export type Def = {
     Params: {
         name?: UserE["data"]["gender"];
         gender?: UserE["data"]["gender"];
-        birthdate?: UserE["data"]["birthdate"];
+        birthdYear?: UserE["data"]["birthdYear"];
         preferedLang?: UserE["data"]["preferedLang"];
     };
     Data: UpdateUser["Data"];

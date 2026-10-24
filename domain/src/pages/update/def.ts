@@ -11,6 +11,7 @@ export type Def = {
         pageNumber?: PageE["data"]["pageNumber"];
         sectionId?: PageE["data"]["sectionId"];
         textExtracted?: PageE["data"]["textExtracted"];
+        analysisTaskUid?: string;
     };
     Data: {
         success: boolean

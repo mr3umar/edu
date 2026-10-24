@@ -4,7 +4,7 @@ import * as dotenv from 'dotenv';
 import * as path from 'path';
 import he from 'he';
 import { calculateCost } from "./pricing.js";
-import { PageAnalysisE } from "edu-ai-domain";
+import { PageAnalysisE1 } from "edu-ai-domain";
 
 
 dotenv.config();
@@ -131,7 +131,7 @@ export async function analyzeTextbookImageWithGemini(filePath: string, imageWidt
   // Convert to absolute pixels for your final application use
   return rawData.parts.map((part: any) => {
   
-        const partData: PageAnalysisE["data"]["parts"]["0"] = {
+        const partData: PageAnalysisE1["data"]["parts"]["0"] = {
           id: part.id,
           type: part.type,
           content: he.decode(part.content),

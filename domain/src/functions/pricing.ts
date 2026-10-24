@@ -20,6 +20,16 @@ export const MODEL_PRICING: {[key: string]: {
         'gemini-3.1-pro-preview': { input: 2, output: 12 },
         'gemini-2.5-flash': {input: 0.30, output: 2.50},
         'gemini-3.5-flash-lite': {input: 0.30, output: 2.50, cachedInput: 0.03}, //Flash-Lite charged $0.50/1M for audio vs $0.10 for text.
+        'gemini-3.8-flash': {
+        input: 0.75,
+        output: 3.75,
+        cachedInput: 0.075,
+        },
+        'gemini-3.6-flash': {
+        input: 0.75,
+        output: 3.75,
+        cachedInput: 0.075,
+        },
 
         'qwen3-max': {
         input: 1.20,
@@ -103,30 +113,56 @@ export const STT_PRICING = {
 
 
 export const calculateCost = (model: keyof typeof MODEL_PRICING, count: {input: number, output: number, cachedInput: number}) => {
+
         const price = MODEL_PRICING[model]
-        let input = price.input / 1000000 * (count.input - count.cachedInput)
-        let cachedInput = (price.cachedInput ?? price.input) / 1000000 * count.cachedInput
-        let output = price.output / 1000000 * count.output
 
-        if(model == "gemini-2.5-pro" && count.input > 200_000) {
-                input = 2.50 / 1000000 * count.input
-        }
-        if(model == "gemini-2.5-pro" && count.output > 200_000) {
-                output = 15 / 1000000 * count.output
-        }
+        const totalInputTokens = count.input + count.cachedInput;
 
-        if(model == "gemini-3.1-pro-preview" && count.input > 200_000) {
-                input = 4 / 1000000 * count.input
+        let inputRate = price.input;
+        let cachedInputRate = price.cachedInput ?? price.input;
+        let outputRate = price.output;
+
+        if (model === "gemini-2.5-pro" && totalInputTokens > 200_000) {
+                inputRate = 2.50;
+                cachedInputRate = 0.25;
+                outputRate = 15;
         }
-        if(model == "gemini-3.1-pro-preview" && count.output > 200_000) {
-                output = 18 / 1000000 * count.output
+        
+        if (model === "gemini-3.1-pro-preview" && totalInputTokens > 200_000) {
+                inputRate = 4;
+                cachedInputRate = 0.40;
+                outputRate = 18;
         }
+        
+        const input = inputRate / 1_000_000 * count.input;
+        const cachedInput = cachedInputRate / 1_000_000 * count.cachedInput;
+        const output = outputRate / 1_000_000 * count.output;
+
+        
+        // const price = MODEL_PRICING[model]
+        // let input = price.input / 1000000 * (count.input - count.cachedInput)
+        // let cachedInput = (price.cachedInput ?? price.input) / 1000000 * count.cachedInput
+        // let output = price.output / 1000000 * count.output
+
+        // if(model == "gemini-2.5-pro" && count.input > 200_000) {
+        //         input = 2.50 / 1000000 * count.input
+        // }
+        // if(model == "gemini-2.5-pro" && count.output > 200_000) {
+        //         output = 15 / 1000000 * count.output
+        // }
+
+        // if(model == "gemini-3.1-pro-preview" && count.input > 200_000) {
+        //         input = 4 / 1000000 * count.input
+        // }
+        // if(model == "gemini-3.1-pro-preview" && count.output > 200_000) {
+        //         output = 18 / 1000000 * count.output
+        // }
 
         return {
-                input,
-                cachedInput,
-                output,
-                total: input + cachedInput + output
+        input,
+        cachedInput,
+        output,
+        total: input + cachedInput + output,
         }
 }
 

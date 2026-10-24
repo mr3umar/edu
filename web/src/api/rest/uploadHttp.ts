@@ -1,4 +1,4 @@
-import { getAuthToken } from './token';
+import { getAuthToken, profileHeaders } from './token';
 import { API_BASE_URL, ensureFreshToken } from './http';
 import { ApiError } from './apiError';
 
@@ -32,7 +32,7 @@ export function uploadBinary<T = unknown>({
 
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-    for (const [key, value] of Object.entries(headers ?? {})) {
+    for (const [key, value] of Object.entries({ ...profileHeaders(), ...headers })) {
       xhr.setRequestHeader(key, value);
     }
 

@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { AiAgentStatus, BoardData, Message } from '../../types/book';
+import type { AiAgentStatus, BoardData, BoardLines, Message } from '../../types/book';
 import type { AiTask } from '../books';
 
 // A task in the panel's list: identified by task + page, as the backend's
@@ -12,8 +12,17 @@ export type TutorContextType = {
   // Set by the panel while it's minimized: the board is open but hidden.
   setIsBoardHidden: (hidden: boolean) => void,
   boardContent: BoardData | undefined,
+  // The line its step is at, for revealing the board's parts.
+  boardLines: BoardLines | undefined,
+  // The step being heard has no board: the one up is an earlier step's.
+  boardStale: boolean,
+  // Counts the boards written (the same one written again too, e.g. gone
+  // back to with Previous), so options in the board's place give it back.
+  boardWrites: number,
   // Closed caption for the stream being heard.
   captionText: string | undefined,
+  // The language it's in, for its direction.
+  captionLang: 'ar' | 'en' | undefined,
   // Background tasks the AI is running (or just finished), for the panel.
   aiTasks: AiTaskItem[],
   stopAiTask: (task: AiTaskItem) => void,

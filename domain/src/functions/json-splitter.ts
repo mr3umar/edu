@@ -18,7 +18,7 @@ export class JsonLineSplitter<LineT> {
         constructor(
           private readonly handleLine: (index: number, line: LineT) => void,
           // private readonly onEnd: (full: any, error?: Error) => void,
-          private readonly filter: string,
+          private readonly filter?: string,
         ) {
             this.pipeline.on('data', ({ key, value }: { key: number; value: LineT }) => {
                 this.handleLine(key, value);

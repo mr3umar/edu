@@ -1,7 +1,7 @@
 import { Context } from '../context.js';
 import { Scope } from '../types.js';
 
-export const createCacheRepo = () => {
+export const createCacheRepo = (instanceId: string) => {
     const TempData: {
         [key: string]: {
             value: any;
@@ -30,6 +30,9 @@ export const createCacheRepo = () => {
             }
             return obj.value;
         },
+        delete: async (scope: any, localKey: string) => {
+            delete TempData[`${instanceId}-${localKey}`]
+        }
     };
 
     return repo;

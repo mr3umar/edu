@@ -4,8 +4,9 @@ export const serviceName = 'createTask';
 export type Def = {
     Params: {
         taskGroupUid: string;
+        type: TaskE["data"]["type"];
         predecessorUids?: string[];
-        type: TaskE["data"]["type"]
+        when: TaskE["data"]["when"]
         input: TaskE["data"]["input"]
     };
     Data: {

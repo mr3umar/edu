@@ -47,6 +47,7 @@ export const createService = (
                         taskGroupUid: task.taskGroupUid,
                         predecessorUids: [task.uid],
                         type: 'tts',
+                        when: 'next',
                         input: nextInput,
                 }, scope)).data
 

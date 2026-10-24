@@ -4,6 +4,12 @@ export const serviceName = 'openaiGenerateStepsWithLines';
 export type Def = {
     Params: {
         taskUid: string;
+        stepIndexFrom?: number;
+        lang?: 'ar' | 'en'
+        continuationPlan?: {
+            textToSay: string;
+            visualType?: 'general' | 'math.longDivision';
+        }
         // instructions?: string, 
         // mode?: 'normal' | 'options'
     };

@@ -1,18 +1,11 @@
+import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { GetItems, GetLinkedItems, Lock } from '@dija/taj-data-services';
-import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
-import { DATA_SCHEMA, UID_SCHEMA } from '../../config.js';
-import { Def, serviceName } from './def.js';
-import { BookE, BookM, mapBook } from '../../entities/index.js';
-import { Context } from '../../context.js';
-import { mapMessage, MessageE } from '../../entities/Message.js';
-import { GetPageAnalysis } from '../../page-analysis/index.js';
 import { GetBook } from '../../books/index.js';
-import { isServiceError } from '../../types.js';
-import { AnalyzePage } from '../../pages/index.js';
+import { Context } from '../../context.js';
+import { PreTTSInput, PreTTSOutput, TextStepInput, TextStepOutput, TextStepsInput, TextStepsOutput, TTSInput, TTSOutput, UploadedImageInput } from '../../entities/Task.js';
 import { ListCoversationTaskGroups } from '../../task-groups/index.js';
-import { TextStepInput, TextStepsInput, TextStepsOutput, TTSOutput, UploadedImageInput } from '../../entities/Task.js';
 import { GetUpload } from '../../uploads/index.js';
-import { findTaskPath, findTaskPathBiDir } from '../../functions/find-task-path.js';
+import { Def, serviceName } from './def.js';
 
 export const createService = (
     context: {
@@ -28,8 +21,6 @@ export const createService = (
             lock: Service<Lock>;
         };
         getBook: Service<GetBook>;
-        getPageAnalysis: Service<GetPageAnalysis>;
-        analyzePage: Service<AnalyzePage>;
         listCoversationTaskGroups: Service<ListCoversationTaskGroups>;
         getUpload: Service<GetUpload>;
     },
@@ -62,45 +53,76 @@ export const createService = (
                         }
 
                         if(output && t.status != "canceled" && output.steps) {
+
+                            const linesAudio = await Promise.all(
+                                tg.tasks.filter(t => t.type == "tts").map(async t => {
+
+                                    const input = t.input as TTSInput
+                                    const output = t.output as TTSOutput
+
+                                    const upload = (await depends.getUpload({uid: output.uploadUid}, scope)).data.item
+                                    return {
+                                        lineId: input.lineId,
+                                        url: upload.url
+                                    }
+                                })
+                            )
+                            // const stepProcessingTask = tg.tasks.find(t => t.type == "step-processing" && (t.input as TextStepInput).stepId == step.stepId)
+                                            
+                            // if(!stepProcessingTask) {
+                            //     console.warn(`Cannot find step-processing task of step ${step.stepId}`)
+                            // }
+                            // else {
+
+                            //     const paths = findTaskPathBiDir(stepProcessingTask, tg.tasks)
+                            //     const ttsTask = paths.flat().find(t => t.type == "tts")
+                                
+                            //     if(!ttsTask) {
+                            //         console.warn(`Cannot find tts task of step ${step.stepId}`)
+                            //     }
+                            //     else {
+
+                            //         const ttsOutput = ttsTask.output as TTSOutput
+
+                            //         if(!ttsOutput) {                                                
+                            //             console.warn(`missing output in tts task of step ${step.stepId}`)
+                            //             return step;;
+                            //         }
+                            //         if(!ttsOutput.uploadUid) {                                                
+                            //             console.warn(`missing uploadUid in tts task of step ${step.stepId}`)
+                            //             return step;;
+                            //         }
+                            //     }
+                                
+                            // }
+
+                            const steps = output.steps.map(step => {
+                                
+                                const stepProcessOutput = tg.tasks.find(t => t.type == "step-processing" && (t.input as TextStepInput).stepId == step.stepId)?.output as TextStepOutput
+                                const lines = step.lines.map(line => {
+                                    // const preTtsTask = tg.tasks.find(t => t.type == "pre-tts" && (t.input as PreTTSInput).lineId == line.lineId)?.output as PreTTSOutput
+                                    return {
+                                        ...line,
+                                        // textToSay: preTtsTask.cc,
+                                        textToSay: stepProcessOutput.processedLines.find(l => l.lineId == line.lineId)?.textToSay!,
+                                    }
+                                })
+                                return {
+                                    ...step,
+                                    lines,
+                                }
+                            })
+                            
                             messages.push({
                                 uid: `${t.uid}-assistant`,
                                 type: "assistant",
                                 assistant: {
-                                    steps: await Promise.all(
-                                        output.steps.map(async step => {
-
-                                            const stepProcessingTask = tg.tasks.find(t => t.type == "step-processing" && (t.input as TextStepInput).stepId == step.stepId)
-                                            
-                                            if(!stepProcessingTask) {
-                                                console.warn(`Cannot find step-processing task of step ${step.stepId}`)
-                                                return step;
-                                            }
-    
-                                            const paths = findTaskPathBiDir(stepProcessingTask, tg.tasks)
-                                            const ttsTask = paths.flat().find(t => t.type == "tts")
-                                            
-                                            if(!ttsTask) {
-                                                console.warn(`Cannot find tts task of step ${step.stepId}`)
-                                                return step;
-                                            }
-    
-                                            const ttsOutput = ttsTask.output as TTSOutput
-    
-                                            if(!ttsOutput) {                                                
-                                                console.warn(`missing output in tts task of step ${step.stepId}`)
-                                                return step;;
-                                            }
-                                            if(!ttsOutput.uploadUid) {                                                
-                                                console.warn(`missing uploadUid in tts task of step ${step.stepId}`)
-                                                return step;;
-                                            }
-                                            const upload = (await depends.getUpload({uid: ttsOutput.uploadUid}, scope)).data.item
-                                            
-                                            return {...step, audioUrl: upload.url};
-                                        })
-                                    ),
+                                    bookUid: input.bookUid,
+                                    pageIndex: input.pageIndex,
+                                    steps,
                                     options: output.options
                                 },
+                                linesAudio,
                             })
                         }
                     }

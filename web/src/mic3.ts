@@ -37,17 +37,22 @@ export const startLiveConversationVad = async (socket: Socket) => {
         const player = createAudioStreamPlayer(() => delegate);
         // DIAGNOSTIC: the wrappers note the tutor's audio arriving (see logRecordingTimeline).
         const streamsWithAudio = new Set<string>();
-        socket.onIncomingAudio((base64, wordsIds, seq, streamId, ...rest) => {
+        socket.onIncomingAudio((base64, seq, streamId, completed, info) => {
                 if (!streamsWithAudio.has(streamId)) {
                         streamsWithAudio.add(streamId);
                         markVadEvent(`tutor audio: first chunk of stream ${streamId}`);
                 }
-                player.receive(base64, wordsIds, seq, streamId, ...rest);
+                player.receive(base64, seq, streamId, completed, info);
+        });
+        socket.onStepAnnounced((stepId, lineStreamIds, stepIndex, requestId) => {
+                markVadEvent(`tutor audio: step ${stepId} announced (${lineStreamIds.length} lines)`);
+                player.announceStep(stepId, lineStreamIds, stepIndex, requestId);
         });
         socket.onStreamAnnounced((streamId, info) => {
                 markVadEvent(`tutor audio: stream ${streamId} announced`);
                 player.announce(streamId, info);
         });
+        socket.onOptions(player.announceOptions);
         socket.onDisconnected(player.connectionLost);
         socket.onRequestSent(player.acceptNewAnswer);
         setPlayingStepIdSource(player.getPlayingStepId);
@@ -421,6 +426,7 @@ export const startLiveConversationVad = async (socket: Socket) => {
         _mic.rewindStream = player.rewindStream
         _mic.setPlaybackRate = player.setPlaybackRate
         _mic.getPlaybackRate = player.getPlaybackRate
+        _mic.setMuted = player.setMuted
         _mic.isPlaybackPaused = player.isPaused
         _mic.getPlaybackState = player.getState
         _mic.answerComplete = player.answerComplete

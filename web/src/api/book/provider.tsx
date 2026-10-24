@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { BookM } from '../../domain';
+import type { BookM, PageM } from '../../domain';
 import { setBooksDelegate, setCurrentContext, type BooksDelegate } from '../books';
 import { BookContext } from './context';
 import { getBook } from '../rest/services/books';
 import { BOOK_PROCESSING_POLL_MS, bookProcessingInfo } from '../../lib/bookStatus';
+import { bookDirection } from '../../lib/bookDirection';
+import { onPageAnalysisEvent } from '../pageAnalysis';
 
 export type LaserZone = {x: number; y: number; width: number; height: number}
 
@@ -13,12 +15,16 @@ export function BookProvider({
   children,
   bookId,
   pageIndex,
+  startAt,
   openTutorial,
   changeTutrialStep,
 }: {
   children: React.ReactNode;
   bookId: string,
   pageIndex?: string,
+  // Without a page in the URL, the page at this position (as the tutor
+  // knows pages: see getCurrentPageIndex), e.g. from a step of another book.
+  startAt?: number,
   openTutorial: BooksDelegate["openTutorial"],
   changeTutrialStep: BooksDelegate["changeTutrialStep"],
 }) {
@@ -53,7 +59,7 @@ export function BookProvider({
         // Set the index in the same update as the book, so there's never a
         // render (or a getCurrentPageIndex() read) with a book but no page.
         setBook(item);
-        setCurrentPageIndex(initialPageIndex(item, pageIndex));
+        setCurrentPageIndex(initialPageIndex(item, pageIndex, startAt));
       } catch (err) {
         if (!cancelled) setLoadError({ code: 'UnknownError', description: (err as Error)?.message });
       }
@@ -65,9 +71,11 @@ export function BookProvider({
 
 
   
+  // The page itself too: its uid and analysis task, for the tutor panel.
+  const currentPage = book?.pages[currentPageIndex];
   useEffect(() => {
-    setCurrentContext(book?.uid, currentPageIndex);
-  }, [book, currentPageIndex]);
+    setCurrentContext(book?.uid, currentPageIndex, currentPage ? { uid: currentPage.uid, analysisTaskUid: currentPage.analysisTaskUid } : undefined, book ? bookDirection(book) : undefined);
+  }, [book, currentPageIndex, currentPage?.uid, currentPage?.analysisTaskUid]);
 
   // Don't leave the previous book's context behind for non-React readers.
   useEffect(() => () => setCurrentContext(undefined, undefined), []);
@@ -77,7 +85,7 @@ export function BookProvider({
     // The reader writes the current page back into the URL, so only follow
     // the URL when it points somewhere other than the page already shown.
     if (pageIndex && String(book.pages[currentPageIndex]?.index) === pageIndex) return;
-    setCurrentPageIndex(initialPageIndex(book, pageIndex));
+    setCurrentPageIndex(initialPageIndex(book, pageIndex, startAt));
     // Keyed on the uid so the polling refresh below doesn't reset the page.
   }, [book?.uid, pageIndex]);
 
@@ -107,19 +115,36 @@ export function BookProvider({
         const index = book.pages.findIndex(p => p.pageNumber == id)
         if (index >= 0) setCurrentPageIndex(index)
       },
+      goToPageIndex: (index: number) => {
+        if (book && index >= 0 && index < book.pages.length) setCurrentPageIndex(index)
+      },
       openTutorial,
       changeTutrialStep,
-      // Page analysis progress: the page shows a scan while it runs, and
-      // fetches its analysis again once it completes.
-      onAiTask: ({ task, pageIndex, status }) => {
+      // Page analysis progress: the page shows a scan while it runs; the
+      // panel's page-analysis state follows it (its ring circles, its
+      // knowledge tab), and once it completes the page takes its task and
+      // fetches its analysis (pageAnalyzed, below). Without a taskUid (older
+      // backends), the analysis is just fetched again.
+      onAiTask: ({ task, pageIndex, status, taskUid }) => {
         if (task !== 'page-analysis' || typeof pageIndex !== 'number') return
         setAnalyzingPages(current => {
           const others = current.filter(index => index !== pageIndex)
           return status === 'started' ? [...others, pageIndex] : others
         })
-        if (status === 'completed') {
+        const page = book?.pages[pageIndex]
+        if (book && page) onPageAnalysisEvent({ pageUid: page.uid, pageIndex, bookUid: book.uid }, status, taskUid)
+        if (status === 'completed' && !taskUid) {
           setAnalysisRevisions(current => ({ ...current, [pageIndex]: (current[pageIndex] ?? 0) + 1 }))
         }
+      },
+      // Analysed from the panel: the page now has its analysis task, so it
+      // loads the analysis (fetched again, as when a task completes).
+      pageAnalyzed: (pageIndex, analysisTaskUid) => {
+        setBook((current: BookM | null) => current && {
+          ...current,
+          pages: current.pages.map((page: PageM, index: number) => (index === pageIndex ? { ...page, analysisTaskUid } : page)),
+        })
+        setAnalysisRevisions(current => ({ ...current, [pageIndex]: (current[pageIndex] ?? 0) + 1 }))
       },
     })
   }, [book, openTutorial, changeTutrialStep]);
@@ -146,9 +171,10 @@ export function BookProvider({
 }
 
 // Position of the page whose `index` is in the URL, or the first page when
-// none was requested or no page has that index.
-function initialPageIndex(book: BookM, pageIndex?: string): number {
-  if (!pageIndex) return 0;
+// none was requested or no page has that index; with none in the URL, the
+// page at `startAt` if there's one.
+function initialPageIndex(book: BookM, pageIndex?: string, startAt?: number): number {
+  if (!pageIndex) return startAt !== undefined && startAt >= 0 && startAt < book.pages.length ? startAt : 0;
   const index = book.pages.findIndex(p => String(p.index) === pageIndex);
   return index >= 0 ? index : 0;
 }

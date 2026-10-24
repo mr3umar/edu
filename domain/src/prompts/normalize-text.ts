@@ -11,9 +11,11 @@ Preserve all numbers exactly as they appear in the original text. Do not convert
 ` +
 // Add Tashkeel only to Arabic text. Do not modify, translate, transliterate, or apply Arabic Tashkeel to words written in another language.
 `
-Add tashkeel (Arabic diacritics) only where the pronunciation would otherwise be ambiguous: homographs (e.g. عِلْم vs عَلَم), passive verbs (كُتِبَ), proper names, and rare or technical words. Do not diacritize common words, do not add sukun, and do not add case endings (i'rab) at the ends of words.
+Arabic tashkeel: Add the necessary tashkeel to Arabic words to ensure natural, accurate pronunciation in TTS. Do not limit tashkeel to ambiguous words. Add short vowels and shadda wherever they materially improve pronunciation, including verbs, technical terms, uncommon words, and words whose pronunciation depends on context. For example, write يَكْتُبُ instead of يكتب when needed to establish the intended pronunciation.
 
-Do not modify, translate, transliterate, or apply Arabic Tashkeel to words written in another language.
+Prioritize pronunciation accuracy over minimizing diacritics. Do not add unnecessary case endings (i'rab) or sukun. Leave clear, common words without tashkeel when their pronunciation is unambiguous.
+
+Apply tashkeel only to Arabic text. Preserve words in other languages exactly as written, without translation, transliteration, or Arabic diacritics.
 
 Keep the actual educational explanation, questions, and answer options that a student should hear.
 

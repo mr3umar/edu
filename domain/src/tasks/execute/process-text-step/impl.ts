@@ -10,15 +10,16 @@ import { GetTask } from '../../get/index.js';
 import { StartTask } from '../../start/index.js';
 import { UpdateTask } from '../../update/index.js';
 import { Def, serviceName } from './def.js';
+import { CheckCompletion } from '../../helpers/index.js';
 
-const wordRegexWithPrefixAndXmlTag = /(?:\[word\s*|<word\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/word\]|<\/word>|\[\/word>|<\/word\])/g;
-const labelRegexWithPrefixAndXmlTag = /(?:\[label\s*|<label\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/label\]|<\/label>|\[\/label>|<\/label\])/g;
-const optionRegexWithPrefixAndXmlTag = /(?:^|\s)?(?:\d+[\.\-)]?|[•*+\-])?\s*(?:\[option\s*|<option\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/option\]|<\/option>|\[\/option>|<\/option\])/g;
-const attrRegex = /(\w+)=(?:\\)?"([^"]+)"/g;
+export const wordRegexWithPrefixAndXmlTag = /(?:\[word\s*|<word\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/word\]|<\/word>|\[\/word>|<\/word\])/g;
+export const labelRegexWithPrefixAndXmlTag = /(?:\[label\s*|<label\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/label\]|<\/label>|\[\/label>|<\/label\])/g;
+export const optionRegexWithPrefixAndXmlTag = /(?:^|\s)?(?:\d+[\.\-)]?|[•*+\-])?\s*(?:\[option\s*|<option\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/option\]|<\/option>|\[\/option>|<\/option\])/g;
+export const attrRegex = /(\w+)=(?:\\)?"([^"]+)"/g;
 
 let streamSeq = -1;
 
-export const generateStreamId = () => String(++streamSeq)
+// export const generateStreamId = () => String(++streamSeq)
 
 export const createService = (
     context: {
@@ -37,6 +38,8 @@ export const createService = (
         createTask: Service<CreateTask>;
         startTask: Service<StartTask>;
         updateTask: Service<UpdateTask>;
+        checkCompletion: Service<CheckCompletion>;
+        
     },
 ) =>
     createBaseService<Def>(serviceName, ["taskUid"], async (params, scope, errorout, warn) => {
@@ -50,7 +53,11 @@ export const createService = (
         
         const options: string[] = []
 
-        for(const line of input.lines) {
+        //TODO: enable this
+        const htmlValidateEnabled = false
+        
+        for(let lineI=0; lineI<input.lines.length; lineI++) {
+                const line = input.lines[lineI]
 
                 const wordsIds: string[] = []
                 {
@@ -91,9 +98,9 @@ export const createService = (
 
                 // textToSay = textToSay.replace(/<[^>]*>/g, '');
                 }
-                let textToSay = he.decode(line.textToSay);
+                let textToSay = line.textToSay ? he.decode(line.textToSay) : undefined;
                 
-                textToSay = textToSay.replace(
+                textToSay = textToSay?.replace(
                         wordRegexWithPrefixAndXmlTag,
                         (_, attrs, wordText) => {
                                 const attributes: Record<string, string> = {};
@@ -110,7 +117,7 @@ export const createService = (
                                 return wordText;
                         }
                 );
-                textToSay = textToSay.replace(
+                textToSay = textToSay?.replace(
                         labelRegexWithPrefixAndXmlTag,
                         (_, attrs, wordText) => {
                                 return wordText;
@@ -118,7 +125,7 @@ export const createService = (
                 );
 
 
-                textToSay = textToSay.replace(
+                textToSay = textToSay?.replace(
                         optionRegexWithPrefixAndXmlTag,
                         (_, attrs, text) => {
                                 // const attributes: Record<string, string> = {};
@@ -180,21 +187,22 @@ export const createService = (
                 console.log(`wordsIds: ${wordsIds}, textToSay: ${textToSay}\n=======\n`)
 
 
-
-
                 if(textToSay) {
 
-                                //TODO: enable this
-                        const htmlValidateEnabled = false
+                        // const needNormalization = input.stepIndex !== 0 || lineI > 0
+                        // const needNormalization = needsTextNormalization2(textToSay)
+                        const needNormalization = input.stepIndex !== 0 || lineI > 0 && needsTextNormalization2(textToSay)
 
-                        if(input.stepIndex !== 0) {
+                        if(needNormalization) {
                                 const nextInput: TTSPrepareInput = {
                                         lineId: line.lineId,
+                                        text: textToSay,
                                 }
                                 const taskRes = (await depends.createTask({
                                         taskGroupUid: task.taskGroupUid,
                                         predecessorUids: [task.uid],
                                         type: 'tts-prepare',
+                                        when: 'next',
                                         input: nextInput,
                                 }, scope)).data
                                 await depends.startTask({
@@ -209,6 +217,7 @@ export const createService = (
                                                 taskGroupUid: task.taskGroupUid,
                                                 predecessorUids: [task.uid],
                                                 type: 'validate-board',
+                                                when: 'next',
                                                 input: nextInput,
                                         }, scope)).data
                                         await depends.startTask({
@@ -217,14 +226,15 @@ export const createService = (
                                 }
                         }
                         else {
-                                console.log(">>>>>>>>0")
                                 const nextInput: PreTTSInput = {
-                                        lineId: line.lineId
+                                        lineId: line.lineId,
+                                        text: textToSay,
                                 }
                                 const taskRes = (await depends.createTask({
                                         taskGroupUid: task.taskGroupUid,
                                         predecessorUids: [task.uid],
                                         type: 'pre-tts',
+                                        when: 'next',
                                         input: nextInput,
                                 }, scope)).data
                                 await depends.startTask({
@@ -232,24 +242,9 @@ export const createService = (
                                 }, scope)
                         }
 
-                        if(!htmlValidateEnabled) {
-
-                                const msg: SocketNewStepMessage = {
-                                        event: "new-step",
-                                        requestId: taskGroup?.clientRequestId!,
-                                        stepId: input.stepId,
-                                        boardData: {
-                                                type: "general",
-                                                content: {
-                                                        html: input.boardContent?.richHtmlWithSVGAndMathML!
-                                                }
-                                        }
-                                }
-                                await context.sendToClient(scope, msg);
-                        }
                 }
 
-                if(hasLettersOrNumbers(textToSay)) {
+                if(textToSay && hasLettersOrNumbers(textToSay)) {
                         processedLines.push({
                                 lineId: line.lineId,
                                 textToSay,
@@ -258,9 +253,35 @@ export const createService = (
                 }
         }
 
-        const streamId = generateStreamId()
+        if(!htmlValidateEnabled) {
+
+                const boardType = input.boardContent?.type ?? 'general'
+
+                const msg: SocketNewStepMessage = {
+                        event: "new-step",
+                        requestId: taskGroup?.clientRequestId!,
+                        stepId: input.stepId,
+                        stepIndex: input.stepIndex,
+                        linesIds: input.lines.map(l => l.lineId),
+                        boardData: {
+                                type: boardType,
+                                ...(
+                                        boardType == "general" ? {
+                                                content: {
+                                                        html: input.boardContent?.content?.html!
+                                                }
+                                        } : {
+                                                content: input.boardContent?.content
+                                        }
+                                )
+                                
+                        }
+                }
+                await context.sendToClient(scope, msg);
+        }
+
+        // const streamId = generateStreamId()
         const output: TextStepOutput = {
-                streamId,
                 processedLines,
                 options,
         }
@@ -271,6 +292,12 @@ export const createService = (
                 output,
         }, scope)
 
+        if(processedLines.length == 0) {
+           
+                await depends.checkCompletion({
+                        taskUid: params.taskUid
+                }, scope)     
+        }
 
         return {
                 // output: {
@@ -279,3 +306,11 @@ export const createService = (
                 // },
         };
     });
+
+
+    export function needsTextNormalization(text: string): boolean {
+        return /[^\p{L}\p{M}\s,.'’!?،؛؟:…-]/u.test(text);
+      }
+      export function needsTextNormalization2(text: string): boolean {
+        return /[=+×÷<>^_√∑∫≈≠≤≥∞∠°٪‰∶⟌̅⃗]/u.test(text);
+      }

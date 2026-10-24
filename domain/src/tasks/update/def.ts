@@ -5,6 +5,7 @@ export type Def = {
     Params: {
         uid: string, 
         status?: TaskE["data"]["status"], 
+        input?: TaskE["data"]["input"], 
         output?: TaskE["data"]["output"], 
     };
     Data: {

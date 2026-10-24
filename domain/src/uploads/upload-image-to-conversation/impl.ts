@@ -59,6 +59,7 @@ export const createService = (
             const taskRes = (await depends.createTask({
                     taskGroupUid,
                     type: 'uploaded-image',
+                    when: 'immediate',
                     input,
             }, scope)).data
 

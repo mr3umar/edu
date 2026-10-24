@@ -7,6 +7,7 @@ type RestRequest = {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH';
   path: string;
   body?: unknown;
+  asAccount?: boolean;
 };
 
 // Wraps a REST call as a Service<T> (domain.d.ts); backend is expected to respond with a ServiceResult<T> body.
@@ -15,13 +16,14 @@ export function createRestService<T extends ServiceDef>(
   buildRequest: (params: T['Params']) => RestRequest,
 ): Service<T> {
   return async (params, _scope) => {
-    const { method, path, body } = buildRequest(params);
+    const { method, path, body, asAccount } = buildRequest(params);
 
     const { data, error } = await httpFetch<ServiceResult<T>>({
       method,
       path,
       headers: {},
       body,
+      asAccount,
     });
 
     if (error) {

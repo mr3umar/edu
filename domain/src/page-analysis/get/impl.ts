@@ -2,7 +2,7 @@ import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { GetItem } from '@dija/taj-data-services';
 import { DATA_SCHEMA } from '../../config.js';
 import { PageId } from '../../entities/Page.js';
-import { mapPageAnalysis, PageAnalysisE } from '../../entities/PageAnalysis.js';
+import { mapPageAnalysis1, PageAnalysisE1 } from '../../entities/PageAnalysis.js';
 import { Def, serviceName } from './def.js';
 
 export const createService = (
@@ -29,9 +29,9 @@ export const createService = (
             scope,
         );
 
-        const item = getRes.data!.item as unknown as PageAnalysisE;
+        const item = getRes.data!.item as unknown as PageAnalysisE1;
 
         return {
-            item: mapPageAnalysis(item)
+            item: mapPageAnalysis1(item)
         };
     });

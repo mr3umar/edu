@@ -4,12 +4,18 @@ const STORAGE_KEY = 'auth-token';
 const REFRESH_KEY = 'auth-refresh-token';
 const EXPIRY_KEY = 'auth-token-expiry';
 const USER_KEY = 'auth-user';
+const PROFILE_KEY = 'active-profile-uid';
+
+// Header every API call carries while an additional profile is active, so the
+// backend reads/writes that profile's data instead of the main account's.
+export const PROFILE_HEADER = 'g-profile-uid';
 
 let _token: string | undefined;
 let _refreshToken: string | undefined;
 let _expiresAt: number | undefined;
 let _user: AuthUser | undefined;
-let _read = { refresh: false, expiry: false, user: false };
+let _profileUid: string | undefined;
+let _read = { refresh: false, expiry: false, user: false, profile: false };
 
 export function getAuthToken(): string | undefined {
   if (_token) return _token;
@@ -126,6 +132,67 @@ export function setStoredUser(user: AuthUser | undefined): void {
   } catch {
     // ignore
   }
+  userListeners.forEach(listener => listener());
+}
+
+// Told whenever the stored (main) user changes, e.g. after getCurrentUser
+// refetches it with a new additionalProfileUids list.
+const userListeners = new Set<() => void>();
+
+export function subscribeStoredUser(listener: () => void): () => void {
+  userListeners.add(listener);
+  return () => {
+    userListeners.delete(listener);
+  };
+}
+
+// --- Active profile ---------------------------------------------------------
+// The signed-in user (who owns the session) can act as one of their
+// additional profiles. Undefined means the main account itself.
+
+export function getActiveProfileUid(): string | undefined {
+  if (_read.profile) return _profileUid;
+  _read.profile = true;
+
+  try {
+    _profileUid = localStorage.getItem(PROFILE_KEY) ?? undefined;
+  } catch {
+    // ignore
+  }
+
+  return _profileUid;
+}
+
+export function setActiveProfileUid(uid: string | undefined): void {
+  if (uid === getActiveProfileUid()) return;
+  _profileUid = uid;
+  _read.profile = true;
+
+  try {
+    if (uid) {
+      localStorage.setItem(PROFILE_KEY, uid);
+    } else {
+      localStorage.removeItem(PROFILE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+  profileListeners.forEach(listener => listener());
+}
+
+const profileListeners = new Set<() => void>();
+
+export function subscribeActiveProfile(listener: () => void): () => void {
+  profileListeners.add(listener);
+  return () => {
+    profileListeners.delete(listener);
+  };
+}
+
+// The header to send with a request: none while the main account is active.
+export function profileHeaders(): Record<string, string> {
+  const uid = getActiveProfileUid();
+  return uid ? { [PROFILE_HEADER]: uid } : {};
 }
 
 // Persists everything a sign-in/sign-up/refresh/verify response hands back —
@@ -141,6 +208,8 @@ export function saveSession(session: {
   setRefreshToken(session.refreshToken);
   setTokenExpiry(Date.now() + session.expiresIn * 1000);
   setStoredUser(session.user);
+  // A new sign-in always starts as the main account.
+  setActiveProfileUid(undefined);
   notifySession();
 }
 
@@ -149,6 +218,7 @@ export function clearSession(): void {
   setRefreshToken(undefined);
   setTokenExpiry(undefined);
   setStoredUser(undefined);
+  setActiveProfileUid(undefined);
   notifySession();
 }
 

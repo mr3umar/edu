@@ -1,6 +1,6 @@
 import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
 import { Context } from '../../context.js';
-import { CompactForTextSteps } from '../../messages/compact-for-text-steps/index.js';
+import { CompactForTextSteps } from '../../conversations/compact-for-text-steps/index.js';
 import { CallTool } from '../../tools/call/index.js';
 import { CreateUsage } from '../../usage/create/index.js';
 import { GetTask } from '../../tasks/get/index.js';
@@ -161,6 +161,7 @@ export const createService = (
                         taskUid: params.taskUid,
                         chunkIndex: chunkSeq,
                         chunk: toSend,
+                        completed: false,
                     }, scope)
                 }
             }
@@ -185,17 +186,17 @@ export const createService = (
                         taskUid: params.taskUid,
                         chunkIndex: chunkSeq,
                         chunk: finalChunk,
-                        // completed: true
+                        completed: true
                     }, scope)
                 }
             }
-            // else {
-            //     await depends.onTTSChunk({
-            //         taskUid: params.taskUid,
-            //         chunkIndex: chunkSeq,
-            //         completed: true
-            //     }, scope)
-            // }
+            else {
+                await depends.onTTSChunk({
+                    taskUid: params.taskUid,
+                    chunkIndex: chunkSeq,
+                    completed: true
+                }, scope)
+            }
 
             console.log(`🗣️ Grok TTS generation completed`);
         } catch (err: any) {

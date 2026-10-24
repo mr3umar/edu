@@ -11,6 +11,8 @@ export const MAX_INPUT_TOKENS = 250000;
 
 export const STT_MODE: 'separate' | 'gemini' = 'separate'
 
+export const DEFAULT_COUNTRY_CODE = 'SA'
+
 export const DATA_SCHEMA = {
     collections: {
         books: 'books',
@@ -28,6 +30,18 @@ export const DATA_SCHEMA = {
         tasks: 'tasks',
         steps: 'steps',
         usages: 'usages',
+        knowledges: 'knowledges',
+        topics: 'topics',
+        knowledgeTopics: 'knowledge-topics',
+        knowledgeItems: 'knowledge-items',
+        concepts: 'concepts',
+        terms: 'terms',
+        knowledgeAssessments: 'knowledge-assessments',
+        assessmentItems: 'assessments-items',
+        conceptAssessments: 'concept-assessments',
+        termAssessments: 'term-Assessments',
+        openaiUploads: 'openai-uploads',
+        targets: 'targets',
     },
     links: {
         user_book: 'u_b',
@@ -36,6 +50,10 @@ export const DATA_SCHEMA = {
         taskGroup_conversation: 'tg_c',
         user_conversation: 'u_c',
         upload_conversation: 'up_c',
+        profile_user: 'p_u',
+        analysisTask_page: 'at_p',
+        // knowledgeAssessment_user: 'ka_u',
+        target_book: 't_b',
     },
     sequences: {
         // subinventories: "subinventories"
@@ -87,6 +105,46 @@ export const UID_SCHEMA = {
         mode: 'uuid-v7',
         childKey: 'steps',
     }),
+    knowledges: createUidSchema([DATA_SCHEMA.collections.knowledges], {
+        mode: 'uuid-v7',
+    }),
+    topics: createUidSchema([DATA_SCHEMA.collections.topics, DATA_SCHEMA.collections.knowledges], {
+        mode: 'uuid-v7',
+    }),
+    knowledgeTopics: createUidSchema([DATA_SCHEMA.collections.knowledgeTopics, DATA_SCHEMA.collections.knowledges], {
+        mode: 'uuid-v7',
+        childKey: 'topics',
+    }),
+    knowledgeItems: createUidSchema([DATA_SCHEMA.collections.knowledgeItems, DATA_SCHEMA.collections.knowledges], {
+        mode: 'uuid-v7',
+        childKey: 'items',
+    }),
+    // concepts: createUidSchema([DATA_SCHEMA.collections.concepts, DATA_SCHEMA.collections.knowledges], {
+    //     mode: 'uuid-v7',
+    //     childKey: 'concepts',
+    // }),
+    // terms: createUidSchema([DATA_SCHEMA.collections.terms, DATA_SCHEMA.collections.knowledges], {
+    //     mode: 'uuid-v7',
+    //     childKey: 'terms',
+    // }),
+    knowledgeAssessments: createUidSchema([DATA_SCHEMA.collections.knowledgeAssessments], {
+        mode: 'uuid-v7',
+    }),
+    assessmentItems: createUidSchema([DATA_SCHEMA.collections.assessmentItems, DATA_SCHEMA.collections.knowledgeAssessments], {
+        mode: 'uuid-v7',
+        childKey: 'items',
+    }),
+    targets: createUidSchema([DATA_SCHEMA.collections.targets], {
+        mode: 'uuid-v7',
+    }),
+    // conceptAssessments: createUidSchema([DATA_SCHEMA.collections.conceptAssessments, DATA_SCHEMA.collections.knowledgeAssessments], {
+    //     mode: 'uuid-v7',
+    //     childKey: 'concepts',
+    // }),
+    // termAssessments: createUidSchema([DATA_SCHEMA.collections.termAssessments, DATA_SCHEMA.collections.knowledgeAssessments], {
+    //     mode: 'uuid-v7',
+    //     childKey: 'terms',
+    // }),
     // uploads: createUidSchema([DATA_SCHEMA.collections.uploads], {
     //     mode: 'uuid-v7'
     // }),
@@ -98,3 +156,83 @@ export const UID_SCHEMA = {
     // waitEntryLabelAssignments: createUidSchema([DATA_SCHEMA.collections.labelAssignments, DATA_SCHEMA.collections.waitEntries, DATA_SCHEMA.collections.waitPeriods]),
     // experiences: createUidSchema([DATA_SCHEMA.collections.experiences]),
 };
+
+
+export const SUBJECTS = [
+    {
+      "key": "general-education",
+      "description": "General education programs covering foundational knowledge and multiple subjects, especially at the primary level."
+    },
+    {
+      "key": "languages",
+      "description": "Language learning, reading, writing, grammar, linguistics, literature, vocabulary, and communication."
+    },
+    {
+      "key": "mathematics",
+      "description": "Arithmetic, algebra, geometry, measurement, calculus, probability, statistics, and mathematical reasoning."
+    },
+    {
+      "key": "natural-sciences",
+      "description": "Scientific study of the natural world, including biology, chemistry, physics, Earth science, astronomy, and environmental science."
+    },
+    {
+      "key": "computing-and-technology",
+      "description": "Digital literacy, computer science, programming, information technology, artificial intelligence, robotics, and cybersecurity."
+    },
+    {
+      "key": "engineering-and-design",
+      "description": "Engineering principles, technical design, electronics, manufacturing, construction, materials, and applied problem-solving."
+    },
+    {
+      "key": "social-sciences",
+      "description": "Study of human society and behavior, including sociology, psychology, political science, civics, and human geography."
+    },
+    {
+      "key": "history-and-geography",
+      "description": "Study of historical events, civilizations, people, places, physical geography, cultures, and human-environment relationships."
+    },
+    {
+      "key": "religious-studies",
+      "description": "Study of religious beliefs, sacred texts, theology, religious traditions, ethics, and religious practices."
+    },
+    {
+      "key": "arts-and-humanities",
+      "description": "Visual arts, music, performing arts, philosophy, cultural studies, creative expression, and humanistic inquiry."
+    },
+    {
+      "key": "business-and-economics",
+      "description": "Business management, accounting, economics, finance, entrepreneurship, marketing, and organizational studies."
+    },
+    {
+      "key": "law-and-governance",
+      "description": "Legal systems, laws, rights, justice, public administration, governance, citizenship, and civic institutions."
+    },
+    {
+      "key": "health-and-medicine",
+      "description": "Human health, anatomy, physiology, nutrition, medicine, healthcare, disease prevention, and public health."
+    },
+    {
+      "key": "physical-education-and-sports",
+      "description": "Physical education, sports, exercise, fitness, motor skills, athletic performance, and physical wellbeing."
+    },
+    {
+      "key": "life-and-family-skills",
+      "description": "Practical life skills, family education, home economics, personal development, communication, and everyday problem-solving."
+    },
+    {
+      "key": "agriculture-and-environment",
+      "description": "Agriculture, crop and livestock production, forestry, fisheries, conservation, sustainability, and natural resource management."
+    },
+    {
+      "key": "vocational-and-technical-education",
+      "description": "Practical occupational training, trade skills, technical qualifications, workplace competencies, and career preparation."
+    },
+    {
+      "key": "hospitality-and-services",
+      "description": "Hospitality, tourism, food services, personal services, transportation, safety, and other service-oriented fields."
+    },
+    {
+      "key": "interdisciplinary-studies",
+      "description": "Learning programs that integrate knowledge and methods from multiple academic subjects or fields."
+    }
+  ]

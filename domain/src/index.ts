@@ -11,6 +11,9 @@ import * as messages from './messages/index.js';
 import * as taskGroups from './task-groups/index.js';
 import * as tasks from './tasks/index.js';
 import * as usage from './usage/index.js';
+import * as knowldge from './knowledge/index.js';
+import * as assessments from './assessments/index.js';
+import * as targets from './targets/index.js';
 import * as openai from './openai/index.js';
 import * as grok from './grok/index.js';
 import * as gemini from './gemini/index.js';
@@ -28,6 +31,9 @@ export * from './messages/index.js'
 export * from './task-groups/index.js'
 export * from './tasks/index.js'
 export * from './usage/index.js'
+export * from './knowledge/index.js'
+export * from './assessments/index.js'
+export * from './targets/index.js'
 export * from './openai/index.js'
 export * from './grok/index.js'
 export * from './gemini/index.js'
@@ -53,6 +59,9 @@ export const servicesLib = {
         ...taskGroups,
         ...tasks,
         ...usage,
+        ...knowldge,
+        ...assessments,
+        ...targets,
         ...openai,
         ...grok,
         ...gemini,

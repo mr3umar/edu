@@ -31,12 +31,38 @@ export const CHARACTER: {
   colors: { from: Rgb; to: Rgb };
   // Seconds for that axis to turn once.
   turnSeconds: number;
+  // A soft glow behind it in the face's colours, turning with them, so it
+  // stands out a little; the same in every state. `false` for none. Its
+  // opacity in each theme (a pale tint shows less on white, so the light
+  // theme's is higher), and how far past the edge it reaches and how blurred
+  // (px; larger for the icon alone, collapsed). `solid`: its tile solid in
+  // the dark bar too (as in the light theme and collapsed), so the glow only
+  // shows outside it; otherwise the tile fades out at its edge there and the
+  // glow tints that edge.
+  glow: false | {
+    solid: boolean;
+    dark: number;
+    light: number;
+    spread: number;
+    blur: number;
+    collapsedSpread: number;
+    collapsedBlur: number;
+  };
+  // A small round badge on its top trailing corner with what a tap does
+  // right now: stop while it thinks, pause while it talks, play while it's
+  // paused (none otherwise; see AiCharacter's `control`). Its colour: 'eyes',
+  // the face's own gradient with dark glyphs; 'light', white in both themes;
+  // 'theme', a dark chip in the dark theme and white in the light one.
+  // `false` for none (the paused face then draws its own play sign).
+  badge: false | { color: 'eyes' | 'light' | 'theme' };
 } = {
   shape: 'soft-squircle',
   background: 'reading-nook',
   face: 'monocle',
   colors: { from: [96, 225, 210], to: [168, 150, 255] },
   turnSeconds: 14,
+  glow: { solid: true, dark: 0.126, light: 0.28, spread: 2.1, blur: 4.9, collapsedSpread: 3.5, collapsedBlur: 7 },
+  badge: { color: 'eyes' },
 };
 
 // ── Dot matrix (components/AiDotMatrix) ─────────────────────────────────

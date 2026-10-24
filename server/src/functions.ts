@@ -1,4 +1,4 @@
-import { PageAnalysisE } from 'edu-ai-domain';
+import { PageAnalysisE1 } from 'edu-ai-domain';
 import * as fs from 'fs';
 
 /**
@@ -18,8 +18,8 @@ export function removeDirectorySync(dirPath: string): void {
 
 
 
-      export function transformToGlobalWordLayout(inputParts: PageAnalysisE["data"]["parts"]) {
-        const globalWords: PageAnalysisE["data"]["words"] = [];
+      export function transformToGlobalWordLayout(inputParts: PageAnalysisE1["data"]["parts"]) {
+        const globalWords: PageAnalysisE1["data"]["words"] = [];
         let globalWordCounter = 1;
       
         // Regex to capture spatial attributes and text
@@ -27,7 +27,7 @@ export function removeDirectorySync(dirPath: string): void {
         const tagRegex = /\[word\s+([^\]]+)\]([\s\S]*?)\[\/word\]/g;
         const attrRegex = /(\w+)=(?:"([^"]*)"|\\?"([^"\\]*)\\?")/g;
 
-        const updatedParts = inputParts.map((part) => {
+        const updatedParts = inputParts!.map((part) => {
           // If content is missing or doesn't contain the tags, return as-is
           if (!part.content || !part.content.includes('[word')) {
             return { ...part };

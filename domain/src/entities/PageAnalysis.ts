@@ -1,7 +1,7 @@
 import { ItemPK, MetaData } from '@dija/taj-data-services';
 import { UID_SCHEMA } from '../config.js';
 
-export type PageAnalysisE = {
+export type PageAnalysisE1 = {
     pk: ItemPK;
     data: {
         parts: {
@@ -31,17 +31,21 @@ export type PageAnalysisE = {
         }[]
     };
     meta: MetaData
-    links: {};
+    links: {
+        task: ItemPK
+    };
 };
 
-export type PageAnalysisM = PageAnalysisE['data'] & PageAnalysisE['meta'] & {
+export type PageAnalysisM = PageAnalysisE1['data'] & PageAnalysisE1['meta'] & {
     uid: string;
+    taskUid?: string;
 };
 
-export const mapPageAnalysis = (entity: PageAnalysisE) => {
+export const mapPageAnalysis1 = (item: PageAnalysisE1) => {
     const map: PageAnalysisM = {
-        ...entity.data,
-        uid: UID_SCHEMA.pageAnalysis.toUid(entity.pk),
+        ...item.data,
+        uid: UID_SCHEMA.pageAnalysis.toUid(item.pk),
+        taskUid: item.links?.task ? item.links?.task.id : undefined,
     };
 
     return map;

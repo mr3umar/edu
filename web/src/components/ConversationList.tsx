@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useKeepScroll } from '../lib/useKeepScroll';
 import { LoaderCircle, MessageSquare, Plus, RefreshCw } from 'lucide-react';
 import type { ListConversations } from '../domain';
 import { listConversations } from '../api/rest/services/conversations';
@@ -65,6 +66,8 @@ const fetchPage = async (offset?: string) => {
 type Props = {
   // Bumped each time the list is opened, to load it afresh.
   loadKey: number;
+  // Showing (its tab open on it): keeps its scroll while hidden.
+  active: boolean;
   lang: 'ar' | 'en';
   currentUid: string | undefined;
   onOpen: (uid: string) => void;
@@ -73,10 +76,14 @@ type Props = {
 
 // The user's conversations, newest first, in the tutor panel's history area.
 // Opening one continues it; "New" starts a fresh one.
-export default function ConversationList({ loadKey, lang, currentUid, onOpen, onNew }: Props) {
+export default function ConversationList({ loadKey, active, lang, currentUid, onOpen, onNew }: Props) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [retries, setRetries] = useState(0);
   const t = TEXT[lang];
+  // Where it was scrolled, back after switching tabs (a hidden list is reset
+  // to its top); opening it afresh starts at the top.
+  const listRef = useRef<HTMLDivElement>(null);
+  useKeepScroll(listRef, active, load.status === 'ready' && load.items.length > 0, loadKey);
 
   useEffect(() => {
     if (loadKey === 0) return;
@@ -140,7 +147,7 @@ export default function ConversationList({ loadKey, lang, currentUid, onOpen, on
       )}
 
       {load.status === 'ready' && load.items.length > 0 && (
-        <div className='conv-history-list conv-list'>
+        <div ref={listRef} className='conv-history-list conv-list'>
           {load.items.map(conversation => {
             const date = formatDate(conversation.createdAt, lang);
             const title = conversation.title?.trim() || date || t.untitled;

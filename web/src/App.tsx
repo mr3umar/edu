@@ -5,7 +5,11 @@ import AuthView from './pages/AuthView';
 import ResetPasswordView from './pages/ResetPasswordView';
 import ProfileView from './pages/ProfileView';
 import ProfileEditView from './pages/ProfileEditView';
+import ProfileCreateView from './pages/ProfileCreateView';
 import ChangePasswordView from './pages/ChangePasswordView';
+import LearningView from './pages/LearningView';
+import SubjectsView from './pages/SubjectsView';
+import SubjectView from './pages/SubjectView';
 import { startSocket } from './socket';
 import { startLiveConversation } from './mic';
 import { startLiveConversationVad } from './mic3';
@@ -16,6 +20,7 @@ import { TutorProvider } from './api/tutor/provider';
 import { MessageDialogHost } from './components/ui/message-dialog';
 import Panel from './components/Panel';
 import RequireAuth from './components/RequireAuth';
+import { useActiveProfileUid } from './api/profiles';
 
 type AppContextType = {
   mic: Mic;
@@ -24,7 +29,7 @@ type AppContextType = {
   playback: PlaybackState;
 };
 
-const INITIAL_PLAYBACK: PlaybackState = { active: false, paused: false, rate: 1, hasPrevious: false, hasNext: false, pending: false };
+const INITIAL_PLAYBACK: PlaybackState = { active: false, paused: false, rate: 1, hasPrevious: false, hasNext: false, pending: false, waiting: false };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -93,6 +98,10 @@ export default function App() {
           <Route path="/profile" element={<ProfileView />} />
           <Route path="/profile/edit" element={<ProfileEditView />} />
           <Route path="/profile/change-password" element={<ChangePasswordView />} />
+          <Route path="/profiles/new" element={<ProfileCreateView />} />
+          <Route path="/learning" element={<LearningView />} />
+          <Route path="/subjects" element={<SubjectsView />} />
+          <Route path="/subjects/:subjectKey" element={<SubjectView />} />
           <Route path="/book/:bookId/:page?" element={<BookReaderView />} />
         </Route>
       </Routes>
@@ -114,6 +123,8 @@ const PANEL_CLEARANCE_PX = 84;
 // The AI tutor panel, shown on every page so the user can ask from anywhere.
 function TutorPanel() {
   const { pathname } = useLocation();
+  // Each profile gets a fresh panel: switching remounts it in its initial state.
+  const profileUid = useActiveProfileUid();
   if (NO_TUTOR_PATHS.includes(pathname)) return null;
 
   // The reader is a full-screen layout the panel floats over by design.
@@ -122,7 +133,7 @@ function TutorPanel() {
   return (
     <>
       {!inReader && <div aria-hidden="true" style={{ height: PANEL_CLEARANCE_PX }} />}
-      <Panel />
+      <Panel key={profileUid ?? 'main'} />
     </>
   );
 }

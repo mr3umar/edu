@@ -1,7 +1,7 @@
 import { createRestService } from './rest/createRestService';
 import { ApiError } from './rest/apiError';
 import { resetConversation } from './conversation';
-import { saveSession, saveAccessToken, getStoredUser, setStoredUser, clearSession } from './rest/token';
+import { saveSession, saveAccessToken, getStoredUser, setStoredUser, clearSession, getActiveProfileUid, setActiveProfileUid } from './rest/token';
 import type {
   ServiceDef,
   ServiceResult,
@@ -21,9 +21,8 @@ import type { AuthResult, AuthUser, Gender, SocialProvider } from '../types/auth
 // domain.d.ts types UpdateMyInfo's `name` param as the gender enum, which
 // only makes sense as a generator typo (compare UpdateUser: same bug) — using
 // the evidently-intended shape here instead of propagating it.
-type UpdateMyInfoFixed = Omit<UpdateMyInfo, 'Params'> & {
-  Params: { name?: string; gender?: Gender; birthdate?: string; preferedLang?: 'ar' | 'en' };
-};
+export type ProfileInfo = { name?: string; gender?: Gender; birthdYear?: string; preferedLang?: 'ar' | 'en' };
+type UpdateMyInfoFixed = Omit<UpdateMyInfo, 'Params'> & { Params: ProfileInfo };
 
 const signInService = createRestService<SignIn>('signIn', params => ({
   method: 'POST',
@@ -65,20 +64,23 @@ const changePasswordService = createRestService<ChangePassword>('changePassword'
   path: '/api/changePassword',
   body: { params },
 }));
+// The account's own user, never the active profile's (see api/profiles.ts).
 const getCurrentUserService = createRestService<GetCurrentUser>('getCurrentUser', params => ({
   method: 'POST',
   path: '/api/getCurrentUser',
   body: { params },
+  asAccount: true,
 }));
 const updateMyInfoService = createRestService<UpdateMyInfoFixed>('updateMyInfo', params => ({
   method: 'POST',
   path: '/api/updateMyInfo',
   body: { params },
+  asAccount: true,
 }));
 
 // Unwraps a ServiceResult into its Data, throwing the real ApiError (with the
 // service's own error code, not a generic one) on failure.
-async function unwrap<TDef extends ServiceDef>(promise: Promise<ServiceResult<TDef>>): Promise<TDef['Data']> {
+export async function unwrap<TDef extends ServiceDef>(promise: Promise<ServiceResult<TDef>>): Promise<TDef['Data']> {
   const result = await promise;
   if (result.error) {
     throw new ApiError(result.error.code, result.error.description, undefined, result.error.missingParams as string[] | undefined);
@@ -173,6 +175,9 @@ export function getCurrentUser(): Promise<AuthUser> {
       .then(data => {
         const user: AuthUser = { ...data.user, emailVerified: data.emailVerified };
         setStoredUser(user);
+        // The active profile was removed from the account: back to the main one.
+        const active = getActiveProfileUid();
+        if (active && !user.additionalProfileUids?.includes(active)) setActiveProfileUid(undefined);
         return user;
       })
       .finally(() => {
@@ -182,12 +187,7 @@ export function getCurrentUser(): Promise<AuthUser> {
   return currentUserPromise;
 }
 
-export async function updateMyInfo(params: {
-  name?: string;
-  gender?: Gender;
-  birthdate?: string;
-  preferedLang?: 'ar' | 'en';
-}): Promise<{ success: boolean }> {
+export async function updateMyInfo(params: ProfileInfo): Promise<{ success: boolean }> {
   const data = await unwrap(updateMyInfoService(params, {}));
   // Data only reports { success } — refetch so the cached profile actually
   // matches what the server saved.

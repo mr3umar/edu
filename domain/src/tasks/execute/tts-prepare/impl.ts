@@ -48,11 +48,13 @@ export const createService = (
 
             const nextInput: PreTTSInput = {
                     lineId: input.lineId,
+                    text: output.text
             }
             const taskRes = (await depends.createTask({
                         taskGroupUid: task.taskGroupUid,
                         predecessorUids: [task.uid],
                     type: 'pre-tts',
+                    when: 'next',
                     input: nextInput,
             }, scope)).data
 

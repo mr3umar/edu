@@ -228,38 +228,57 @@ export type SocketNewStepMessage = {
     event: "new-step",
     requestId: string,
     stepId: string,
-    boardData: {
-            type: "general",
+    stepIndex: number,
+    linesIds: string[]
+    boardData?: {
+            type: "general" | 'math.longDivision',
             content: {
                     html: string
-            }
+            } | any
     }
 }
 
 export type SocketNewAudioStreamMessage = {
     event: "new-audio-stream",
     requestId: string,
-    streamId: string,
     stepId: string,
-    line: {
+    /**
+     * Local ID
+     */
+        lineId: string, // local id
         /**
-         * Local ID
+         * html support like step text before
          */
-            lineId: string, // local id
-            /**
-             * html support like step text before
-             */
-            text: string, 
-            lang: "ar" | "en",
-            wordsIds: string[]
-    },
+        text: string, 
+        lang: "ar" | "en",
+        wordsIds: string[],
+        lineClassName?: string;
+        partId?: string;
 }
 
 export type SocketAudioChunkMessage = {
     event: "audio",
     requestId: string,
-    data: string,
+    data?: string,
     seq: number,
-    streamId: string,
+    stepId: string,
     lineId: string,
+    completed: boolean,
 }
+
+export type SocketShowOptionsMessage = {
+            event: "show-options",
+            requestId: string,
+            options: string[],
+    }
+
+
+
+/** IANA time zone of the learner's device, e.g. "Asia/Riyadh". Decides where days and weeks start. */
+export type TimeZone = string;
+
+/** ISO 8601 date-time. */
+export type DateTime = string;
+
+/** A calendar date in the learner's time zone, "YYYY-MM-DD". */
+export type LocalDate = string;

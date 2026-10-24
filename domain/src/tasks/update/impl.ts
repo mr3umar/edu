@@ -20,6 +20,9 @@ export const createService = (
         if (params.status !== undefined) {
             props.status = params.status;
         }
+        if (params.input !== undefined) {
+            props.input = params.input;
+        }
         if (params.output !== undefined) {
             props.output = params.output;
         }

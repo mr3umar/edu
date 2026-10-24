@@ -8,7 +8,6 @@ import { GetBook } from '../../books/index.js';
 
 export const createService = (
     context: {
-        analyzePage: Context.analyzePage
     },
     depends: {
         tajData: {

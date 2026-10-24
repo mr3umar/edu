@@ -1,0 +1,123 @@
+/* The page's analysis tools (PageTools): a vertical bar at the screen's
+   inline-end side, at the top, just under the reader's header (64px, plus a
+   12px gap; the same place whether the header shows or has hidden itself,
+   so it doesn't jump), over the page and beside the panel (z-index 100). A
+   surface card like the app's menus; on a short screen it scrolls rather
+   than running off the bottom. */
+.page-tools {
+  position: fixed;
+  top: calc(64px + 12px + env(safe-area-inset-top, 0px));
+  inset-inline-end: 12px;
+  z-index: 105;
+  max-height: calc(100dvh - 64px - 24px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  scrollbar-width: none;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 0 0 1px var(--color-border), var(--shadow-e2);
+
+  animation: page-tools-in 180ms ease both;
+}
+
+@keyframes page-tools-in {
+  from { opacity: 0; translate: 0 -6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-tools {
+    animation: none;
+  }
+}
+
+.page-tools-btn {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+
+  display: grid;
+  place-items: center;
+
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  outline: none;
+  background: transparent;
+  color: inherit;
+
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, scale 120ms ease;
+}
+
+.page-tools-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .page-tools-btn:hover {
+    background: var(--color-surface-2);
+  }
+}
+
+/* Pressed: a slight scale, no ring. */
+.page-tools-btn:active {
+  scale: 0.94;
+}
+
+/* Off while another tool is on (the parts' tools while their crops show):
+   faded, no hover or press. */
+.page-tools-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* On (or its menu open, the Design lab's): solid accent. */
+.page-tools-btn.on,
+.page-tools-btn.on:hover,
+.page-tools-btn[data-state='open'] {
+  background: var(--color-accent-600);
+  color: #fff;
+}
+
+.page-tools-divider {
+  flex-shrink: 0;
+  width: 24px;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--color-border);
+}
+
+/* The version showing, as a small badge on the versions button's corner. */
+.page-tools-badge {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-accent-600);
+  box-shadow: 0 0 0 1px var(--color-border);
+
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}

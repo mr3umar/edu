@@ -1,4 +1,4 @@
-import { getAuthToken, getRefreshToken, getTokenExpiry, saveAccessToken, clearSession } from './token';
+import { getAuthToken, getRefreshToken, getTokenExpiry, saveAccessToken, clearSession, profileHeaders } from './token';
 import { ApiError } from './apiError';
 import { resetConversation } from '../conversation';
 
@@ -73,6 +73,9 @@ export type HttpRequest = {
   path: string;
   headers?: Record<string, string>;
   body?: unknown;
+  // Sent as the signed-in account itself, without the active profile's
+  // header — for calls that manage the account and its profiles.
+  asAccount?: boolean;
 };
 
 export type HttpResult<T> =
@@ -81,7 +84,7 @@ export type HttpResult<T> =
 
 // Shared transport for every service in ./services — attaches the bearer token so services only describe method + path + body.
 export async function httpFetch<T>(
-  { method, path, headers, body }: HttpRequest,
+  { method, path, headers, body, asAccount }: HttpRequest,
   _isRetry = false
 ): Promise<HttpResult<T>> {
   if (path !== REFRESH_PATH && !_isRetry) {
@@ -97,6 +100,7 @@ export async function httpFetch<T>(
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(asAccount ? {} : profileHeaders()),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -109,7 +113,7 @@ export async function httpFetch<T>(
   // backend has independently invalidated.
   if (response.status === 401 && path !== REFRESH_PATH && !_isRetry) {
     if (await renewOrEndSession()) {
-      return httpFetch<T>({ method, path, headers, body }, true);
+      return httpFetch<T>({ method, path, headers, body, asAccount }, true);
     }
   }
 
@@ -126,7 +130,7 @@ export async function httpFetch<T>(
     // like its other errors): handled like a 401.
     if (serviceError?.code === 'MISSING_TOKEN' && path !== REFRESH_PATH && !_isRetry) {
       if (await renewOrEndSession()) {
-        return httpFetch<T>({ method, path, headers, body }, true);
+        return httpFetch<T>({ method, path, headers, body, asAccount }, true);
       }
     }
 

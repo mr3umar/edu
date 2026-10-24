@@ -23,6 +23,8 @@ export const createService = (
         
         const data: TaskE['data'] = {
             type: params.type,
+            status: 'pending',
+            when: params.when,
             predecessorUids: params.predecessorUids,
             input: params.input,
         };

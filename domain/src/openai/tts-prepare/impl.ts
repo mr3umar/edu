@@ -30,25 +30,24 @@ export const createService = (
         const {task, taskGroup} = (await depends.getTask({ uid: params.taskUid, include: ["taskGroup"] }, scope)).data
         const input = task.input as TTSPrepareInput
         
-        const paths = findTaskPath(task, taskGroup?.tasks!);
-        const stepProcessingTask = paths.flat().find(t => t.type == "step-processing")
+        // const paths = findTaskPath(task, taskGroup?.tasks!);
+        // const stepProcessingTask = paths.flat().find(t => t.type == "step-processing")
 
-        const stepProcessingOutput = stepProcessingTask!.output as TextStepOutput
-        const line = stepProcessingOutput.processedLines.find(l => l.lineId == input.lineId)
+        // const stepProcessingOutput = stepProcessingTask!.output as TextStepOutput
+        // const line = stepProcessingOutput.processedLines.find(l => l.lineId == input.lineId)
 
         // const model = 'gpt-5.4-mini-2026-03-17'
         const model = 'gpt-5.6-luna'
 
         const openai = await context.getOpenaiSession(scope)
 
-        
         const response = await openai.chat.completions.create({
             model,
             messages: [
                 { role: 'system', content: PROMPT_NORMALIZE_TEXT },
                 {
                     role: 'user',
-                    content: line?.textToSay!
+                    content: input.text
                 }
             ],
             // max_completion_tokens: 300,

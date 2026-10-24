@@ -7,4 +7,17 @@
   background: transparent;
   /* Must match the frame document's, or the browser paints the frame opaque */
   color-scheme: light;
+  /* Hidden until it's ready (see HtmlBoard), then faded in. */
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.html-board[data-ready] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .html-board {
+    transition: none;
+  }
 }

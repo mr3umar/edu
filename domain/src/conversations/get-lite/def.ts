@@ -14,7 +14,9 @@ export type Def = {
             type: "user-text" | "assistant" | 'user-audio' | 'user-uploaded-image'
             userText?: string;
             assistant?: {
-                steps: (TextStepOutputChunk & {audioUrl?: string})[];
+                bookUid?: string;
+                pageIndex?: number;
+                steps: TextStepOutputChunk[];
                 options?: string[]
             };
             userUpload?: {
@@ -22,6 +24,10 @@ export type Def = {
                 uid: string
                 url: string
             };
+            linesAudio?: {
+                lineId: string,
+                url: string
+            }[]
         }[];
     };
     ErrorCodes: never;

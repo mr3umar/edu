@@ -10,6 +10,8 @@ const MESSAGES: Partial<Record<string, { ar: string; en: string }>> = {
   InvalidParamError: { ar: 'بيانات غير صالحة', en: 'Invalid information provided' },
   ServerError: { ar: 'خطأ في الخادم، حاول مرة أخرى لاحقاً', en: 'Server error — please try again' },
   Locked: { ar: 'الحساب مقفل مؤقتاً', en: 'This account is temporarily locked' },
+  // analyzePage: the page is already being analysed (locked a few minutes).
+  LOCKED: { ar: 'يجري تحليل هذه الصفحة الآن، حاول مرة أخرى بعد بضع دقائق', en: 'This page is already being analysed. Try again in a few minutes.' },
   MISSING_TOKEN: { ar: 'وصول غير مصرح به، الرجاء تسجيل الدخول مرة أخرى', en: 'Unauthorized access — please sign in again' },
   NotFound: { ar: 'العنصر المطلوب غير موجود', en: 'Not found' },
   NOT_FOUND: { ar: 'لا يوجد حساب بهذا البريد الإلكتروني', en: 'No account found with that email' },

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -7,10 +8,10 @@ import {
             
       import { PageProvider } from '../api/book-page/provider';
 import { useBook } from '../api/book/hook';
-import { useTutor } from '../api/tutor/hook';
 import ReaderPage from './ReaderPage';
+import { PANEL_SPACE_CHANGE_EVENT, PANEL_SPACE_SHRINK_EVENT } from '../lib/panelSpace';
+import { onLaserShown } from '../api/books';
 import { bookDirection } from '../lib/bookDirection';
-import { useDocumentLang } from '../lib/useDocumentLang';
       
       type Props = {
       };
@@ -21,15 +22,39 @@ import { useDocumentLang } from '../lib/useDocumentLang';
       // Zoomed, how far (a share of the view's width) a neighbouring page has
       // to be dragged in to move to it.
       const ZOOMED_SWITCH_SHARE = 0.25;
-      // Longest a page centring scroll is taken to last, where the browser
-      // doesn't say when it ends.
-      const AUTO_SCROLL_MAX_MS = 1000;
+      // Where the browser doesn't say when a page centring scroll ends
+      // ('scrollend'): how long to wait for it to start, and how long after
+      // its last movement it's taken to be over.
+      const AUTO_SCROLL_START_MS = 1000;
+      const AUTO_SCROLL_IDLE_MS = 200;
+      // How long a page scrolled into the tutor panel's room glides back as
+      // the room shrinks: under the panel's wait before it goes (see Panel).
+      const PANEL_SPACE_GLIDE_MS = 260;
+      // What the laser and spotlight point at is kept in view above the tutor
+      // panel, centred there, the page gliding over this long.
+      const MARK_GLIDE_MS = 320;
+      // How long to wait for their marks to show (they need the page's analysis).
+      const MARK_CHECK_MS = 150;
+      const MARK_CHECKS = 10;
+      // A phone: the page zooms in on the spotlight's part (see Reader). As
+      // narrow as the tutor panel goes full width at.
+      const PHONE_QUERY = '(max-width: 600px)';
+      // Zooming in or out, the page grows or shrinks into its new place over
+      // this long (Material's emphasized deceleration).
+      const ZOOM_MS = 320;
+      // The spotlight gone, how long before the page zooms back out: a line
+      // without a part in it, or the gap before the next line (or step, its
+      // audio loading) puts one up again, keeps it zoomed in.
+      const SPOTLIGHT_ZOOM_OUT_MS = 2500;
+      const ZOOM_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
+      // Page images are fetched only this many pages either side of the
+      // current one (and that one first), to save traffic; once loaded, kept.
+      const PRELOAD_PAGES = 5;
       
     export default function Reader({
       }: Props) {
 
-            const { currentPageIndex, book, setCurrentPageIndex, analyzingPages, analysisRevisions, zoomed } = useBook()
-            const { isBoardOpen } = useTutor()
+            const { currentPageIndex, book, setCurrentPageIndex, analyzingPages, analysisRevisions, zoomed, setZoomed } = useBook()
         
 
         const containerRef =
@@ -37,6 +62,11 @@ import { useDocumentLang } from '../lib/useDocumentLang';
 
         const pageRefs =
           useRef<(HTMLDivElement | null)[]>([]);
+        // Each page's ref callback, made once: a new one every render would
+        // make every page render again (see ReaderPage's memo).
+        const pageRefCallbacks = useRef<((el: HTMLDivElement | null) => void)[]>([]);
+        const pageRefFor = (index: number) =>
+          (pageRefCallbacks.current[index] ??= (el: HTMLDivElement | null) => { pageRefs.current[index] = el; });
 
         // The page being read. While the user drags, it stays the one they
         // started on; it changes once they let go (see settle).
@@ -72,9 +102,115 @@ import { useDocumentLang } from '../lib/useDocumentLang';
           autoScrolling.current = true;
           container.scrollTo({ left: container.scrollLeft + delta, behavior: instant ? 'instant' : 'smooth' });
           // It's over at 'scrollend'; the timer covers browsers without it.
-          clearTimeout(autoScrollEnd.current);
-          autoScrollEnd.current = setTimeout(() => { autoScrolling.current = false; }, AUTO_SCROLL_MAX_MS);
+          armAutoScrollEnd(AUTO_SCROLL_START_MS);
         };
+
+        // (Re)starts the fallback for the end of the page's own scroll. Each
+        // of its movements puts it off (see onScroll), so a long scroll isn't
+        // taken for the user's part-way and settled on a page on the way.
+        const armAutoScrollEnd = (ms: number) => {
+          clearTimeout(autoScrollEnd.current);
+          autoScrollEnd.current = setTimeout(() => { autoScrolling.current = false; }, ms);
+        };
+
+        // Glides the page up or down to `target` (scrollTop), and sideways to
+        // `left` (scrollLeft) if given, over `ms`: its own ease-out, of a known
+        // length (the browser's smooth scroll varies). A new glide, or the user
+        // moving the page, stops the one before.
+        const glideFrame = useRef(0);
+        // A glide is running: its scrolls are ours, whatever 'scrollend'
+        // says (phone browsers fire one after each of its steps, which ended
+        // autoScrolling, so its next step was taken for the user's and
+        // stopped it after one frame: the page barely moved).
+        // Where the reader was last scrolled to (as its scroll events say):
+        // what was on screen before a zoom, whose new layout may have cut
+        // the scroll already (see the zoom's effect).
+        const lastScroll = useRef<{ top: number; left: number } | undefined>(undefined);
+        const gliding = useRef(false);
+        const stopGlide = () => {
+          cancelAnimationFrame(glideFrame.current);
+          gliding.current = false;
+        };
+        const glideTop = (target: number, ms: number, left?: number, onDone?: () => void) => {
+          const container = containerRef.current;
+          if (!container) return;
+          const from = container.scrollTop;
+          const fromLeft = container.scrollLeft;
+          const start = performance.now();
+          const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          cancelAnimationFrame(glideFrame.current);
+          gliding.current = true;
+          autoScrolling.current = true;
+          const step = (now: number) => {
+            const k = reduce ? 1 : Math.min(1, (now - start) / ms);
+            const eased = 1 - Math.pow(1 - k, 3);
+            container.scrollTop = from + (target - from) * eased;
+            if (left !== undefined) container.scrollLeft = fromLeft + (left - fromLeft) * eased;
+            if (k < 1) glideFrame.current = requestAnimationFrame(step);
+            else {
+              gliding.current = false;
+              armAutoScrollEnd(AUTO_SCROLL_IDLE_MS);
+              onDone?.();
+            }
+          };
+          glideFrame.current = requestAnimationFrame(step);
+        };
+
+        // Set by the marks' effect (below): centres them soon (see there).
+        const checkMarks = useRef<(retries: number, force?: boolean) => void>(() => {});
+        // Zoomed in for the spotlight: centred on its part as it zooms.
+        const centreAfterZoom = useRef(false);
+
+        // How far the page should move to centre the marks in the space
+        // between the reader's top and the panel (taller than it, from their
+        // top), and across on a page wider than the reader (zoomed), within
+        // its edges; and whether they're all in that space already. Those of
+        // the part in the spotlight if there's one (the words the laser points
+        // at are in it, and centring on both would put it off centre), else
+        // the laser's words. Undefined without any.
+        const marksOffset = () => {
+          const container = containerRef.current;
+          if (!container) return undefined;
+          const spotlightMarks = pageMarks('spotlight');
+          const marks = spotlightMarks.length ? spotlightMarks : pageMarks('laser');
+          if (marks.length === 0) return undefined;
+          const top = Math.min(...marks.map(rect => rect.top));
+          const bottom = Math.max(...marks.map(rect => rect.bottom));
+          const left = Math.min(...marks.map(rect => rect.left));
+          const right = Math.max(...marks.map(rect => rect.right));
+          const view = container.getBoundingClientRect();
+          const room = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--panel-space-bottom')) || 0;
+          const shown = Math.min(view.bottom, window.innerHeight - room) - view.top;
+          const inView = top >= view.top && bottom <= view.top + shown && left >= view.left && right <= view.right;
+          const dy = bottom - top > shown
+            ? top - view.top
+            : (top + bottom) / 2 - (view.top + shown / 2);
+          const page = pageRefs.current[activePageRef.current]?.querySelector('.page-image')?.getBoundingClientRect();
+          let dx = 0;
+          if (page && page.width > view.width + 1) {
+            const across = (left + right) / 2 - (view.left + view.width / 2);
+            dx = Math.max(page.left - view.left, Math.min(page.right - view.right, across));
+          }
+          return { dy, dx, inView };
+        };
+        // Centres the marks at once (no glide); false without any.
+        const centreMarksNow = () => {
+          const container = containerRef.current;
+          const offset = marksOffset();
+          if (!container || !offset) return false;
+          autoScrolling.current = true;
+          armAutoScrollEnd(AUTO_SCROLL_START_MS);
+          container.scrollTop += offset.dy;
+          container.scrollLeft += offset.dx;
+          return true;
+        };
+
+        // The laser's and spotlight's marks on the current page, on screen
+        // (only the spotlight's, or only the laser's, if asked).
+        const pageMarks = (only?: 'spotlight' | 'laser') => [...pageRefs.current[activePageRef.current]
+          ?.querySelectorAll(`.page-laser-overlay${only === 'spotlight' ? '.is-spotlight' : only === 'laser' ? ':not(.is-spotlight)' : ''} [data-laser-point] .laser-fill`) ?? []]
+          .map(mark => mark.getBoundingClientRect())
+          .filter(rect => rect.width > 0);
 
         // The page's and the reader's boxes on screen, once it's laid out.
         const measure = (index: number) => {
@@ -174,31 +310,72 @@ import { useDocumentLang } from '../lib/useDocumentLang';
         const activePageRef = useRef(activePage);
 
         // Show the current page whenever it changes (after settling, or from
-        // the keyboard, the URL or the section list).
+        // the keyboard, the URL, the page slider or the section list). The
+        // next or previous page glides in; one further away is jumped to,
+        // rather than scrolling past all the pages between.
         useEffect(() => {
           const changed = activePageRef.current !== activePage;
+          const far = Math.abs(activePageRef.current - activePage) > 1;
           activePageRef.current = activePage;
           // A new page starts at its top (when zoomed, it can be scrolled).
           if (changed && containerRef.current) containerRef.current.scrollTop = 0;
           if (settledTo.current === activePage) keepWithin(activePage);
-          else showPage(activePage);
+          else showPage(activePage, far);
           settledTo.current = undefined;
         }, [currentPageIndex, book]);
 
-        // Zooming in or out: show the current page again, directly (its size
-        // changed), centred both ways, so it grows and shrinks around its
-        // middle.
+        // Zooming in or out (the header's button, or the spotlight on a
+        // phone): the page is laid out at its new size and placed (centred
+        // both ways; zoomed in for the spotlight, on its part), then grows or
+        // shrinks there from where it was (its old box measured by laying it
+        // out as before for a moment, unpainted), rather than jumping.
         const zoomChanges = useRef(0);
-        useEffect(() => {
+        useLayoutEffect(() => {
           if (zoomChanges.current++ === 0) return;
-          if (containerRef.current) containerRef.current.scrollTop = 0;
+          const container = containerRef.current;
+          const shell = pageRefs.current[activePageRef.current];
+          const image = shell?.querySelector('.page-image');
+          stopGlide();
+          let before: DOMRect | undefined;
+          if (container && image) {
+            const now = { top: container.scrollTop, left: container.scrollLeft };
+            const was = lastScroll.current ?? now;
+            container.classList.toggle('zoomed', !zoomed);
+            container.scrollTop = was.top;
+            container.scrollLeft = was.left;
+            before = image.getBoundingClientRect();
+            container.classList.toggle('zoomed', zoomed);
+          }
+          // Ours, not the user's (see onScroll).
+          autoScrolling.current = true;
+          armAutoScrollEnd(AUTO_SCROLL_START_MS);
+          if (container) container.scrollTop = 0;
           showPage(activePageRef.current, true, true);
+          // Zoomed in for the spotlight: straight onto its part (its marks
+          // drawn with the zoom); if they aren't there yet, once they are.
+          if (centreAfterZoom.current) {
+            centreAfterZoom.current = false;
+            if (!centreMarksNow()) checkMarks.current(MARK_CHECKS, true);
+          }
+          if (!shell || !image || !before || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          const after = image.getBoundingClientRect();
+          if (after.width === 0 || before.width === 0) return;
+          const box = shell.getBoundingClientRect();
+          const origin = `${after.left - box.left}px ${after.top - box.top}px`;
+          shell.animate(
+            [
+              { transformOrigin: origin, transform: `translate(${before.left - after.left}px, ${before.top - after.top}px) scale(${before.width / after.width})` },
+              { transformOrigin: origin, transform: 'none' },
+            ],
+            { duration: ZOOM_MS, easing: ZOOM_EASING },
+          );
         }, [zoomed]);
 
         // The user moved the pages (a drag, the wheel, a trackpad swipe).
         // Settle once they've stopped: when the mouse is let go, or shortly
         // after the last wheel/scroll movement.
         const onUserMove = () => {
+          stopGlide();
           autoScrolling.current = false;
           setIsDragging(true);
           clearTimeout(settleTimer.current);
@@ -206,7 +383,14 @@ import { useDocumentLang } from '../lib/useDocumentLang';
         };
 
         const onScroll = () => {
-          if (autoScrolling.current || drag.current) return;
+          const container = containerRef.current;
+          if (container) lastScroll.current = { top: container.scrollTop, left: container.scrollLeft };
+          if (gliding.current) return;
+          if (autoScrolling.current) {
+            armAutoScrollEnd(AUTO_SCROLL_IDLE_MS);
+            return;
+          }
+          if (drag.current) return;
           onUserMove();
         };
 
@@ -214,6 +398,7 @@ import { useDocumentLang } from '../lib/useDocumentLang';
         // scrolling (once the finger or mouse is off) settles straight away,
         // without waiting for the timer.
         const onScrollEnd = () => {
+          if (gliding.current) return;
           if (autoScrolling.current) {
             autoScrolling.current = false;
             clearTimeout(autoScrollEnd.current);
@@ -222,6 +407,152 @@ import { useDocumentLang } from '../lib/useDocumentLang';
           // A settle is pending (see onUserMove) until settle runs.
           if (!drag.current && !touching.current && settleTimer.current !== undefined) settle();
         };
+
+        // The tutor panel is about to give back room under the pages (see
+        // Panel): a page scrolled up glides back down first (back to its
+        // place, normally; zoomed, or with the laser or spotlight showing,
+        // only as far as the room it loses), rather than jumping as the room
+        // goes.
+        useEffect(() => {
+          const onShrink = (event: Event) => {
+            const container = containerRef.current;
+            if (!container) return;
+            // Back to its place (the top), unless zoomed, where scrolling up
+            // and down is panning round the page, or something on it is
+            // pointed at (kept in view, see below): then only as far as the
+            // room it loses.
+            const by = (event as CustomEvent<number>).detail;
+            const max = container.scrollHeight - container.clientHeight - by;
+            const target = zoomedRef.current || pageMarks().length
+              ? Math.max(0, Math.min(container.scrollTop, max))
+              : 0;
+            if (target >= container.scrollTop - 1) return;
+            // Done before the room goes (see Panel): the room going under a
+            // longer glide snapped it the rest of the way.
+            glideTop(target, PANEL_SPACE_GLIDE_MS);
+          };
+          window.addEventListener(PANEL_SPACE_SHRINK_EVENT, onShrink);
+          return () => {
+            stopGlide();
+            window.removeEventListener(PANEL_SPACE_SHRINK_EVENT, onShrink);
+          };
+        }, []);
+
+        // What the laser and spotlight point at is kept in view: when they
+        // point somewhere new, or the panel's room changes (it opened for a
+        // board, say) and they're not all in the space above the panel, the
+        // page glides up or down to centre their marks in the space between
+        // the reader's top and the panel (all of them if they fit, else from
+        // their top), as far as the page can scroll (see .page-shell::after);
+        // zoomed, sideways too, to centre them across, within the page. The
+        // panel no longer moves out of their way. Not while the user is moving
+        // the page. `force`: centred even if they're all in view already.
+        //
+        // On a phone, a part coming into the spotlight zooms the page in (as
+        // the header's zoom button does) and centres the part, the spotlight
+        // moving to another part centres that, and the spotlight going zooms
+        // back out, if it was the one that zoomed in (zoomed already, or by
+        // the user meanwhile, it's left as it is).
+        const spotlightZoomed = useRef(false);
+        useEffect(() => {
+          let frame = 0;
+          let retry: ReturnType<typeof setTimeout> | undefined;
+          const check = (attempt: number, retries: number, force: boolean) => {
+            const container = containerRef.current;
+            if (!container) return;
+            // Mid-zoom (see the zoom's effect) the marks aren't where they'll
+            // be: once it's over.
+            if (pageRefs.current[activePageRef.current]?.getAnimations().some(animation => animation.playState === 'running')) {
+              retry = setTimeout(() => check(attempt, retries, force), ZOOM_MS);
+              return;
+            }
+            // The page's own scroll (to a page just gone to) still running:
+            // once it's over (a glide over it would stop it part-way).
+            if (autoScrolling.current && !gliding.current) {
+              retry = setTimeout(() => check(attempt, retries, force), MARK_CHECK_MS);
+              return;
+            }
+            const offset = marksOffset();
+            // They show once the page's analysis has them; wait a little.
+            if (!offset) {
+              if (attempt < retries) retry = setTimeout(() => check(attempt + 1, retries, force), MARK_CHECK_MS);
+              return;
+            }
+            if (drag.current || touching.current) return;
+            // Only when they aren't all in view already (behind the panel, or
+            // above the top): the laser moving on from word to word doesn't
+            // move the page.
+            if (offset.inView && !force) return;
+            // No further than the page goes: near its top, as near the centre
+            // as it can (no room is made above the page for it).
+            const max = container.scrollHeight - container.clientHeight;
+            const target = Math.max(0, Math.min(max, container.scrollTop + offset.dy));
+            const targetLeft = Math.abs(offset.dx) >= 1 ? container.scrollLeft + offset.dx : undefined;
+            if (Math.abs(target - container.scrollTop) >= 1 || targetLeft !== undefined) {
+              glideTop(target, MARK_GLIDE_MS, targetLeft);
+            }
+          };
+          // After the marks (or the new room) have rendered.
+          const checkSoon = (retries: number, force = false) => {
+            cancelAnimationFrame(frame);
+            clearTimeout(retry);
+            frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => check(0, retries, force)); });
+          };
+          checkMarks.current = checkSoon;
+          // The part in the spotlight, to tell when it changes.
+          let spotlight: string | undefined;
+          let zoomOut: ReturnType<typeof setTimeout> | undefined;
+          const unsubscribe = onLaserShown((data, replayed) => {
+            const changed = data.spotlight !== undefined && (data.spotlight ?? undefined) !== spotlight;
+            if (changed) spotlight = data.spotlight ?? undefined;
+            // A part in the spotlight to show afresh: a new one, or the one
+            // already in it given to a page that has just become the current
+            // one (the user went to the step's page as it played).
+            const fresh = changed || (!!replayed && !!spotlight);
+            // Back in the spotlight before the zoom out: stays zoomed in.
+            if (fresh && spotlight) {
+              clearTimeout(zoomOut);
+              zoomOut = undefined;
+            }
+            // A new part in the spotlight is centred, even if it's in view
+            // already; the laser moving on from word to word only keeps its
+            // words in view.
+            if (fresh && window.matchMedia(PHONE_QUERY).matches) {
+              if (spotlight && !zoomedRef.current) {
+                spotlightZoomed.current = true;
+                centreAfterZoom.current = true;
+                setZoomed(true);
+                return;
+              }
+              if (!spotlight && spotlightZoomed.current) {
+                clearTimeout(zoomOut);
+                zoomOut = setTimeout(() => {
+                  zoomOut = undefined;
+                  if (spotlight || !spotlightZoomed.current) return;
+                  spotlightZoomed.current = false;
+                  if (zoomedRef.current) setZoomed(false);
+                }, SPOTLIGHT_ZOOM_OUT_MS);
+                return;
+              }
+              if (spotlight) {
+                checkSoon(MARK_CHECKS, true);
+                return;
+              }
+            }
+            checkSoon(MARK_CHECKS, fresh && !!spotlight);
+          });
+          // The space above the panel changed: the part in the spotlight
+          // centred in the new space; the laser's words only kept in it.
+          const onRoomChange = () => checkSoon(0, !!spotlight);
+          window.addEventListener(PANEL_SPACE_CHANGE_EVENT, onRoomChange);
+          return () => {
+            clearTimeout(zoomOut);
+            unsubscribe();
+            window.removeEventListener(PANEL_SPACE_CHANGE_EVENT, onRoomChange);
+            cancelAnimationFrame(frame);
+            clearTimeout(retry);
+          };
+        }, [setZoomed]);
 
         // When the reader changes size (it first gets its size, the window is
         // resized...), keep the current page in the middle, directly.
@@ -262,6 +593,7 @@ import { useDocumentLang } from '../lib/useDocumentLang';
           };
 
           const onTouchStart = () => {
+            stopGlide();
             touching.current = true;
             autoScrolling.current = false;
             clearTimeout(settleTimer.current);
@@ -328,8 +660,10 @@ import { useDocumentLang } from '../lib/useDocumentLang';
           return () => window.removeEventListener('keydown', onKeyDown);
         }, [book, setCurrentPageIndex]);
 
+              // While it loads, nothing here: the spinner shows over the
+              // reader (see BookOpening in BookReaderView).
               if(!book)  {
-                return <ReaderLoading />
+                return null
               }
         return (
           <div
@@ -343,17 +677,14 @@ import { useDocumentLang } from '../lib/useDocumentLang';
           >
             {book.pages.map((page, index) => (
 
-        <PageProvider key={page.pageNumber} pageNumber={page.pageNumber} pageUid={page.uid} analysisRevision={analysisRevisions[index] ?? 0} isActive={index === activePage}>
+        <PageProvider key={page.pageNumber} pageNumber={page.pageNumber} pageUid={page.uid} analysisTaskUid={page.analysisTaskUid} analysisRevision={analysisRevisions[index] ?? 0} isActive={index === activePage}>
           <ReaderPage
             key={page.pageNumber}
-            ref={(el) => {
-              pageRefs.current[index] = el;
-            }}
+            ref={pageRefFor(index)}
             page={page}
-            isDragging={isDragging}
             isActive={index === activePage}
-            isBoardOpen={isBoardOpen}
             isAnalyzing={analyzingPages.includes(index)}
+            load={Math.abs(index - activePage) <= PRELOAD_PAGES}
           />
           </PageProvider>
         ))}
@@ -365,31 +696,3 @@ import { useDocumentLang } from '../lib/useDocumentLang';
 
 
       
-
-// While the book loads: the shape of a page, its lines softly pulsing, where
-// the first page will appear, so it settles in place rather than popping in.
-function ReaderLoading() {
-  const isEnglish = useDocumentLang() === 'en';
-  const label = isEnglish ? 'Opening your book…' : 'جارٍ فتح كتابك…';
-  // Uneven line lengths, like a page of text.
-  const lines = ['92%', '100%', '84%', '96%', '70%', '100%', '88%', '60%'];
-
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex h-full w-full flex-col items-center justify-center gap-5 bg-surface-2 px-6 py-8"
-    >
-      <div
-        aria-hidden="true"
-        className="flex aspect-[1/1.414] h-[min(70%,560px)] max-w-full flex-col gap-3 rounded-md bg-surface p-[8%] shadow-e2 motion-safe:animate-pulse"
-      >
-        <div className="mb-3 h-3 w-1/2 rounded-full bg-surface-3" />
-        {lines.map((width, i) => (
-          <div key={i} className="h-2 rounded-full bg-surface-3" style={{ width }} />
-        ))}
-      </div>
-      <p className="text-[14px] text-text-muted">{label}</p>
-    </div>
-  );
-}

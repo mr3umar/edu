@@ -374,7 +374,7 @@ export default function AuthView() {
                 onPaste={handleOtpPaste}
                 inputMode="numeric"
                 maxLength={1}
-                className="h-12 w-11 rounded-lg border border-border-strong bg-surface-2 text-center text-lg font-semibold text-text outline-none focus:border-accent-600"
+                className="h-12 w-11 rounded-lg border border-border-strong bg-surface-2 text-center text-lg font-semibold text-text outline-none focus:border-text-faint focus:bg-surface"
               />
             ))}
           </div>

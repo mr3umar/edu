@@ -1,5 +1,5 @@
 import { ItemPK, MetaData } from '@dija/taj-data-services';
-import { UID_SCHEMA } from '../config.js';
+import { DATA_SCHEMA, UID_SCHEMA } from '../config.js';
 
 export type UserE = {
     pk: ItemPK;
@@ -7,14 +7,16 @@ export type UserE = {
         name?: string;
         gender?: 'm' | 'f';
         /**
-         * format YYYY-MM-DD
+         * format YYYY
          */
-        birthdate?: string;
+        birthdYear?: string;
         preferedLang?: 'ar' | 'en';
     };
     meta: MetaData
     links: {
         email?: ItemPK;
+        additionalProfiles?: ItemPK[]
+        mainUser?: ItemPK
     };
     childs: {
     };
@@ -23,6 +25,7 @@ export type UserE = {
 
 export enum UserLinkKeys {
     email = 'email',
+    mainUser = "mainUser" 
 }
 
 export enum UserChildsKeys {
@@ -32,13 +35,21 @@ export enum UserChildsKeys {
 export type UserM = UserE['data'] & UserE['meta'] & {
     uid: string;
     email?: string;
+    mainUser?: string;
+    additionalProfileUids?: string[];
 };
 
 export const mapUser = (item: UserE) => {
+    
+
     const map: UserM = {
         ...item.data,
         uid: UID_SCHEMA.users.toUid(item.pk),
         email: item.links?.email ? item.links?.email.id : undefined,
+        mainUser: item.links?.mainUser ? item.links?.mainUser.id : undefined,
+        additionalProfileUids: Object.values(item.links)
+            .filter(link => (link as ItemPK).cid == DATA_SCHEMA.collections.users && (link as ItemPK).id != item.links?.mainUser?.id)
+            .map(link => UID_SCHEMA.users.toUid(link as ItemPK)),
     };
 
     return map;

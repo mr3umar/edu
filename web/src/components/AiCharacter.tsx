@@ -1,12 +1,19 @@
 import { useEffect, useRef } from 'react';
 import { getMicLevel, getTutorLevel } from '../lib/voiceLevel';
+import { takeAiBlinkRequest } from '../lib/aiBlink';
+import { takeThinkingStarted } from '../lib/aiThinking';
 import type { AiAgentStatus } from '../types/book';
 import { CHARACTER, type CharacterBackground, type CharacterFace, type CharacterShape, type Rgb } from '../config/aiIcon';
 
-const STATUSES: AiAgentStatus[] = ['ready', 'listening', 'thinking', 'speaking', 'paused'];
+// What it shows: the tutor's status, or offline (no connection to the tutor).
+type CharacterStatus = AiAgentStatus | 'offline';
+const STATUSES: CharacterStatus[] = ['ready', 'listening', 'thinking', 'speaking', 'paused', 'offline'];
 
 // The icon's size in CSS pixels.
 const SIZE = 40;
+// Drawn at this many times its size (on top of the screen's pixel ratio), so
+// it stays sharp shown larger (the panel collapsed to just the icon).
+const SHARPNESS = 1.6;
 // How much bigger than drawn the face is shown, so it fills the shape.
 const FACE_SCALE = 1.5;
 // Where the eyes sit, in units of the icon's radius from its centre (y down).
@@ -21,7 +28,7 @@ const approach = (value: number, target: number, speed: number, dt: number) =>
   value + (target - value) * (1 - Math.exp(-speed * dt));
 const rgba = (c: Rgb, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-type Weights = Record<AiAgentStatus, number>;
+type Weights = Record<CharacterStatus, number>;
 type Ink = string | CanvasGradient;
 
 // What the eyes are doing between frames.
@@ -89,6 +96,73 @@ const play = (ctx: CanvasRenderingContext2D, R: number) => {
   ctx.stroke();
   ctx.fill();
 };
+// Offline, in the face's place: a wifi signal searching, its three bars
+// lighting up one after another from the dot outwards, then a pause, dim, and
+// again (as a phone looking for a network).
+const WIFI_CYCLE_S = 1.8;
+const WIFI_Y = 0.2;
+const WIFI_RADII = [0.14, 0.26, 0.38];
+const WIFI_DIM = 0.22;
+const wifi = (ctx: CanvasRenderingContext2D, R: number, t: number, alpha: number) => {
+  const p = (t % WIFI_CYCLE_S) / WIFI_CYCLE_S;
+  ctx.globalAlpha = alpha * 0.9;
+  ctx.beginPath();
+  ctx.arc(0, WIFI_Y * R, 0.045 * R, 0, TAU);
+  ctx.fill();
+  ctx.lineWidth = R * 0.075;
+  WIFI_RADII.forEach((r, i) => {
+    // Each bar's moment, a little after the one inside it.
+    const k = (p - i * 0.2) / 0.35;
+    const lit = k > 0 && k < 1 ? Math.sin(Math.PI * k) : 0;
+    ctx.globalAlpha = alpha * lerp(WIFI_DIM, 0.95, lit);
+    ctx.beginPath();
+    ctx.arc(0, WIFI_Y * R, r * R, Math.PI * 1.25, Math.PI * 1.75);
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+};
+
+// Connected again (or for the first time), a welcome for a moment: happy,
+// smiling eyes and a smile, as it hops (the FINISH bounce), then its usual
+// face. How long, and its fade in and out (seconds).
+const WELCOME_S = 1.6;
+const WELCOME_IN_S = 0.15;
+const WELCOME_OUT_S = 0.4;
+const welcomeWeight = (since: number) =>
+  since < 0 || since > WELCOME_S ? 0 : clamp(Math.min(since / WELCOME_IN_S, (WELCOME_S - since) / WELCOME_OUT_S));
+// Going offline and back is paced (see docs/theme.md, "Status changes"):
+// hidden while it first connects (opening offline, as the page loads, for this
+// long; then the wifi if still offline, else the welcome); later,
+// offline only once the connection has been gone this long (a blip doesn't
+// flash the wifi); once the wifi shows, it stays at least one search cycle
+// before the welcome (seconds).
+const FIRST_CONNECT_S = 2;
+const OFFLINE_DELAY_S = 1;
+const OFFLINE_MIN_S = 1.8;
+const REVEAL_S = 0.3;
+
+// One after the other, never two faces at once: the wifi goes first, then the
+// welcome comes and goes, then the usual face comes back (seconds).
+const WIFI_OUT_S = 0.12;
+const FACE_BACK_S = 0.2;
+// How much of the wifi and of the usual face show, `since` the welcome began.
+const welcomeCover = (since: number): { wifi: number; face: number } => {
+  if (since < 0 || since > WIFI_OUT_S + WELCOME_S + FACE_BACK_S) return { wifi: 1, face: 1 };
+  return {
+    wifi: clamp(1 - since / WIFI_OUT_S),
+    face: clamp((since - WIFI_OUT_S - WELCOME_S) / FACE_BACK_S),
+  };
+};
+const welcome = (ctx: CanvasRenderingContext2D, R: number, alpha: number) => {
+  ctx.globalAlpha = alpha;
+  for (const s of [-1, 1]) smile(ctx, R, s * EX, EY + 0.06, 0.09, 0.07);
+  ctx.lineWidth = R * 0.065;
+  ctx.beginPath();
+  ctx.arc(0, 0.2 * R, 0.13 * R, Math.PI * 0.18, Math.PI * 0.82);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+};
+
 // ── Eye behaviour ───────────────────────────────────────────────────────
 
 // How open the eyes are (blinking now and then), 0.1 to 1.
@@ -143,12 +217,20 @@ function contentSmile(eyes: Eyes, t: number) {
 
 type FaceArgs = {
   ctx: CanvasRenderingContext2D; R: number; t: number; dt: number; w: Weights; level: number; eyes: Eyes; dir: number;
+  // Paused with the badge showing play (see CHARACTER.badge): the face rests
+  // (eyes lowered) instead of drawing its own play sign.
+  rest: boolean;
+};
+
+// Paused with the badge showing play: eyes lowered, resting.
+const resting = (ctx: CanvasRenderingContext2D, R: number, y: number) => {
+  for (const s of [-1, 1]) capsule(ctx, R, s * EX, y + 0.03, 0.15, 0.045);
 };
 
 // Capsule eyes. Ready: glancing and blinking. Listening: looking at you,
 // taller with your voice. Thinking: reading lines, with no mouth.
 // Speaking: smiling eyes and a mouth that moves with the voice.
-function reader({ ctx, R, t, dt, w, level, eyes, dir }: FaceArgs) {
+function reader({ ctx, R, t, dt, w, level, eyes, dir, rest }: FaceArgs) {
   glance(eyes, t, dt, w.ready);
   const lid = blink(eyes, t, w.listening > 0.5);
   each(ctx, [
@@ -162,7 +244,7 @@ function reader({ ctx, R, t, dt, w, level, eyes, dir }: FaceArgs) {
       for (const s of [-1, 1]) smile(ctx, R, s * EX, EY - 0.02 - 0.03 * level, 0.11, 0.075);
       mouth(ctx, R, level, 0.33, 0.14);
     }],
-    [w.paused, () => play(ctx, R)],
+    [w.paused, () => (rest ? resting(ctx, R, EY) : play(ctx, R))],
   ]);
 }
 
@@ -170,7 +252,7 @@ function reader({ ctx, R, t, dt, w, level, eyes, dir }: FaceArgs) {
 // then while ready, a nod each time you pause while listening and at the end
 // of its own phrases, and a glint sliding across the lenses while it reads.
 function scholar(args: FaceArgs, monocle: boolean) {
-  const { ctx, R, t, dt, w, level, eyes, dir } = args;
+  const { ctx, R, t, dt, w, level, eyes, dir, rest } = args;
   glance(eyes, t, dt, w.ready);
   const lid = blink(eyes, t, true);
   const nodding = nod(eyes, level, t) * (w.listening + w.speaking);
@@ -183,8 +265,8 @@ function scholar(args: FaceArgs, monocle: boolean) {
     ctx.arc(x * R, lensY * R, lensR * R, 0, TAU);
   };
 
-  // The glasses fade out with the face when paused.
-  ctx.globalAlpha = (1 - w.paused) * (0.6 + 0.35 * w.listening);
+  // The glasses fade out with the face when paused (half, resting) or offline.
+  ctx.globalAlpha = clamp(1 - (rest ? 0.5 : 1) * w.paused - w.offline) * (0.6 + 0.35 * w.listening);
   ctx.lineWidth = R * 0.035;
   for (const s of sides) { lens(s * EX); ctx.stroke(); }
   ctx.beginPath();
@@ -232,7 +314,7 @@ function scholar(args: FaceArgs, monocle: boolean) {
       for (const s of [-1, 1]) smile(ctx, R, s * EX, eyeY + 0.06, 0.085, 0.065);
       mouth(ctx, R, level, 0.38 + ny, 0.12);
     }],
-    [w.paused, () => play(ctx, R)],
+    [w.paused, () => (rest ? resting(ctx, R, eyeY) : play(ctx, R))],
   ]);
 }
 
@@ -249,10 +331,28 @@ const DAYLIGHT: Rgb = [214, 226, 255];
 const PAGE: Rgb = [235, 238, 250];
 const ink = (a: number) => `rgba(18,19,26,${a})`;
 
-const darkFill = (ctx: CanvasRenderingContext2D, R: number, edge: number) => {
+// In the light theme the fill is opaque, with a crisp edge: fading out as in
+// the dark theme, it would turn a muddy grey on the light panel. Also when the
+// panel is collapsed to just the icon, in any theme: alone over the page, a
+// fading edge melts into it.
+const isLight = () => document.documentElement.dataset.theme === 'light';
+
+// How the fill is drawn: fading out at the edge (dark theme, in the panel),
+// an opaque tile (light theme), or a deeper one for the icon alone.
+type Fill = 'fade' | 'tile' | 'alone';
+
+const darkFill = (ctx: CanvasRenderingContext2D, R: number, edge: number, fill: Fill) => {
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-  g.addColorStop(0, ink(0.88));
-  g.addColorStop(1, ink(edge));
+  if (fill === 'alone') {
+    g.addColorStop(0, 'rgb(24,25,33)');
+    g.addColorStop(1, 'rgb(10,11,15)');
+  } else if (fill === 'tile') {
+    g.addColorStop(0, 'rgb(38,40,52)');
+    g.addColorStop(1, 'rgb(18,19,26)');
+  } else {
+    g.addColorStop(0, ink(0.88));
+    g.addColorStop(1, ink(edge));
+  }
   ctx.fillStyle = g;
   ctx.fillRect(-R, -R, 2 * R, 2 * R);
 };
@@ -278,19 +378,88 @@ const BACKGROUNDS: Record<CharacterBackground, { edge: number; lamp?: Lamp; livi
   'living-lamp': { edge: 0.3, lamp: { color: WARM, alpha: 0.22, radius: 1.1 }, living: true },
 };
 
-function drawBackground(ctx: CanvasRenderingContext2D, R: number, t: number, w: Weights, level: number, dir: number, name: CharacterBackground) {
+function drawBackground(ctx: CanvasRenderingContext2D, R: number, t: number, w: Weights, level: number, dir: number, name: CharacterBackground, fill: Fill) {
   const bg = BACKGROUNDS[name];
-  darkFill(ctx, R, bg.edge);
+  darkFill(ctx, R, bg.edge, fill);
+  // Alone, the lamp and the page's bounce are softer, so it stays deep.
+  const light = fill === 'alone' ? 0.55 : 1;
   if (bg.lamp) {
     const { color, radius } = bg.lamp;
-    let alpha = bg.lamp.alpha;
+    let alpha = bg.lamp.alpha * light;
     if (bg.living) alpha += 0.16 * level * (w.listening + w.speaking) - 0.12 * w.paused;
+    // Offline, the lamp is low.
+    alpha *= 1 - 0.6 * w.offline;
     // At rest above, a little to the left; while thinking, following the reading.
     const x = lerp(-0.15, readingAcross(t) * 0.6 * dir, w.thinking);
     glow(ctx, R, x, lerp(-0.95, -0.9, w.thinking), lerp(radius, 0.95, w.thinking), color, alpha + 0.06 * w.thinking);
   }
-  if (bg.bounce) glow(ctx, R, 0, 1, 0.75, PAGE, 0.12);
+  if (bg.bounce) glow(ctx, R, 0, 1, 0.75, PAGE, 0.12 * light);
 }
+
+// ── Pose ────────────────────────────────────────────────────────────────
+
+// Starting to think, the whole shape moves, not just the face, as someone
+// shifting in their seat to look something up (enough to catch the eye, then
+// still): a quick squash, as if drawing breath, then it springs up, a little
+// stretched, and leans its head to one side, overshooting a touch before it
+// settles. While it thinks it holds the lean (towards where the line starts,
+// as the reading does), swaying very slowly, drawn a little smaller so the
+// tilted corners stay inside; it straightens up as thinking ends, with a
+// bounce when the answer starts (see FINISH).
+const POSE_TILT = 8 * Math.PI / 180;
+const POSE_SWAY = 1.2 * Math.PI / 180;
+const POSE_SWAY_S = 3.2;
+const POSE_SHRINK = 0.05;
+// The gesture's keys: seconds from the start, then width and height (scale),
+// rise (in radii, down is +) and how much of the lean.
+const GESTURE: [number, number, number, number, number][] = [
+  [0, 1, 1, 0, 0],
+  [0.16, 1.03, 0.93, 0.03, 0],
+  [0.38, 0.97, 1.04, -0.035, 1.15],
+  [0.6, 1.01, 0.99, 0.01, 0.95],
+  [0.75, 1, 1, 0, 1],
+];
+const GESTURE_S = GESTURE[GESTURE.length - 1][0];
+// Drawn this much smaller still at the gesture's height, so the squash and
+// stretch never reach past the canvas (it's exactly the icon's size).
+const GESTURE_SHRINK = 0.04;
+// Finishing (the answer starting, or back to ready or listening), it bounces
+// back up, as if to say "got it": a quick squash, then a pop up a little stretched, as it straightens
+// (the lean fades). Keys as GESTURE's, without the lean.
+const FINISH: [number, number, number, number][] = [
+  [0, 1, 1, 0],
+  [0.12, 1.03, 0.94, 0.025],
+  [0.32, 0.97, 1.04, -0.04],
+  [0.5, 1.01, 0.99, 0.008],
+  [0.62, 1, 1, 0],
+];
+const FINISH_S = FINISH[FINISH.length - 1][0];
+// The finishing bounce `s` seconds after the answer started: [width, height, rise].
+function finish(s: number): [number, number, number] {
+  if (s < 0 || s >= FINISH_S) return [1, 1, 0];
+  let i = 0;
+  while (s > FINISH[i + 1][0]) i++;
+  const a = FINISH[i], b = FINISH[i + 1];
+  const k = (s - a[0]) / (b[0] - a[0]);
+  const e = k * k * (3 - 2 * k);
+  return [lerp(a[1], b[1], e), lerp(a[2], b[2], e), lerp(a[3], b[3], e)];
+}
+
+// The gesture `s` seconds after thinking started: [width, height, rise, lean].
+function gesture(s: number): [number, number, number, number] {
+  const end = GESTURE[GESTURE.length - 1];
+  if (s >= end[0]) return [end[1], end[2], end[3], end[4]];
+  let i = 0;
+  while (s > GESTURE[i + 1][0]) i++;
+  const a = GESTURE[i], b = GESTURE[i + 1];
+  const k = (s - a[0]) / (b[0] - a[0]);
+  const e = k * k * (3 - 2 * k);
+  return [lerp(a[1], b[1], e), lerp(a[2], b[2], e), lerp(a[3], b[3], e), lerp(a[4], b[4], e)];
+}
+
+// How soon after it's asked for (see lib/aiBlink) a blink comes: as the bar
+// settles.
+const REQUESTED_BLINK_S = 0.22;
 
 // ── Shapes ──────────────────────────────────────────────────────────────
 
@@ -314,8 +483,23 @@ const SHAPES: Record<CharacterShape, (ctx: CanvasRenderingContext2D, R: number) 
   squircle: superellipse(4),
 };
 
+// The badge (see CHARACTER.badge): what a tap does now.
+export type CharacterControl = 'stop' | 'pause' | 'play';
+// Its pacing (see docs/theme.md, "Status changes"): a change shows only once
+// it has been asked for this long (a blip, such as the short thinking between
+// an answer's lines, doesn't flash it), and what shows stays at least this
+// long; a swap fades the old glyph out, then the new one in (SWAP_OUT_MS).
+const BADGE_DELAY_S = 0.35;
+const BADGE_MIN_S = 0.9;
+const BADGE_SWAP_OUT_MS = 130;
+// The spot it sits on, in radii from the centre (top trailing corner): it
+// follows that spot as the icon leans, rises and squashes, staying upright.
+const BADGE_AT = 0.9;
+
 type Props = {
-  status: AiAgentStatus;
+  status: CharacterStatus;
+  // What a tap on the icon does now, shown on its badge (none: no badge).
+  control?: CharacterControl;
   // Arabic: reads right to left.
   rtl?: boolean;
   shape?: CharacterShape;
@@ -323,30 +507,95 @@ type Props = {
   face?: CharacterFace;
 };
 
-// The AI icon as a character, chosen in config/aiIcon (CHARACTER).
+// The AI icon as a character, chosen in config/aiIcon (CHARACTER). Offline,
+// the same shape with a searching wifi signal in the face's place.
 export default function AiCharacter({
-  status, rtl = false, shape = CHARACTER.shape, background = CHARACTER.background, face = CHARACTER.face,
+  status, control, rtl = false, shape = CHARACTER.shape, background = CHARACTER.background, face = CHARACTER.face,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const propsRef = useRef({ status, rtl, shape, background, face });
-  propsRef.current = { status, rtl, shape, background, face };
+  const glowRef = useRef<HTMLSpanElement>(null);
+  const badgeRef = useRef<HTMLSpanElement>(null);
+  const propsRef = useRef({ status, control, rtl, shape, background, face });
+  propsRef.current = { status, control, rtl, shape, background, face };
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1) * SHARPNESS;
     canvas.width = canvas.height = Math.round(SIZE * dpr);
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     // How much each state shows, fading between them.
-    const weights: Weights = { ready: 0, listening: 0, thinking: 0, speaking: 0, paused: 0 };
-    weights[propsRef.current.status] = 1;
+    const weights: Weights = { ready: 0, listening: 0, thinking: 0, speaking: 0, paused: 0, offline: 0 };
+    // Shown first as ready (it's hidden while it first connects, see
+    // FIRST_CONNECT_S, and shows offline only after).
+    weights[propsRef.current.status === 'offline' ? 'ready' : propsRef.current.status] = 1;
     const eyes = newEyes(performance.now() / 1000);
+    // When it last started thinking and finished (real seconds), for its
+    // gestures (see GESTURE, FINISH); long ago at first, so neither plays on
+    // load. Only thinking about a new question counts (see lib/aiThinking),
+    // not the short gaps between an answer's lines, which show thinking too.
+    let thinkingSince = -9;
+    let finishedAt = -9;
+    let pondering = false;
+    // A new question's start, waiting for the icon to show thinking (it can
+    // still show paused for a moment, as the old answer is stopped).
+    let questionAt: number | undefined;
+    // How long that waits before it's dropped (ms).
+    const QUESTION_WAIT_MS = 1500;
+    // How much of the lean shows (easing in and out with `pondering`).
+    let leaning = 0;
+    let lastStatus: CharacterStatus = 'ready';
+    // When it last connected (real seconds), for its welcome (see WELCOME_S).
+    let welcomedAt = -9;
+    // Pacing offline (see FIRST_CONNECT_S): when it opened, when the
+    // connection went (undefined while connected), whether the wifi shows and
+    // since when, and the status it shows meanwhile (its last one connected).
+    // Hidden only while it first connects: already connected (a book opened
+    // later), it shows at once, without a welcome.
+    const openedAt = performance.now() / 1000;
+    let revealed = propsRef.current.status !== 'offline';
+    let revealedAt = -9;
+    let goneAt: number | undefined;
+    let showingOffline = false;
+    let offlineShownAt = -9;
+    let held: CharacterStatus = 'ready';
     let level = 0;
     let last = performance.now();
     let frameId = 0;
+    // The badge (see BADGE_DELAY_S): what it was last asked to show and
+    // since when, what it shows and since when, and a swap under way.
+    let badgeWanted: CharacterControl | undefined;
+    let badgeWantedSince = 0;
+    let badgeShown: CharacterControl | undefined;
+    let badgeShownAt = -9;
+    let badgeSwap = 0;
+    // The canvas's shown size (the badge follows its corner in CSS pixels).
+    let shownSize = SIZE;
+    const resize = new ResizeObserver(([entry]) => { shownSize = entry.contentRect.width || SIZE; });
+    resize.observe(canvas);
+    const showBadge = (next: CharacterControl | undefined, now: number) => {
+      const badge = badgeRef.current;
+      const from = badgeShown;
+      badgeShown = next;
+      badgeShownAt = now;
+      if (!badge) return;
+      if (!next) {
+        badge.dataset.open = 'false';
+      } else if (!from) {
+        badge.dataset.control = next;
+        badge.dataset.open = 'true';
+      } else {
+        // The old glyph out, then the new one in.
+        badge.classList.add('swapping');
+        badgeSwap = window.setTimeout(() => {
+          badge.dataset.control = next;
+          badge.classList.remove('swapping');
+        }, BADGE_SWAP_OUT_MS);
+      }
+    };
 
     const draw = (nowMs: number) => {
       const dt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000));
@@ -355,26 +604,138 @@ export default function AiCharacter({
       // Slowed right down for reduced motion, so changes still show.
       const t = (calm ? 0.25 : 1) * nowMs / 1000;
       const current = propsRef.current;
+      if (takeAiBlinkRequest()) eyes.blinkAt = t + REQUESTED_BLINK_S;
 
-      for (const s of STATUSES) weights[s] = approach(weights[s], s === current.status ? 1 : 0, 6, dt);
-      const raw = current.status === 'listening' ? getMicLevel() : current.status === 'speaking' ? getTutorLevel() : 0;
+      // The status it shows, paced (see FIRST_CONNECT_S).
+      const now = nowMs / 1000;
+      const isOffline = current.status === 'offline';
+      if (isOffline) goneAt ??= now;
+      else {
+        goneAt = undefined;
+        held = current.status;
+      }
+      const welcomeNow = () => {
+        welcomedAt = now;
+        finishedAt = now;
+      };
+      if (!revealed) {
+        // Hidden while it first connects; then it shows, with the wifi if
+        // it's still offline, else greeting.
+        if (now - openedAt >= FIRST_CONNECT_S) {
+          revealed = true;
+          revealedAt = now;
+          if (isOffline) {
+            showingOffline = true;
+            offlineShownAt = now;
+            weights.offline = 1;
+          } else {
+            welcomeNow();
+          }
+        }
+      } else if (!showingOffline && isOffline && now - goneAt! >= OFFLINE_DELAY_S) {
+        showingOffline = true;
+        offlineShownAt = now;
+      } else if (showingOffline && !isOffline && now - offlineShownAt >= OFFLINE_MIN_S) {
+        // Connected again: the welcome, and its hop.
+        showingOffline = false;
+        welcomeNow();
+      }
+      const status: CharacterStatus = showingOffline ? 'offline' : isOffline ? held : current.status;
+      questionAt = takeThinkingStarted() ?? questionAt;
+      if (questionAt !== undefined && nowMs - questionAt > QUESTION_WAIT_MS) questionAt = undefined;
+      if (status === 'thinking' && questionAt !== undefined) {
+        questionAt = undefined;
+        pondering = true;
+        thinkingSince = nowMs / 1000;
+      } else if (status !== lastStatus && lastStatus === 'thinking' && pondering) {
+        pondering = false;
+        // Done thinking (the answer starting, or back to ready or listening):
+        // the bounce. Not into paused.
+        if (status !== 'paused') finishedAt = nowMs / 1000;
+      }
+      lastStatus = status;
+      leaning = approach(leaning, pondering ? 1 : 0, 6, dt);
+
+      for (const s of STATUSES) weights[s] = approach(weights[s], s === status ? 1 : 0, 6, dt);
+      const raw = status === 'listening' ? getMicLevel() : status === 'speaking' ? getTutorLevel() : 0;
       // Rises quickly and falls back slowly.
       level = approach(level, calm ? Math.min(raw, 0.4) : raw, raw > level ? 20 : 7, dt);
 
       const R = SIZE / 2;
+      const dir = current.rtl ? -1 : 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, SIZE, SIZE);
+      // Hidden until it shows (see FIRST_CONNECT_S), then fading in, its
+      // glow with it.
+      const reveal = revealed ? clamp((now - revealedAt) / REVEAL_S) : 0;
+      canvas.style.opacity = String(reveal);
+      glowRef.current?.style.setProperty('--reveal', String(reveal));
+      if (!revealed) {
+        frameId = requestAnimationFrame(draw);
+        return;
+      }
+
+      // The badge, paced (see BADGE_DELAY_S); none offline.
+      const wanted = CHARACTER.badge && status !== 'offline' ? current.control : undefined;
+      if (wanted !== badgeWanted) {
+        badgeWanted = wanted;
+        badgeWantedSince = now;
+      }
+      if (badgeWanted !== badgeShown && now - badgeWantedSince >= BADGE_DELAY_S && now - badgeShownAt >= BADGE_MIN_S) {
+        showBadge(badgeWanted, now);
+      }
       ctx.save();
       ctx.translate(R, R);
+
+      // Its pose (see GESTURE, FINISH): the gesture just after it starts
+      // thinking, or the bounce as it finishes, whichever came last (neither
+      // for reduced motion), and the lean it holds while it thinks.
+      const since = nowMs / 1000 - thinkingSince;
+      const sinceFinish = nowMs / 1000 - finishedAt;
+      const finishing = finishedAt > thinkingSince;
+      const [gw, gh, rise, lean]: [number, number, number, number] = calm ? [1, 1, 0, 1]
+        : finishing ? [...finish(sinceFinish), 1] : gesture(since);
+      const hold = leaning;
+      const tilt = -dir * (POSE_TILT * lean + POSE_SWAY * Math.sin(TAU * t / POSE_SWAY_S)) * hold;
+      const during = calm ? 0
+        : finishing ? (sinceFinish < FINISH_S ? Math.sin(Math.PI * sinceFinish / FINISH_S) : 0)
+        : since < GESTURE_S ? Math.sin(Math.PI * since / GESTURE_S) : 0;
+      const size = (1 - POSE_SHRINK * hold) * (1 - GESTURE_SHRINK * during);
+      ctx.translate(0, rise * R);
+      ctx.rotate(tilt);
+      ctx.scale(gw * size, gh * size);
+      // The badge with its corner: that point through the same rise, lean
+      // and squash, the difference a translate (it stays upright).
+      if (badgeRef.current) {
+        const r = shownSize / 2, sx = gw * size, sy = gh * size;
+        const x = dir * BADGE_AT * r, y = -BADGE_AT * r;
+        const c = Math.cos(tilt), n = Math.sin(tilt);
+        badgeRef.current.style.setProperty('--badge-dx', `${(sx * x * c - sy * y * n - x).toFixed(2)}px`);
+        badgeRef.current.style.setProperty('--badge-dy', `${(rise * r + sx * x * n + sy * y * c - y).toFixed(2)}px`);
+      }
+
       ctx.beginPath();
       SHAPES[current.shape](ctx, R);
       ctx.clip();
 
-      const dir = current.rtl ? -1 : 1;
-      drawBackground(ctx, R, t, weights, level, dir, current.background);
+      const alone = !!canvas.closest('.panel.collapsed');
+      // In the dark bar its edge fades out, unless the glow asks for it solid
+      // (see CHARACTER.glow), so the glow doesn't tint it.
+      const solid = isLight() || (CHARACTER.glow && CHARACTER.glow.solid);
+      drawBackground(ctx, R, t, weights, level, dir, current.background, alone ? 'alone' : solid ? 'tile' : 'fade');
+      // Alone on a dark screen its shadow doesn't show: a faint light rim
+      // holds its shape instead (half the line is clipped, leaving 1px).
+      if (alone && !isLight()) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+        ctx.stroke();
+      }
 
       // The face's colours, split along a slowly turning axis.
       const turn = (t / CHARACTER.turnSeconds) * TAU;
+      // The glow behind it, its colours turning with the face's (a CSS angle:
+      // 0 points up, clockwise).
+      glowRef.current?.style.setProperty('--glow-angle', `${(turn * 180 / Math.PI + 90).toFixed(1)}deg`);
       const ax = Math.cos(turn) * R * 0.85, ay = Math.sin(turn) * R * 0.85;
       const color: Ink = ctx.createLinearGradient(-ax, -ay, ax, ay);
       color.addColorStop(0, rgba(CHARACTER.colors.from, 1));
@@ -384,15 +745,75 @@ export default function AiCharacter({
       ctx.lineCap = 'round';
 
       ctx.scale(FACE_SCALE, FACE_SCALE);
-      FACES[current.face]({ ctx, R, t, dt, w: weights, level, eyes, dir });
+      // Connecting: the wifi goes, then the welcome comes and goes, then the
+      // usual face comes back, one after the other (cross-fading, two faces
+      // showed at once: on every load). See welcomeCover.
+      const sinceWelcome = nowMs / 1000 - welcomedAt;
+      const welcoming = welcomeWeight(sinceWelcome - WIFI_OUT_S);
+      const cover = welcomeCover(sinceWelcome);
+      const faceWeights = cover.face < 1
+        ? Object.fromEntries(STATUSES.map(st => [st, weights[st] * cover.face])) as Weights
+        : weights;
+      // Resting from the moment play is asked for (not once the badge shows
+      // it, 0.35s on: the face's play sign flashed before the eyes rested).
+      FACES[current.face]({ ctx, R, t, dt, w: faceWeights, level, eyes, dir, rest: badgeWanted === 'play' || badgeShown === 'play' });
+      if (welcoming > 0.01) welcome(ctx, R, welcoming);
+      const offline = weights.offline * cover.wifi;
+      if (offline > 0.01) wifi(ctx, R, t, offline);
       ctx.restore();
 
       frameId = requestAnimationFrame(draw);
     };
 
     frameId = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frameId);
+    return () => {
+      cancelAnimationFrame(frameId);
+      clearTimeout(badgeSwap);
+      resize.disconnect();
+    };
   }, []);
 
-  return <canvas ref={canvasRef} className="ai-meter" aria-hidden="true" />;
+  return (
+    <>
+      {/* A faint glow behind it, in the face's colours, as set in
+          config/aiIcon (CHARACTER.glow; see .ai-glow). */}
+      {CHARACTER.glow && (
+        <span
+          ref={glowRef}
+          className="ai-glow"
+          aria-hidden="true"
+          style={{
+            '--glow-from': `rgb(${CHARACTER.colors.from.join(' ')})`,
+            '--glow-to': `rgb(${CHARACTER.colors.to.join(' ')})`,
+            '--glow-dark': CHARACTER.glow.dark,
+            '--glow-light': CHARACTER.glow.light,
+            '--glow-spread': `${CHARACTER.glow.spread}px`,
+            '--glow-blur': `${CHARACTER.glow.blur}px`,
+            '--glow-collapsed-spread': `${CHARACTER.glow.collapsedSpread}px`,
+            '--glow-collapsed-blur': `${CHARACTER.glow.collapsedBlur}px`,
+          } as React.CSSProperties}
+        />
+      )}
+      <canvas ref={canvasRef} className="ai-meter" aria-hidden="true" />
+      {/* What a tap does now, on its top trailing corner (see
+          CHARACTER.badge); the button's label says it, so hidden here. */}
+      {CHARACTER.badge && (
+        <span
+          ref={badgeRef}
+          className={`ai-badge ${rtl ? 'rtl' : ''}`}
+          data-color={CHARACTER.badge.color}
+          data-open="false"
+          aria-hidden="true"
+          style={{
+            '--badge-from': `rgb(${CHARACTER.colors.from.join(' ')})`,
+            '--badge-to': `rgb(${CHARACTER.colors.to.join(' ')})`,
+          } as React.CSSProperties}
+        >
+          <svg className="ai-badge-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" /></svg>
+          <svg className="ai-badge-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.6" /><rect x="13.8" y="5" width="4.2" height="14" rx="1.6" /></svg>
+          <svg className="ai-badge-play" viewBox="0 0 24 24"><path d="M8 5.6c0-1 1.1-1.6 2-1.1l9.2 6.1c.8.5.8 1.7 0 2.2L10 18.9c-.9.5-2-.1-2-1.1V5.6Z" /></svg>
+        </span>
+      )}
+    </>
+  );
 }

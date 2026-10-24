@@ -14,7 +14,7 @@ import { TextStepOutputChunk, TextStepsInput } from '../../entities/Task.js';
 import { JsonLineSplitter } from '../../functions/json-splitter.js';
 import { calculateEstimatedToken } from '../../functions/others.js';
 import { calculateCost } from '../../functions/pricing.js';
-import { CompactForTextSteps } from '../../messages/compact-for-text-steps/index.js';
+import { CompactForTextSteps } from '../../conversations/compact-for-text-steps/index.js';
 import { TEACH_PLAN_SOURCE_OF_TRUTH, TEACHING_PLAN } from '../../prompts/teaching-plan-4 - lines.js';
 import { AgentLine } from '../../server/types.js';
 import { CallTool } from '../../tools/call/index.js';
@@ -93,7 +93,7 @@ export const createService = (
         // prefix caching, which lowers time-to-first-token on repeat calls.
         // Mid-conversation "system" messages (instructions, page-analysis)
         // become user text so their position in the conversation is kept.
-        let systemInstruction = input.instructions ?? TEACHING_PLAN;
+        let systemInstruction = TEACHING_PLAN;
         if(input.pageIndex) {
             systemInstruction += TEACH_PLAN_SOURCE_OF_TRUTH
         }
@@ -107,14 +107,14 @@ export const createService = (
         messages.forEach((message, i) => {
             const estimatedTokens = calculateEstimatedToken([{ content: message.content }])
             if (estimatedTokens > MAX_INPUT_TOKENS && message.type != "page-image" && message.type != "user-upload-image" && message.type != "user-audio") {
-                console.error(`MAX_INPUT_TOKEN_EXCEEDED.`, message.type, message.content)
+                console.error(`MAX_INPUT_TOKEN_EXCEEDED.`, message.type, message.content!)
                 throw new Error(`MAX_INPUT_TOKEN_EXCEEDED. tokens: ${estimatedTokens}. key: ${message.uid}`)
             }
 
             switch (message.type) {
                 case "page-image":
                 case "user-audio": 
-                    const pcm = Buffer.from(message.content, 'base64'); // all chunks of one utterance
+                    const pcm = Buffer.from(message.imageBase64!, 'base64'); // all chunks of one utterance
                     const wav = pcmToWav(pcm, 24000, 1, 16);
                     push('user', { inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } });
                     break;
@@ -151,7 +151,8 @@ export const createService = (
                 stepIndex: index,
                 stepId: line.stepId,
                 lines: [{
-                    lineId: "0",
+                    lineId: `s-${index}-l-0`,
+                    className: `line-${index}-l-0`,
                     lang: line.lang,
                     textToSay: line.textToSay
                 }],

@@ -9,6 +9,7 @@ import { MessageE } from '../../entities/Message.js';
 export const createService = (
     context: {
         getUserId: Context.GetUserId
+        getProfileUid: Context.getProfileUid
     },
     depends: {
         tajData: {
@@ -21,7 +22,10 @@ export const createService = (
 ) =>
     createBaseService<Def>(serviceName, ['conversationUid',], async (params, scope, errorout, warn) => {
 
-        const userId = await context.getUserId(scope)
+        let userId = await context.getProfileUid(scope)
+        if(!userId) {
+            userId = await context.getUserId(scope)
+        }
 
         if(!userId) {
             throw errorout({

@@ -14,18 +14,26 @@
   /* The main area (caption/options) is this wide whether the board is open or
      not, so its text keeps the same line breaks as the board comes and goes.
      It's what's left beside the board in the wide panel:
-     800px panel - 2 x 15px padding - 400px board - 14px gap. */
+     800px panel - 2 x 8px padding - 7px margin - 407px board - 14px gap
+     (see "Board inset"). */
   --panel-main-width: 356px;
 
+  /* The tools under the content: the 60px row of buttons, the 40px input
+     and the 10px under it. */
+  --tools-height: 110px;
+
   /* The expanded area's whole height (the list, or the conversation's header
-     and tabs plus the open tab), the same for both so switching between them
-     doesn't jump: 440px, less on a short screen (leaving room for the
-     panel's tools), never under 312px. */
-  --expanded-height: max(312px, min(440px, calc(100dvh - 150px)));
-  /* The conversation's header and tabs above the tab: 15px top padding
-     (the list's, so the header row sits at the same place in both), the
-     36px header row, 6px, then the 38px tabs. */
-  --conv-head-height: 95px;
+     and tabs plus the open tab, or the board view), the same for all so
+     switching between them doesn't jump: 360px (about 470px with the tools,
+     compact over the page on a desktop), less on a shorter screen, so the
+     whole panel is never taller than 60% of the window; never under 160px,
+     to stay usable. */
+  --expanded-height: max(160px, min(360px, calc(60dvh - var(--tools-height))));
+  /* The conversation's header above the tab: its one 32px row (back, and
+     the tabs) in the middle of 48px, 8px above and below, keeping the
+     divider under it (see lib/convDividers) off the tabs. As the list's
+     header band and title row, so switching doesn't jump. */
+  --conv-head-height: 48px;
 
   position: fixed;
 
@@ -114,7 +122,7 @@
   border: 0;
   border-radius: 12px;
 
-  background-color: rgb(2555 255 255 / 30%);
+  background-color: rgb(255 255 255 / 30%);
   color: #000;
 
   cursor: pointer;
@@ -144,7 +152,7 @@
 .control-btn.active {
   color: #111;
 
-  background-color: rgb(2555 255 255 / 80%);
+  background-color: rgb(255 255 255 / 80%);
 
   box-shadow:
     inset 0 1px 2px rgba(0, 0, 0, 0.08);
@@ -250,7 +258,6 @@
 
 .input-attach-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #ffffffb3;
 }
 
 /* Offline: nothing can be attached, like the input itself. */
@@ -371,10 +378,141 @@ type AIStatus =
 }
 
 /* The character draws its own shape (a squircle reaches past the circle at
-   the corners), so the core doesn't clip it to a circle. */
-.ai-core.character {
+   the corners), and its glow reaches past its edge (see .ai-glow), so the core
+   clips neither. As specific as the states' rule above (which hides the
+   overflow), and after it, so it wins: the glow was cut at the core's box. */
+.ai-control .ai-core.character {
   border-radius: 0;
   overflow: visible;
+}
+
+/* A faint glow behind the character, so it stands out a little (on the dark
+   panel, and alone over the page when collapsed): its face's colours blurred
+   just past its edge, turning with them (--glow-angle, set each frame by
+   AiCharacter); the same in every state. Its strength, reach and blur come
+   from config/aiIcon (CHARACTER.glow), stronger in the light theme: a pale
+   tint has little contrast on white. */
+.ai-glow {
+  position: absolute;
+  inset: calc(-1 * var(--glow-spread));
+  border-radius: 38%;
+  background: linear-gradient(var(--glow-angle, 90deg), var(--glow-from), var(--glow-to));
+  filter: blur(var(--glow-blur));
+  /* --reveal: the character fading in when it first shows (AiCharacter). */
+  opacity: calc(var(--glow-dark) * var(--reveal, 1));
+  pointer-events: none;
+}
+
+:root[data-theme='light'] .ai-glow {
+  opacity: calc(var(--glow-light) * var(--reveal, 1));
+}
+
+/* Over the glow. */
+.ai-core.character .ai-meter {
+  position: relative;
+}
+
+.panel.collapsed .ai-glow {
+  inset: calc(-1 * var(--glow-collapsed-spread));
+  filter: blur(var(--glow-collapsed-blur));
+}
+
+/* The character's badge (config/aiIcon CHARACTER.badge, AiCharacter): what a
+   tap does now (stop, pause, play), a small round on its top trailing corner,
+   a little out from the face. It follows that corner as the icon leans and
+   bounces (--badge-dx/dy, set each frame), staying upright. Pops in with a
+   spring, shrinks away; a swap fades the old glyph out, then the new in
+   (.swapping). Its colour: the face's gradient ('eyes'), white ('light'), or
+   the theme's ('theme'). */
+.ai-badge {
+  --badge-size: 15px;
+  --badge-glyph: 9px;
+  --badge-out: -5px;
+  position: absolute;
+  top: calc(var(--badge-out) - 0.5px);
+  right: var(--badge-out);
+  z-index: 3;
+  width: var(--badge-size);
+  height: var(--badge-size);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: oklch(26% 0.02 264);
+  box-shadow: 0 0 0 1px rgb(22 24 33 / 9%), 0 4px 12px -4px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 18%);
+  translate: var(--badge-dx, 0px) var(--badge-dy, 0px);
+  scale: 0.4;
+  opacity: 0;
+  pointer-events: none;
+  transition: scale 0.18s ease-in, opacity 0.14s ease-in;
+}
+
+.ai-badge.rtl {
+  right: auto;
+  left: var(--badge-out);
+}
+
+.ai-badge[data-open='true'] {
+  scale: 1;
+  opacity: 1;
+  transition: scale 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.16s ease-out;
+}
+
+.ai-badge[data-color='eyes'] {
+  background: linear-gradient(135deg, var(--badge-from), var(--badge-to));
+  color: oklch(22% 0.03 264);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 18%), 0 4px 12px -4px rgb(80 90 200 / 45%), 0 1px 2px rgb(0 0 0 / 20%);
+}
+
+:root:not([data-theme='light']) .ai-badge[data-color='theme'] {
+  background: oklch(24% 0.012 264);
+  color: oklch(94% 0.01 264);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 4px 12px -4px rgb(0 0 0 / 50%), 0 1px 2px rgb(0 0 0 / 30%);
+}
+
+.ai-badge svg {
+  display: none;
+  width: var(--badge-glyph);
+  height: var(--badge-glyph);
+  fill: currentColor;
+  /* Each glyph comes in as it's shown (display none to block starts it; a
+     transition wouldn't run from display none, so the new glyph popped in at
+     full strength right after the old faded: a flicker). */
+  animation: ai-badge-glyph-in 0.2s ease-out;
+}
+
+@keyframes ai-badge-glyph-in {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+
+.ai-badge[data-control='stop'] .ai-badge-stop,
+.ai-badge[data-control='pause'] .ai-badge-pause,
+.ai-badge[data-control='play'] .ai-badge-play {
+  display: block;
+}
+
+.ai-badge.swapping svg {
+  opacity: 0;
+  scale: 0.8;
+  transition: opacity 0.12s ease-in, scale 0.12s ease-in;
+}
+
+/* Collapsed, the icon is bigger (58px): so is its badge. */
+.panel.collapsed .ai-badge {
+  --badge-size: 22px;
+  --badge-glyph: 11.5px;
+  --badge-out: -9px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-badge,
+  .ai-badge[data-open='true'] {
+    scale: 1;
+    transition: opacity 0.2s;
+  }
 }
 
 
@@ -416,6 +554,18 @@ type AIStatus =
   }
 }
 
+/* The character offline (see AiCharacter): its own shape and background, its
+   wifi bars searching in its face's place, so no core fill and no dashed
+   ring (in any theme). */
+:root[data-theme] .ai-control.offline .ai-core.character {
+  background: transparent;
+  box-shadow: none;
+}
+
+.ai-control.offline:has(.ai-core.character) .ai-ring {
+  display: none;
+}
+
 /* Ready and listening are status only: tapping does nothing, so no pointer
    and no hover/press feedback. The icon acts only to stop an answer. */
 .ai-control[aria-disabled='true'] {
@@ -443,17 +593,17 @@ type AIStatus =
 }
 
 .ai-control:focus-visible .ai-core {
-  box-shadow:
-    0 0 0 3px rgba(99, 91, 255, 0.18),
-    0 2px 6px rgba(0, 0, 0, 0.1);
+  outline: none;
 }
 .panel-content-whiteboard {
   width: 200px;
   background-color: #fff;
   color: #1a1a1a;
   padding: 4px;
-  border-radius: 15px;
-  height: 250px;
+  /* The panel's 20px less the 8px inset round it (see "Board inset"), so
+     the gap between them is even all the way round. */
+  border-radius: 12px;
+  height: 264px;
 
   box-sizing: border-box;
   display: flex;
@@ -466,6 +616,15 @@ type AIStatus =
 .panel-content {
   border-radius: 20px 20px 0 0;
   padding: 15px;
+}
+
+/* Board inset: with the board up, the content area's inset is 8px rather
+   than 15px, so the board gets that room (14px more each way); the board's
+   corners follow the panel's (12px). Captions and options beside or under
+   it keep 15px from the panel's edge by their own margin. Captions alone,
+   the history and a minimized or empty panel keep their own. */
+.panel:is(.panel-content-1, .panel-content-2):not(.main-only, .history-open, .minimized) .panel-content {
+  padding: 8px;
 }
 
 
@@ -563,6 +722,36 @@ type AIStatus =
    squeeze it back to the board's width. */
 .panel-content-whiteboard-content {
   flex: none;
+  transition: opacity 0.3s ease;
+}
+
+/* The step heard (or shown) has no board of its own: the one up is an
+   earlier step's, kept, at 30% strength. The card as a whole, its white
+   too (a narrow board's white is its content's), not only what's drawn on
+   it; the card itself isn't faded with opacity, which would fade the
+   playback buttons over it as well. */
+.panel-content-whiteboard[data-earlier]:not([data-fit-narrow]) {
+  background-color: rgb(255 255 255 / 30%);
+}
+.panel-content-whiteboard[data-earlier] .panel-content-whiteboard-content {
+  opacity: 0.3;
+}
+
+/* A tall board, shrunk to fit, is narrower than the board area (see
+   useBoardFit): the white card hugs it, rather than leaving white margins
+   either side. Boards of the usual size keep the whole white card. */
+.panel-content-whiteboard {
+  transition: background-color 0.2s ease;
+}
+
+.panel-content-whiteboard[data-fit-narrow] {
+  background-color: transparent;
+}
+
+.panel-content-whiteboard[data-fit-narrow] .panel-content-whiteboard-content {
+  background-color: #fff;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 
@@ -588,8 +777,8 @@ type AIStatus =
 }
 
 .panel-content-whiteboard.visible {
-  width: 400px;
-  flex: 0 0 400px;
+  width: 407px;
+  flex: 0 0 407px;
 }
 
 /* The main area and the board switch size at once; their fading in and out
@@ -625,6 +814,8 @@ type AIStatus =
   width: var(--panel-main-width);
   flex: 0 0 var(--panel-main-width);
   min-width: 0;
+  /* 15px from the panel's edge, as on its own (see "Board inset"). */
+  margin-inline-start: 7px;
 }
 
 
@@ -798,7 +989,6 @@ type AIStatus =
 
 .panel-task-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px color-mix(in oklch, var(--color-accent-600) 60%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -830,7 +1020,18 @@ type AIStatus =
   letter-spacing: 0.02em;
 }
 
-.cc-btn.on {
+/* The page analysis tools (development only), at the end of the trailing
+   group: round, as the voice controls beside it. */
+.parts-btn {
+  align-self: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 999px;
+}
+
+.cc-btn.on,
+.parts-btn.on {
   background: #fff;
   color: #111;
 }
@@ -977,7 +1178,6 @@ type AIStatus =
 
 .playback-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.35);
 }
 
 /* Speed toggle beside the AI button */
@@ -1015,13 +1215,12 @@ type AIStatus =
 
 /* Starting: waits until the mic is up */
 .mic-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.3;
   cursor: default;
 }
 
 .mic-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.35);
 }
 
 .rate-btn {
@@ -1095,7 +1294,42 @@ type AIStatus =
 .panel.history-open .panel-content {
   opacity: 1;
   height: var(--expanded-height);
-  padding: 15px;
+  /* No bottom padding: the lists scroll right down to the tools (their
+     own padding keeps the space, see "History scrollbars"). 4px on both
+     sides, so a list's scrollbar sits near the panel's edge on whichever
+     side the browser puts it (the end, or the right even in Arabic, as
+     Safari does); the lists and what doesn't scroll make up the rest to 15px
+     as their own padding. */
+  padding: 8px 4px 0;
+}
+
+/* The list's title row in the middle of a 48px header band (8px above and
+   below it), as the conversation's; the list starts under it, where its
+   line or shade is. */
+.panel.history-open .conv-history > .conv-header {
+  padding-inline: 11px;
+  margin-bottom: 8px;
+}
+
+.panel.history-open .conv-skeleton {
+  padding-inline: 14px;
+  padding-bottom: 15px;
+}
+
+.panel.history-open .conv-history-state {
+  padding-inline: 35px;
+}
+
+/* The hidden whiteboard is 0 wide, but its 4px padding each side would
+   still take 8px beside the history (on the start side), pushing it in. */
+.panel.history-open .panel-content-whiteboard {
+  padding: 0;
+}
+
+/* In the conversation, the lists also scroll right up to its header (the
+   space above their content is theirs, see "History scrollbars"). */
+.panel.conv-open.history-open .panel-content {
+  padding-top: 0;
 }
 
 .panel-history {
@@ -1137,8 +1371,8 @@ type AIStatus =
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 36px;
-  margin-bottom: 8px;
+  min-height: 32px;
+  margin-bottom: 6px;
 }
 
 /* The step view's header: back to the conversation at the start; at the
@@ -1149,8 +1383,9 @@ type AIStatus =
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 36px;
-  padding: 15px 15px 0;
+  /* The 48px header band, as the conversation's and the list's. */
+  height: 48px;
+  padding: 8px 15px;
   animation: conv-skeleton-in 200ms ease both;
 }
 
@@ -1180,12 +1415,12 @@ type AIStatus =
 /* The conversation's header and tabs, across the top of the panel over
    whichever tab is open (the Board tab being the live main area and board). */
 .panel-conv-head {
-  /* Fades in with the conversation (it stays put while switching tabs). */
-  animation: conv-skeleton-in 200ms ease both;
+  /* No fade of its own: it comes with the conversations tab, which shows
+     as a cut (a fade here, restarted after the switch, flashed it). */
   height: var(--conv-head-height);
   box-sizing: border-box;
-  /* As the list's content padding: its header row lines up with this one. */
-  padding: 15px 15px 0;
+  /* Its row lines up with the list's (see --conv-head-height). */
+  padding: 8px 15px;
   overflow: hidden;
 }
 
@@ -1230,30 +1465,59 @@ type AIStatus =
 .conv-head {
   flex: none;
   margin-bottom: 10px;
+  /* One row: the back arrow, then the tabs filling the rest. */
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.conv-head .conv-header {
-  margin-bottom: 6px;
+.conv-head .conv-tabs {
+  /* As wide as its tabs, centred (never past the row). */
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: auto;
 }
 
-/* The tabs: a segmented control across the area; the open one is solid. */
+/* With the back arrow at the start, the same room (32px + the 6px gap) kept
+   at the end, so the tabs are centred on the whole row, not on what the
+   arrow leaves. */
+.conv-head:has(> .conv-header-back) {
+  padding-inline-end: 38px;
+}
+
+/* Back to all conversations, as just the arrow: a round 32px button. */
+.conv-header-back.icon-only {
+  flex: none;
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.conv-header-back.icon-only svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* The tabs: a segmented control, each tab as wide as its content (icon and
+   label); the open one is solid. */
 .conv-tabs {
   display: flex;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: 12px;
   background: #ffffff14;
 }
 
 .conv-tab {
-  flex: 1;
+  flex: none;
   min-width: 0;
-  height: 32px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 8px;
+  padding: 0 24px;
 
   border: 0;
   border-radius: 9px;
@@ -1294,7 +1558,6 @@ type AIStatus =
 
 .conv-tab:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #ffffffb3;
 }
 
 .conv-tabpanel {
@@ -1312,39 +1575,6 @@ type AIStatus =
   flex: 1;
   min-height: 0;
   height: auto;
-}
-
-/* Back to the live board from a step picked in the chat: above the step's
-   text in the main area. */
-.conv-board-live {
-  align-self: flex-start;
-  flex: none;
-  margin-bottom: 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 12px;
-
-  border: 0;
-  border-radius: 999px;
-  background: #ffffff1f;
-  color: #fff;
-
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.conv-board-live:hover {
-  background: #ffffff33;
-}
-
-.conv-board-live:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px #ffffffb3;
 }
 
 .conv-board-live-dot {
@@ -1365,10 +1595,8 @@ type AIStatus =
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   align-content: start;
   gap: 6px;
+  /* A gap on the scrollbar's side, as in the chat (see .conv-history-list). */
   padding: 2px;
-
-  scrollbar-width: thin;
-  scrollbar-color: #ffffff40 transparent;
 }
 
 .conv-file {
@@ -1400,7 +1628,6 @@ type AIStatus =
 
 .conv-file:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #ffffffb3;
 }
 
 /* Narrow panels: the tabs keep their icons and labels, a little tighter. */
@@ -1414,7 +1641,7 @@ type AIStatus =
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  line-height: 36px;
+  line-height: 32px;
   letter-spacing: normal;
 }
 
@@ -1423,7 +1650,7 @@ type AIStatus =
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 36px;
+  height: 32px;
 
   border: 0;
   border-radius: 999px;
@@ -1493,7 +1720,6 @@ type AIStatus =
 .conv-header-back:focus-visible,
 .conv-header-new:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #ffffffb3;
 }
 
 /* A conversation in the list: a quiet row, its name and when it started. */
@@ -1527,7 +1753,6 @@ type AIStatus =
 
 .conv-list-item:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #ffffffb3;
 }
 
 /* The one being continued now. */
@@ -1600,11 +1825,9 @@ type AIStatus =
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* Room for the selected step's ring, which the list would clip */
+  /* Room for the selected step's ring, which the list would clip (the
+     scrollbar's side: see "History scrollbars" below). */
   padding: 3px;
-
-  scrollbar-width: thin;
-  scrollbar-color: #ffffff40 transparent;
 }
 
 /* What the user sent: a quiet bubble at the end side, like a chat. */
@@ -1664,7 +1887,6 @@ type AIStatus =
 
 .conv-history-user-image:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #ffffffb3;
 }
 
 /* Text sent with an image keeps the bubble's usual inset. */
@@ -1753,8 +1975,35 @@ type AIStatus =
   transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 
-.conv-history-step + .conv-history-step {
+.conv-history-step + .conv-history-step,
+
+.conv-history-step + .conv-history-options {
   border-top: 1px solid #0000001a;
+}
+
+/* The question an answer ended on: its options, the bubble's last section,
+   each in full (wrapping, not cut to one line as the options bubble). Only
+   the conversation's last question's are buttons; earlier ones are faded. */
+.conv-history-options {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 12px 10px;
+}
+
+.conv-history .pannel-message-option.conv-history-option {
+  margin: 0;
+  max-height: none;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.conv-history .pannel-message-option.conv-history-option.past {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .conv-history-step:hover {
@@ -1765,9 +2014,14 @@ type AIStatus =
   background: #eceef1;
 }
 
-/* The step open in the step view: a soft tint, no border. */
-.conv-history-step.selected {
-  background: color-mix(in oklch, var(--color-accent-600) 10%, white);
+/* A step without a board doesn't open: no pointer, no hover or press. */
+.conv-history-step.static {
+  cursor: default;
+}
+
+.conv-history-step.static:hover,
+.conv-history-step.static:active {
+  background: transparent;
 }
 
 /* The ring is for keyboard focus only (taps don't focus the step); inset,
@@ -1777,7 +2031,7 @@ type AIStatus =
 }
 
 .conv-history-step:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--color-accent-600, #2563eb);
+  outline: none;
 }
 
 /* The whole text, however long, wrapping long words rather than overflowing. */
@@ -1787,7 +2041,13 @@ type AIStatus =
   overflow-wrap: anywhere;
 }
 
-/* With a board: the board floats at the end, 55% of the section's width,
+/* Each of a step's lines on its own, in its own language's direction (an
+   English line runs left to right in an Arabic answer). */
+.conv-history-step-line {
+  display: block;
+}
+
+/* With a board: the board floats at the end, half the section's width,
    and the text wraps beside it at the start and on under it; the section
    holds the float in. */
 .conv-history-step.has-board {
@@ -1806,7 +2066,7 @@ type AIStatus =
 .conv-history-step-board {
   float: right;
   float: inline-end;
-  width: 55%;
+  width: 50%;
   margin-block: 2px 8px;
   margin-inline-start: 12px;
   aspect-ratio: 8 / 5;
@@ -1972,10 +2232,10 @@ type AIStatus =
    Portrait tablets (716–831px wide)
    ================================= */
 
-/* Side by side as on wider screens, each part 50px narrower: the board 350px
-   and the main area 306px, in a 700px panel (350 + 306 + 14 gap + 30
-   padding), which fits from 716px. Covers the iPad mini (744), Galaxy Tab
-   (~800) and iPad / iPad Air (810–820) upright. The board keeps its 250px
+/* Side by side as on wider screens, each part 50px narrower: the board 357px
+   and the main area 306px, in a 700px panel (357 + 306 + 14 gap + 7 margin
+   + 16 padding), which fits from 716px. Covers the iPad mini (744), Galaxy Tab
+   (~800) and iPad / iPad Air (810–820) upright. The board keeps its 264px
    height. Not on a phone turned sideways (as wide, but too short for the
    panel): see the stacked layout below. */
 @media (min-width: 716px) and (max-width: 831px) and (min-height: 500px) {
@@ -1990,7 +2250,7 @@ type AIStatus =
   /* Width only: in its column a flex-basis would be its height (see
      .panel-board-column). */
   .panel-content-whiteboard.visible {
-    width: 350px;
+    width: 357px;
   }
 }
 
@@ -2011,11 +2271,15 @@ type AIStatus =
     width: min(500px, calc(100vw - 16px));
   }
 
-  /* Each part takes the panel's width less its padding (2 x 15px), alone or
-     stacked. */
-  .panel-content-1 .panel-content-main.visible,
-  .panel-content-whiteboard.visible {
+  /* Each part takes the panel's width less its padding, alone or stacked:
+     captions alone 2 x 15px, the board 2 x 8px (see "Board inset"). */
+  .panel-content-1 .panel-content-main.visible {
     width: min(470px, calc(100vw - 46px));
+    flex: 0 0 auto;
+  }
+
+  .panel-content-whiteboard.visible {
+    width: min(484px, calc(100vw - 32px));
     flex: 0 0 auto;
   }
 
@@ -2037,6 +2301,8 @@ type AIStatus =
   .panel-content-2 .panel-content-main.visible {
     width: auto;
     flex: none;
+    /* 15px from the panel's edges, under the board's 8px inset. */
+    margin-inline: 7px;
     max-height: 35vh;
     overflow-y: auto;
   }
@@ -2081,7 +2347,7 @@ type AIStatus =
 
   /* The whiteboard, alone, a little taller (and the content area with it). */
   .panel-content-whiteboard {
-    height: 300px;
+    height: 314px;
   }
 
   .panel-content {
@@ -2109,7 +2375,7 @@ type AIStatus =
   .conv-tab {
     font-size: 14px;
     gap: 5px;
-    padding: 0 6px;
+    padding: 0 20px;
   }
 
   .conv-list-item-title {
@@ -2124,19 +2390,21 @@ type AIStatus =
     font-size: 15px;
   }
 
-  /* Chat bubbles. */
+  /* Chat bubbles, the user's and the tutor's alike. */
   .conv-history-user,
   .conv-history-step {
-    font-size: 15.5px;
+    font-size: 14.5px;
   }
 
   /* A step's board beside its text would be too small to read here: it
-     goes across the bubble, above the text. */
+     goes above the text, centred, at 60% of the bubble's width (its height
+     follows, 16:10). A board narrower than that (shrunk to its frame, see
+     useBoardFit) is centred too. */
   .conv-history-step.has-board .conv-history-step-board,
   html[dir] .conv-history-step.has-board .conv-history-step-board {
     float: none;
-    width: 100%;
-    margin: 0 0 8px;
+    width: 60%;
+    margin: 0 auto 8px;
   }
 }
 
@@ -2167,4 +2435,2401 @@ type AIStatus =
     width: 46px;
     height: 46px;
   }
+}
+
+
+/* =================================
+   Light theme
+   ================================= */
+
+/* Everything above is the dark panel: white-on-glass controls round white
+   bubbles. In the light theme (see lib/appTheme) the panel is a solid white
+   card with a deep shadow, the see-through whites become see-through ink,
+   what was solid white to stand out (a toggle that's on, the one solid
+   button) becomes solid ink, and the tutor's bubbles turn a soft grey. */
+:root[data-theme='light'] {
+  .panel {
+    --ink: 22 24 33;
+    /* Its own layer over the page: a solid white card (nothing of the page
+       shows through), a crisp edge and one soft shadow lifting it off (two
+       layers, one long and deep, read as a heavy band under it). */
+    background: #fff;
+    box-shadow:
+      0 0 0 1px rgb(var(--ink) / 10%),
+      0 8px 24px -8px rgb(var(--ink) / 14%);
+    backdrop-filter: none;
+    color: rgb(var(--ink));
+  }
+
+  /* Focus rings: the accent, as white wouldn't show. */
+  .input-attach-btn:focus-visible,
+  .conv-tab:focus-visible,
+  .conv-file:focus-visible,
+  .conv-header-back:focus-visible,
+  .conv-header-new:focus-visible,
+  .conv-list-item:focus-visible,
+  .conv-history-user-image:focus-visible {
+  outline: none;
+}
+
+  /* Tool buttons */
+  .control-btn {
+    background-color: rgb(var(--ink) / 6%);
+    color: rgb(var(--ink));
+  }
+
+  .control-btn:hover {
+    background: rgb(var(--ink) / 11%);
+    color: rgb(var(--ink));
+  }
+
+  .control-btn.active,
+  .control-btn.active:hover {
+    background: rgb(var(--ink) / 14%);
+    color: rgb(var(--ink));
+  }
+
+  .cc-btn.on,
+  .parts-btn.on,
+  .history-btn.on,
+  .history-btn.on:hover {
+    background: rgb(var(--ink));
+    color: #fff;
+  }
+
+  .history-btn:not(.on):hover {
+    background-color: rgb(var(--ink) / 11%);
+    color: rgb(var(--ink));
+  }
+
+  .mic-btn,
+  .rate-btn {
+    background: rgb(var(--ink) / 6%);
+    color: rgb(var(--ink));
+  }
+
+  .mic-btn:hover:not(:disabled),
+  .rate-btn.changed {
+    background: rgb(var(--ink) / 14%);
+  }
+
+  .rate-btn.changed:hover {
+    background: rgb(var(--ink) / 18%);
+  }
+
+  .mic-btn.on,
+  .mic-btn.on:hover:not(:disabled) {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  /* Text input */
+  .tools-bar .input-wrapper {
+    background: #fff;
+    box-shadow: inset 0 0 0 1px rgb(var(--ink) / 10%);
+  }
+
+  /* Typing: its edge a step stronger (no accent: see CLAUDE.md). */
+  .tools-bar .input-wrapper:focus-within {
+    box-shadow: inset 0 0 0 1px rgb(var(--ink) / 20%);
+  }
+
+  .tools-bar .input-wrapper input {
+    color: rgb(var(--ink));
+    caret-color: var(--color-accent-600);
+  }
+
+  .tools-bar .input-wrapper input::placeholder {
+    color: rgb(var(--ink) / 45%);
+  }
+
+  .tools-bar .input-wrapper.disabled {
+    background: rgb(var(--ink) / 4%);
+    box-shadow: none;
+  }
+
+  .tools-bar .input-wrapper.disabled input::placeholder {
+    color: rgb(var(--ink) / 30%);
+  }
+
+  .input-attach-btn {
+    background: rgb(var(--ink) / 7%);
+    color: rgb(var(--ink));
+  }
+
+  .input-attach-btn:hover:not(:disabled),
+  .input-attach-btn[data-state='open'] {
+    background: rgb(var(--ink) / 13%);
+  }
+
+  .input-attach-progress {
+    background: conic-gradient(var(--color-accent-600) calc(var(--progress, 0) * 360deg), rgb(var(--ink) / 12%) 0);
+  }
+
+  /* AI icon, offline: quiet grey rather than near-black. */
+  .ai-control.offline .ai-core {
+    background: rgb(var(--ink) / 8%);
+    color: rgb(var(--ink) / 55%);
+  }
+
+  .ai-control.offline:hover .ai-core {
+    color: rgb(var(--ink) / 80%);
+  }
+
+  .ai-control.offline .ai-ring {
+    border-color: rgb(var(--ink) / 25%);
+  }
+
+  /* On the white panel the tutor's bubbles turn a soft grey (tails too), the
+     user's stay accent-tinted. The whiteboard stays white (its content is
+     drawn for white), set off by a hairline. */
+  .panel-caption,
+  .panel-message,
+  .panel-caption::after,
+  .panel-message::after,
+  .conv-history-answer {
+    background: oklch(96% 0.006 264);
+  }
+
+
+
+  .conv-history-step + .conv-history-step,
+
+
+
+  .conv-history-step + .conv-history-options {
+    border-top-color: rgb(var(--ink) / 8%);
+  }
+
+  .panel-content-whiteboard.visible:not([data-fit-narrow]),
+  .panel-content-whiteboard[data-fit-narrow] .panel-content-whiteboard-content,
+  .conv-history-step-board {
+    box-shadow: inset 0 0 0 1px rgb(var(--ink) / 10%);
+  }
+
+  .playback-controls {
+    background: rgb(var(--ink) / 6%);
+  }
+
+  .playback-btn {
+    color: rgb(var(--ink));
+  }
+
+  .playback-btn:hover:not(:disabled) {
+    background: rgb(var(--ink) / 8%);
+  }
+
+  /* Conversations */
+  .panel-step-position,
+  .panel-board-empty,
+  .conv-history-state {
+    color: rgb(var(--ink) / 62%);
+  }
+
+  .panel-step-live {
+    background: rgb(var(--ink) / 7%);
+    color: rgb(var(--ink));
+  }
+
+  .conv-tabs {
+    background: rgb(var(--ink) / 7%);
+  }
+
+  .conv-tab {
+    color: rgb(var(--ink) / 68%);
+  }
+
+  @media (hover: hover) {
+    .conv-tab:hover:not(.selected) {
+      background: rgb(var(--ink) / 5%);
+      color: rgb(var(--ink));
+    }
+  }
+
+  .conv-tab.selected {
+    background: #fff;
+    color: rgb(var(--ink));
+    box-shadow: 0 1px 2px rgb(var(--ink) / 14%);
+  }
+
+  .panel {
+    --scrollbar-thumb: rgb(var(--ink) / 22%);
+  }
+
+  .conv-file,
+  .conv-history-user-image {
+    background: rgb(var(--ink) / 6%);
+  }
+
+  .conv-header-title,
+  .conv-header-back {
+    color: rgb(var(--ink));
+  }
+
+  .conv-header-back:hover {
+    background: rgb(var(--ink) / 7%);
+  }
+
+  .conv-header-new,
+  .conv-history-retry {
+    background: rgb(var(--ink));
+    color: #fff;
+  }
+
+  .conv-header-new:hover,
+  .conv-history-retry:hover {
+    background: rgb(var(--ink) / 85%);
+  }
+
+  .conv-list-item {
+    background: rgb(var(--ink) / 4.5%);
+    color: rgb(var(--ink));
+  }
+
+  .conv-list-item:hover {
+    background: rgb(var(--ink) / 8%);
+  }
+
+  .conv-list-item.current {
+    background: var(--color-accent-50);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-accent-600) 30%, transparent);
+  }
+
+  .conv-history-user {
+    background: color-mix(in oklch, var(--color-accent-600) 12%, white);
+    color: rgb(var(--ink));
+  }
+
+  .conv-skeleton-bubble.tutor {
+    background: rgb(var(--ink) / 10%);
+  }
+
+  .conv-skeleton-bubble.user {
+    background: rgb(var(--ink) / 6%);
+  }
+}
+
+
+/* =================================
+   Panel style trial: glass / frosted / solid
+   ================================= */
+
+/* On trial, picked in the profile menu (lib/panelStyle) as
+   <html data-panel-style>. Unset, each theme keeps its current panel: the
+   original glass in dark, solid white in light. 'glass' is see-through,
+   'frosted' nearly opaque (94%) with a blur, 'solid' opaque.
+
+   Dark, frosted and solid: the app's dark surface instead of the grey glass
+   (which turns light grey over a white page, washing out its white text),
+   with an edge and a deep shadow; its buttons follow it, white-on-dark
+   (solid white still means "on"). */
+:root[data-theme='dark']:is([data-panel-style='frosted'], [data-panel-style='solid']) {
+  .panel {
+    background: oklch(19% 0.008 264 / 0.94);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 9%),
+      0 8px 24px -8px rgb(0 0 0 / 45%);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+
+  .control-btn,
+  .mic-btn,
+  .rate-btn {
+    background: rgb(255 255 255 / 10%);
+    color: rgb(255 255 255 / 92%);
+  }
+
+  .control-btn:hover,
+  .mic-btn:hover:not(:disabled),
+  .history-btn:not(.on):hover {
+    background: rgb(255 255 255 / 17%);
+    color: #fff;
+  }
+
+  .control-btn.active,
+  .control-btn.active:hover,
+  .rate-btn.changed {
+    background: rgb(255 255 255 / 24%);
+    color: #fff;
+  }
+
+  .rate-btn.changed:hover {
+    background: rgb(255 255 255 / 30%);
+  }
+
+  .cc-btn.on,
+  .parts-btn.on,
+  .history-btn.on,
+  .history-btn.on:hover {
+    background: #fff;
+    color: #111;
+  }
+
+  .mic-btn.on,
+  .mic-btn.on:hover:not(:disabled) {
+    background: #fff;
+    color: #16a34a;
+  }
+
+  .tools-bar .input-wrapper {
+    background: rgb(255 255 255 / 7%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+  }
+
+  .tools-bar .input-wrapper:focus-within {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
+  }
+
+  .tools-bar .input-wrapper input::placeholder {
+    color: rgb(255 255 255 / 50%);
+  }
+
+  .playback-controls {
+    background: rgb(255 255 255 / 10%);
+  }
+
+  .playback-btn {
+    color: #fff;
+  }
+
+  .playback-btn:hover:not(:disabled) {
+    background: rgb(255 255 255 / 14%);
+  }
+
+  .conv-tabs {
+    background: rgb(255 255 255 / 7%);
+  }
+
+  .conv-tab {
+    color: rgb(255 255 255 / 75%);
+  }
+}
+
+:root[data-theme='dark'][data-panel-style='solid'] .panel {
+  background: oklch(19% 0.008 264);
+  backdrop-filter: none;
+}
+
+/* Light, glass and frosted: see-through grey instead of solid white, so the
+   tutor's bubbles go back to white, set off by a hairline shadow (a drop
+   shadow on the caption and options, so their tails get it too). */
+:root[data-theme='light']:is([data-panel-style='glass'], [data-panel-style='frosted']) {
+  .panel-caption,
+  .panel-message,
+  .panel-caption::after,
+  .panel-message::after,
+  .conv-history-answer {
+    background: #fff;
+  }
+
+  .panel-caption,
+  .panel-message {
+    filter: drop-shadow(0 0 0.5px rgb(var(--ink) / 18%)) drop-shadow(0 1px 2px rgb(var(--ink) / 8%));
+  }
+
+  .conv-history-answer,
+  .conv-list-item.current {
+    background: #fff;
+    box-shadow: 0 0 0 1px rgb(var(--ink) / 7%), 0 1px 3px rgb(var(--ink) / 8%);
+  }
+}
+
+:root[data-theme='light'][data-panel-style='glass'] .panel {
+  background: oklch(95.5% 0.005 264 / 0.86);
+  box-shadow: 0 0 0 1px rgb(var(--ink) / 8%), var(--shadow-e2);
+  backdrop-filter: blur(12px);
+}
+
+:root[data-theme='light'][data-panel-style='frosted'] .panel {
+  background: oklch(94% 0.012 264 / 0.94);
+  box-shadow:
+    0 0 0 1px rgb(var(--ink) / 12%),
+    0 8px 24px -8px rgb(var(--ink) / 14%);
+  backdrop-filter: blur(16px) saturate(1.4);
+}
+
+
+/* =================================
+   Collapsed to the AI icon (trial, see lib/panelCollapse)
+   ================================= */
+
+/* Just the icon, larger, in the bottom corner on the trailing side (left
+   in Arabic, right in English), where a page has margin rather than text. No
+   panel around it, in any theme or panel style (hence !important over
+   their more specific rules): the icon casts its own shadow. */
+.panel.collapsed {
+  left: auto;
+  /* At the trailing edge of the page's content (the home page's column:
+     72rem at most, centred, 2.5rem in; opposite the footer's lines), not out
+     at the window's edge on a wide screen; 16px from the edge where the
+     window's narrower. */
+  inset-inline-end: max(16px, calc((100vw - 72rem) / 2 + 2.5rem));
+  /* Its face's top (3px inside its 64px box) on the bar's top line
+     (--tools-height up from the bar's bottom), level with the bar's AI icon,
+     so the bar opens from it in place. Lifted by padding, its `bottom` the
+     bar's own: the panel's `bottom` transitions (for the keyboard and moving
+     up/down), so a different one here slid the panel between them on every
+     collapse and open (the bar came down from above, the morph landed off).
+     The padding lets taps through to the page (only the icon takes them). */
+  /* Then 30% of its 64px (19px) lower than that, nearer the edge (asked
+     for; the bar's opening and morph measure where it really is). */
+  padding: 0 0 calc(var(--tools-height) - 61px - 19px);
+  pointer-events: none;
+  width: auto;
+  min-height: 0;
+  transform: none;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+.panel.collapsed.up {
+  /* Moved up: its top on the bar's there (8px down). */
+  top: 8px;
+  bottom: auto;
+}
+
+.panel.collapsed > :not(.tools-bar),
+.panel.collapsed .tools-input,
+.panel.collapsed .control-group,
+.panel.collapsed .controls-right > :not(.ai-control) {
+  display: none;
+}
+
+.panel.collapsed .tools-bar {
+  display: block;
+  padding: 0;
+}
+
+.panel.collapsed .ai-control {
+  pointer-events: auto;
+  width: 64px;
+  height: 64px;
+  animation: panel-collapse-in 240ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* The character draws itself sharper than its usual 40px, for this. */
+.panel.collapsed .ai-core,
+.panel.collapsed .ai-meter {
+  width: 58px;
+  height: 58px;
+}
+
+/* On the core, which clips the canvas: a shadow on the canvas would be cut. */
+.panel.collapsed .ai-core.character {
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 28%)) drop-shadow(0 1px 3px rgb(0 0 0 / 20%));
+}
+
+.panel.collapsed .ai-control.offline .ai-core {
+  box-shadow: 0 6px 14px rgb(0 0 0 / 28%);
+}
+
+.panel.collapsed .ai-control.offline .ai-core-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* The mic on: a green ring round the icon, so it's clear it's listening. */
+.panel.collapsed.mic-on .ai-control:not(.offline) .ai-ring {
+  inset: 0;
+  border: 2.5px solid #22c55e;
+  border-radius: 34%;
+}
+
+@keyframes panel-collapse-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel.collapsed .ai-control {
+    animation-name: conv-skeleton-in;
+  }
+}
+
+/* Morph (trial, see lib/iconMorph): the bar shrinks into the icon, landing
+   where it shows, so it doesn't pop in after. */
+:root[data-icon-morph='morph'] .panel.collapsed .ai-control {
+  animation: none;
+}
+
+
+/* =================================
+   Bottom sheet (trial, see lib/panelPosition)
+   ================================= */
+
+/* Against the screen's edge instead of floating 8px off it: the bottom (or,
+   moved up, the top), only the inner corners rounded, the shadow cast away
+   from the edge. Full width on a phone. Not the collapsed icon, which keeps
+   its corner. */
+:root[data-panel-position='sheet'] .panel:not(.collapsed) {
+  bottom: var(--keyboard-inset, 0px);
+  border-radius: 20px 20px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+:root[data-panel-position='sheet'] .panel.up:not(.collapsed) {
+  top: 0;
+  bottom: auto;
+  border-radius: 0 0 20px 20px;
+  padding-bottom: 0;
+  padding-top: env(safe-area-inset-top);
+}
+
+/* The light panel's shadow, cast up (or down) rather than all round. */
+:root[data-theme='light'][data-panel-position='sheet'] .panel:not(.collapsed) {
+  box-shadow:
+    0 0 0 1px rgb(var(--ink) / 10%),
+    0 -8px 24px -8px rgb(var(--ink) / 14%);
+}
+
+:root[data-theme='light'][data-panel-position='sheet'] .panel.up:not(.collapsed) {
+  box-shadow:
+    0 0 0 1px rgb(var(--ink) / 10%),
+    0 8px 24px -8px rgb(var(--ink) / 14%);
+}
+
+@media (max-width: 600px) {
+  :root[data-panel-position='sheet'] .panel:not(.collapsed) {
+    width: 100vw;
+    max-width: 100vw;
+  }
+}
+
+/* Dark sheet: shadows hardly show on a dark screen, so its depth comes from
+   light: a hairline lit along its open edge, a stronger shadow cast away
+   from the screen's edge (it shows over the white book page), and, when it's
+   the dark surface (frosted or solid), a step lighter than usual, as raised
+   surfaces are in the dark theme. */
+:root[data-theme='dark'][data-panel-position='sheet'] .panel:not(.collapsed) {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 12%),
+    0 -8px 24px -8px rgb(0 0 0 / 45%);
+}
+
+:root[data-theme='dark'][data-panel-position='sheet'] .panel.up:not(.collapsed) {
+  box-shadow:
+    inset 0 -1px 0 rgb(255 255 255 / 12%),
+    0 8px 24px -8px rgb(0 0 0 / 45%);
+}
+
+:root[data-theme='dark'][data-panel-position='sheet'][data-panel-style='frosted'] .panel:not(.collapsed) {
+  background: oklch(23% 0.01 264 / 0.94);
+}
+
+:root[data-theme='dark'][data-panel-position='sheet'][data-panel-style='solid'] .panel:not(.collapsed) {
+  background: oklch(23% 0.01 264);
+}
+
+
+/* =================================
+   Dark tutor bubbles (trial, see lib/tutorBubbles)
+   ================================= */
+
+/* In the dark theme, the tutor's bubbles a raised dark grey (a step lighter
+   than the panel, with a faint lit edge) instead of white; the user's turn
+   accent blue, so tutor and user differ by colour, not only brightness.
+   Boards inside stay white: they're drawn for it. */
+:root[data-theme='dark'][data-tutor-bubbles='dark'] {
+  .panel {
+    --bubble: oklch(31% 0.012 264);
+    --bubble-text: oklch(95% 0.004 264);
+    --bubble-line: rgb(255 255 255 / 9%);
+  }
+
+  .panel-caption,
+  .panel-message,
+  .panel-caption::after,
+  .panel-message::after,
+  .conv-history-answer {
+    background: var(--bubble);
+    color: var(--bubble-text);
+  }
+
+  /* The edge on the caption and options as a drop shadow, so their tails
+     get it too. */
+  .panel-caption,
+  .panel-message {
+    filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 28%));
+  }
+
+  .conv-history-answer {
+    box-shadow: inset 0 0 0 1px var(--bubble-line);
+  }
+
+  .caption-word.active {
+    color: var(--color-accent-700);
+  }
+
+  .pannel-message-option {
+    background: rgb(255 255 255 / 9%);
+    color: var(--bubble-text);
+  }
+
+  .pannel-message-option:hover,
+  .pannel-message-option:active {
+    background: rgb(255 255 255 / 15%);
+  }
+
+  .conv-history-step + .conv-history-step,
+
+  .conv-history-step + .conv-history-options {
+    border-top-color: var(--bubble-line);
+  }
+
+
+
+  .conv-history-step-board {
+    box-shadow: none;
+  }
+
+  /* The user's: accent blue. */
+  .conv-history-user {
+    background: color-mix(in oklch, var(--color-accent-600) 62%, oklch(22% 0.01 264));
+    color: #fff;
+  }
+
+  .conv-history-user-image {
+    background: rgb(255 255 255 / 10%);
+  }
+
+  /* Task chips: a dark blue tint, as status rather than messages. */
+  .panel-task {
+    background: color-mix(in oklch, var(--color-accent-600) 24%, oklch(22% 0.01 264));
+    color: oklch(90% 0.03 264);
+  }
+
+  .panel-task.is-failed .panel-task-icon {
+    color: var(--color-danger);
+  }
+}
+
+
+/* =================================
+   Dark theme: selection, not toggles
+   ================================= */
+
+/* Solid white is for toggles that are on (CC, history). What's selected in
+   the conversation (the open tab, the conversation being continued) is a
+   softer raised tint instead, so the two don't read alike. More specific
+   than the trial styles' tab colour above, so the selected tab's text never
+   goes white on white. */
+:root[data-theme='dark'] {
+  .conv-tabs .conv-tab.selected {
+    background: rgb(255 255 255 / 16%);
+    color: #fff;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 25%);
+  }
+
+  .conv-list .conv-list-item.current {
+    background: color-mix(in oklch, var(--color-accent-600) 30%, transparent);
+    color: #fff;
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-accent-600) 50%, transparent);
+  }
+
+  .conv-list .conv-list-item.current .conv-list-item-icon {
+    color: var(--color-accent-700);
+  }
+
+  .conv-list .conv-list-item.current .conv-list-item-badge {
+    background: color-mix(in oklch, var(--color-accent-600) 40%, transparent);
+    color: #fff;
+  }
+}
+
+
+/* AI duo (see lib/accentColor): what's live or on in teal. More specific
+   than the theme and panel-style rules, as it replaces their greens. */
+:root[data-accent='duo'] .caption-word.active {
+  color: var(--color-live-ink);
+}
+
+:root[data-accent='duo'][data-theme='dark'][data-tutor-bubbles='dark'] .caption-word.active {
+  color: var(--color-live);
+}
+
+:root[data-accent='duo'][data-theme] .panel .mic-btn.on,
+:root[data-accent='duo'][data-theme] .panel .mic-btn.on:hover:not(:disabled) {
+  color: var(--color-live-ink);
+}
+
+:root[data-accent='duo'][data-theme='light'] .panel .mic-btn.on,
+:root[data-accent='duo'][data-theme='light'] .panel .mic-btn.on:hover:not(:disabled) {
+  background: var(--color-live-bg);
+}
+
+:root[data-accent='duo'] .panel.collapsed.mic-on .ai-control:not(.offline) .ai-ring {
+  border-color: var(--color-live);
+}
+
+:root[data-accent='duo'] .conv-board-live-dot {
+  background: var(--color-live);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-live) 25%, transparent);
+}
+
+:root[data-accent='duo'][data-theme='light'] .input-attach-progress {
+  background: conic-gradient(var(--color-live) calc(var(--progress, 0) * 360deg), rgb(var(--ink) / 12%) 0);
+}
+
+:root[data-accent='duo'][data-theme='dark'] .input-attach-progress {
+  background: conic-gradient(var(--color-live) calc(var(--progress, 0) * 360deg), #ffffff33 0);
+}
+
+
+/* =================================
+   Conversation dividers (trial, see lib/convDividers)
+   ================================= */
+
+/* Straight hairlines across the panel, under the header and over the
+   tools, in the conversation (under its tabs, 6px below them) and in the
+   list of conversations (under its title row). Their own layers, outside
+   the scrolling list, so nothing scrolls over them. 'scroll' shows each only
+   while the list runs under it (marked by Panel), fading in and out. */
+.panel.history-open .panel-content {
+  --divider: rgb(255 255 255 / 10%);
+  position: relative;
+}
+
+:root[data-theme='light'] .panel.history-open .panel-content {
+  --divider: rgb(var(--ink) / 10%);
+}
+
+/* All drawn on the content area (the history inside it clips its overflow,
+   so a line from there couldn't reach the panel's sides). The top line: in
+   the conversation at the area's top (its header is above the area); in the
+   list, under its 48px header band (8px + its 32px title row + 8px), where
+   the list starts.
+   The bottom line at the area's bottom. */
+.panel.history-open .panel-content::before,
+.panel.history-open .panel-content::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--divider);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.panel.history-open .panel-content::before {
+  top: 48px;
+}
+
+.panel.conv-open.history-open .panel-content::before,
+.panel.knowledge-open.history-open .panel-content::before {
+  top: 0;
+}
+
+/* The conversation's header sits above the area, so the area's own rounded
+   top corners (which it clips to) would only cut the ends of that line. */
+.panel.conv-open.history-open .panel-content {
+  border-radius: 0;
+}
+
+.panel.history-open .panel-content::after {
+  bottom: 0;
+}
+
+:root[data-conv-dividers='always'] .panel.history-open .panel-content::before,
+:root[data-conv-dividers='scroll'] .panel.history-open .panel-content[data-scrolled]::before,
+:root[data-conv-dividers='always'] .panel.history-open .panel-content::after,
+:root[data-conv-dividers='scroll'] .panel.history-open .panel-content[data-more-below]::after {
+  opacity: 1;
+}
+
+/* 'tint': no lines; the area between header and tools a shade apart, as the
+   home page's body from its header: darker in the dark theme, a soft grey
+   in the light one. In the list it starts under the title row (at the
+   lines' 48px), so the title keeps the panel's colour. */
+.panel.history-open .panel-content {
+  --section: rgb(0 0 0 / 22%);
+}
+
+:root[data-theme='light'] .panel.history-open .panel-content {
+  --section: rgb(var(--ink) / 4.5%);
+}
+
+:root[data-conv-dividers='tint'] .panel.history-open .panel-content {
+  background: linear-gradient(to bottom, transparent 48px, var(--section) 48px);
+}
+
+/* The conversation and the knowledge have no title row in the area: the
+   shade from its top (from 48px, the knowledge's first 48px read as an
+   empty header). */
+:root[data-conv-dividers='tint'] .panel.conv-open.history-open .panel-content,
+:root[data-conv-dividers='tint'] .panel.knowledge-open.history-open .panel-content {
+  background: var(--section);
+}
+
+/* Light: on the grey, the tutor's answers and the list's rows are white
+   cards with a hairline, like the home page's book cards. */
+:root[data-theme='light'][data-conv-dividers='tint'] .conv-history-answer,
+:root[data-theme='light'][data-conv-dividers='tint'] .conv-list-item {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(var(--ink) / 7%), 0 1px 2px rgb(var(--ink) / 6%);
+}
+
+:root[data-theme='light'][data-conv-dividers='tint'] .conv-list-item:hover {
+  background: oklch(98.5% 0.003 264);
+}
+
+:root[data-theme='light'][data-conv-dividers='tint'] .conv-list-item.current {
+  background: var(--color-accent-50);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-accent-600) 30%, transparent);
+}
+
+
+/* =================================
+   History scrollbars
+   ================================= */
+
+/* The chat, files and conversations lists: a slim 6px scrollbar near the
+   panel's edge (the content area leaves 4px each side, see .history-open),
+   its room always kept (no jump when it appears), and on each side just
+   enough padding that the content is 15px from the panel's edge, never
+   closer than 5px to the scrollbar. --scrollbar-start / -end are the width
+   it really takes on each side, measured by Panel: which side varies by
+   browser, and it takes none where scrollbars float over the content, as
+   on phones. Until measured, the end, as in most browsers. */
+.panel {
+  /* The thumb's colour; the light theme's is set with its panel. */
+  --scrollbar-thumb: #ffffff40;
+}
+
+.conv-history-list,
+.conv-files {
+  scrollbar-gutter: stable;
+  padding-inline-start: max(5px, calc(11px - var(--scrollbar-start, 0px)));
+  padding-inline-end: max(5px, calc(11px - var(--scrollbar-end, 6px)));
+}
+
+/* They run to the area's edges (the header above, in the conversation;
+   the tools below), keeping the usual space as their own padding, so their
+   content goes behind the edge there (cut cleanly: a fade read as a
+   shadow). */
+.panel.history-open .conv-history-list,
+.panel.history-open .conv-files {
+  padding-bottom: 15px;
+}
+
+.panel.history-open .conv-history-list,
+.panel.history-open .conv-files {
+  padding-top: 10px;
+}
+
+.conv-history-list::-webkit-scrollbar,
+.conv-files::-webkit-scrollbar {
+  width: 6px;
+}
+
+.conv-history-list::-webkit-scrollbar-thumb,
+.conv-files::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--scrollbar-thumb);
+}
+
+.conv-history-list::-webkit-scrollbar-track,
+.conv-files::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Where the scrollbar can't be styled that way (Firefox): its thin one. The
+   standard properties only here, as Chrome ignores the -webkit- ones above
+   whenever these are set. */
+@supports not selector(::-webkit-scrollbar) {
+  .conv-history-list,
+  .conv-files {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+}
+
+
+/* =================================
+   Conversation header: compact tabs
+   ================================= */
+
+/* The tabs and the back arrow 32px tall, as the list's title row (in the
+   header's 48px band), the tabs' corners tight (track 8px, tab 6px). */
+.panel-conv-head .conv-tabs {
+  border-radius: 8px;
+}
+
+.panel-conv-head .conv-tab {
+  height: 28px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+
+.panel-conv-head .conv-tab svg {
+  width: 15px;
+  height: 15px;
+}
+
+.panel-conv-head .conv-header-back.icon-only {
+  width: 32px;
+  height: 32px;
+}
+
+@media (max-width: 600px) {
+  .panel-conv-head .conv-tab {
+    font-size: 13.5px;
+  }
+}
+
+
+/* =================================
+   Conversation list: stacked rows
+   ================================= */
+
+/* Not bubbles: plain rows, one under another, a hairline between them (the
+   history's divider colour), in every theme and section style. The current
+   one shows in its icon's and title's accent colour and its label; a row
+   lights up softly under the pointer. More specific than the themes' and
+   trials' row styles above. */
+.conv-list {
+  gap: 0;
+}
+
+:root[data-theme] .panel .conv-list .conv-list-item {
+  min-height: 52px;
+  padding: 8px 4px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 1px solid var(--divider);
+  color: inherit;
+}
+
+/* The last row (not the "Load more" button after it): no line under it. */
+:root[data-theme] .panel .conv-list .conv-list-item:not(:has(~ .conv-list-item)) {
+  border-bottom-color: transparent;
+}
+
+:root[data-theme] .panel .conv-list .conv-list-item:hover {
+  background: rgb(255 255 255 / 5%);
+}
+
+:root[data-theme='light'] .panel .conv-list .conv-list-item:hover {
+  background: rgb(var(--ink) / 3.5%);
+}
+
+:root[data-theme] .panel .conv-list .conv-list-item:focus-visible {
+  outline: none;
+}
+
+:root[data-theme] .panel .conv-list .conv-list-item.current {
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-theme] .panel .conv-list .conv-list-item.current:hover {
+  background: rgb(255 255 255 / 5%);
+}
+
+:root[data-theme='light'] .panel .conv-list .conv-list-item.current:hover {
+  background: rgb(var(--ink) / 3.5%);
+}
+
+:root[data-theme] .panel .conv-list .conv-list-item.current .conv-list-item-title,
+:root[data-theme] .panel .conv-list .conv-list-item.current .conv-list-item-icon {
+  color: var(--color-accent-700);
+}
+
+:root[data-theme] .panel .conv-list .conv-list-item.current .conv-list-item-title {
+  font-weight: 600;
+}
+
+:root[data-theme] .panel .conv-list .conv-list-item.current .conv-list-item-badge {
+  background: var(--color-accent-100);
+  color: var(--color-accent-700);
+}
+
+
+/* New conversation: a tonal button (the accent's soft tint, its text in the
+   accent), quieter than the solid white or ink it was, in both themes.
+   More specific than those. */
+:root[data-theme] .panel .conv-header-new {
+  background: var(--color-accent-100);
+  color: var(--color-accent-700);
+}
+
+:root[data-theme] .panel .conv-header-new:hover {
+  background: var(--color-accent-200);
+}
+
+:root[data-theme] .panel .conv-header-new:focus-visible {
+  outline: none;
+}
+
+
+/* =================================
+   Chat board: open button
+   ================================= */
+
+/* A step's board opens when tapped anywhere on it (the step around it
+   takes no taps); the small dark chip in its bottom corner, which shows on the
+   white board in both themes, marks it, and lights up with the board. What's
+   drawn on the board stays a picture. */
+.conv-history-step-board {
+  position: relative;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease;
+}
+
+/* No ring or border when the mouse comes over it or it's touched: hovering
+   only darkens the chip (with a real pointer: touch screens keep :hover
+   after a tap), pressing scales it a touch. Its own hairline stays as it is. */
+@media (hover: hover) {
+  .conv-history-step-board:hover .conv-history-board-open {
+    background: rgb(20 22 30 / 80%);
+  }
+}
+
+.conv-history-step-board:active {
+  transform: scale(0.99);
+}
+
+.conv-history-board-open {
+  position: absolute;
+  bottom: 6px;
+  inset-inline-end: 6px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+
+  border: 0;
+  border-radius: 50%;
+  background: rgb(20 22 30 / 62%);
+  color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+/* The tap area, 40px, beyond the chip itself. */
+.conv-history-board-open::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.conv-history-board-open svg {
+  width: 13px;
+  height: 13px;
+  /* The triangle's weight sits left of its box: nudged to look centred. */
+  margin-inline-start: 2px;
+}
+
+/* Play points right in both languages (it's media, not reading order). */
+.conv-history-board-open svg:dir(rtl) {
+  margin-inline-start: 0;
+  margin-inline-end: 2px;
+}
+
+.conv-history-board-open:hover {
+  background: rgb(20 22 30 / 80%);
+}
+
+.conv-history-board-open:active {
+  transform: scale(0.94);
+}
+
+.conv-history-board-open:focus-visible {
+  outline: none;
+}
+
+
+/* =================================
+   Board view: one height, caption under the board
+   ================================= */
+
+/* The board view (`step-open`: the board tab, open, live or a step picked
+   from the chat) is as tall as the conversation, the list and the knowledge
+   (--expanded-height), so switching tabs doesn't resize the panel. Inside, the caption sits
+   under the board on every screen (as on a phone), so the panel keeps its
+   width and the board doesn't move sideways; the board's box takes what the
+   caption leaves, so with captions on it's shorter and the board shows
+   zoomed out (useBoardFit refits as the box resizes). usePanelLayout reads
+   the column layout from here. */
+.panel.step-open,
+.panel.step-open.panel-content-2,
+.panel.step-open.panel-content-2.minimized {
+  width: min(500px, calc(100vw - 16px));
+}
+
+:root .panel.step-open:not(.minimized) .panel-content {
+  /* No header band: the whole height (the board tab, as tall as the
+     others). */
+  height: var(--expanded-height);
+  min-height: 0;
+  flex-direction: column-reverse;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+/* The board and its Previous/Next fill what's left; the board's box gives
+   way first. */
+:root .panel.step-open .panel-board-column {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+:root .panel.step-open .panel-content-whiteboard {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 120px;
+}
+
+:root .panel.step-open .playback-controls {
+  flex: none;
+}
+
+/* The caption, under the board: at most 45% of the area, scrolling past
+   it. Hidden, it's folded to nothing (at full width, so its text doesn't
+   run down one letter a line). It unfolds and folds smoothly, with the gap
+   above it, and the board's box, which takes what it leaves, follows it as
+   it goes, the board refitting (zooming) with it rather than jumping. */
+:root .panel.step-open .panel-content {
+  gap: 0;
+}
+
+:root .panel.step-open .panel-content-main {
+  width: auto;
+  flex: none;
+  max-height: 0;
+  margin-top: 0;
+  overflow-y: hidden;
+  transition: max-height 250ms cubic-bezier(0.2, 0, 0, 1), margin-top 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root .panel.step-open .panel-content-main.visible {
+  /* 15px from the panel's edges, under the board's 8px inset. */
+  margin-inline: 7px;
+  max-height: 45%;
+  margin-top: 12px;
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .panel.step-open .panel-content-main {
+    transition: none;
+  }
+}
+
+:root .panel.step-open.has-playback .panel-content-main {
+  margin-bottom: 0;
+}
+
+/* A step without a board: its text has the whole area. */
+:root .panel.step-open .panel-board-column:not(:has(.panel-content-whiteboard.visible)) {
+  flex: none;
+}
+
+:root .panel.step-open .panel-content-whiteboard:not(.visible) {
+  flex: 0 0 0;
+  min-height: 0;
+}
+
+:root .panel.step-open .panel-content:not(:has(.panel-content-whiteboard.visible)) .panel-content-main.visible {
+  flex: 1 1 auto;
+  max-height: none;
+  /* No board: the area's own 15px inset (see "Board inset"). */
+  margin-inline: 0;
+}
+
+
+/* =================================
+   Options in the board's place
+   ================================= */
+
+/* Options that come without a board fill its box (see Panel): its white
+   card, so the panel keeps its size from step to step. Not a bubble here:
+   no tail or fill of its own (the card is the surface), the options down it,
+   scrolling if there are many. Dark text on the white card in every theme
+   and bubble style. */
+.panel-content-whiteboard.has-options,
+.panel-content-whiteboard.has-options[data-fit-narrow] {
+  position: relative;
+  background-color: #fff;
+}
+
+.panel-content-whiteboard-content[hidden] {
+  display: none;
+}
+
+.panel-slot-options {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  /* Centred when they fit; from the top when they scroll. */
+  justify-content: safe center;
+}
+
+:root[data-theme] .panel .panel-slot-options .panel-message {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #1a1a1a;
+  filter: none;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+:root[data-theme] .panel .panel-slot-options .panel-message::after {
+  display: none;
+}
+
+:root[data-theme] .panel .panel-slot-options .pannel-message-option {
+  width: 100%;
+  max-height: none;
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgb(20 22 30 / 6%);
+  color: #1a1a1a;
+  font-weight: 500;
+  line-height: 22px;
+  /* All of it, on as many lines as it takes (not one line cut with an
+     ellipsis, as the options bubble elsewhere): the slot scrolls if they
+     don't fit. A long word or number wraps too. */
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme] .panel .panel-slot-options .pannel-message-option:hover {
+  background: rgb(20 22 30 / 10%);
+}
+
+:root[data-theme] .panel .panel-slot-options .pannel-message-option:active {
+  background: rgb(20 22 30 / 14%);
+}
+
+@media (max-width: 600px) {
+  :root[data-theme] .panel .panel-slot-options .panel-message {
+    font-size: 16px;
+  }
+}
+
+
+/* =================================
+   Mute
+   ================================= */
+
+/* The mute button, after the mic: shaped like it (`mic-btn`), but muted it's
+   a toggle that's on, like CC and history (solid white; solid ink in the
+   light theme), not the mic's green, which means listening. More specific
+   than the themes' and trials' button rules. */
+:root[data-theme] .panel .mute-btn.muted,
+:root[data-theme] .panel .mute-btn.muted:hover:not(:disabled) {
+  background: #fff;
+  color: #111;
+}
+
+:root[data-theme='light'] .panel .mute-btn.muted,
+:root[data-theme='light'] .panel .mute-btn.muted:hover:not(:disabled) {
+  background: rgb(var(--ink));
+  color: #fff;
+}
+
+
+/* A loading state fading out (see useLoadingPlaceholder). */
+.conv-history-state {
+  transition: opacity 180ms ease;
+}
+
+.conv-history-state.leaving {
+  opacity: 0;
+}
+
+
+/* The chat's bubbles at the bottom of the area, as in a messaging app: a
+   short conversation sits right over the tools rather than under the tabs.
+   The first one takes the room above (an auto margin, which unlike
+   justify-content: flex-end keeps a long chat scrollable all the way up).
+   Not the conversation list, which reads from the top. */
+.conv-history-list:not(.conv-list) > :first-child {
+  margin-top: auto;
+}
+
+
+/* The live panel's captions (no board) grow with their text, up to 60% of
+   the window with the tools, then scroll. */
+.panel.main-only:not(.minimized) .panel-content {
+  max-height: calc(60dvh - var(--tools-height));
+  overflow-y: auto;
+}
+
+
+/* The conversation list's rows run edge to edge with no space of the list's
+   own above the first or below the last: each row's 8px inside is the
+   spacing, at the ends as between rows (the header band's own 8px above). */
+.panel.history-open .conv-list {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+
+/* The collapsed icon at the bottom centre (trial, see lib/iconPosition):
+   where the bar is, so the bar grows straight out of it. Placed by `left`
+   (the icon is 64px wide), not a transform, which the panel's slides use. */
+:root[data-icon-position='center'] .panel.collapsed {
+  inset-inline: auto;
+  left: calc(50% - 32px);
+}
+
+
+/* =================================
+   The bar mirrored: the AI at the trailing side
+   ================================= */
+
+/* The AI icon at the trailing edge (left in Arabic, right in English), the
+   mic, mute and speed right beside it; CC, minimize and the conversation at
+   the leading side, the conversation at its edge. Where the collapsed icon
+   sits too, so it opens into its place. */
+.panel .tools-bar > .controls-right {
+  grid-column: 2;
+  justify-self: end;
+  flex-direction: row-reverse;
+}
+
+.panel .tools-bar > .control-group {
+  grid-column: 1;
+  justify-self: start;
+  flex-direction: row-reverse;
+}
+
+/* The live caption and options under the AI icon, now at the trailing
+   side: their bubbles there, the square corner and tail on that side. */
+.panel.main-only .panel-content {
+  justify-content: flex-end;
+}
+
+.panel-caption,
+.panel-message {
+  border-end-start-radius: 16px;
+  border-end-end-radius: 0;
+}
+
+.panel-message {
+  border-end-start-radius: 20px;
+}
+
+.panel-caption::after,
+.panel-message::after {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  transform: scaleX(-1);
+}
+
+.panel-caption:dir(rtl)::after,
+.panel-message:dir(rtl)::after {
+  transform: none;
+}
+
+/* The options bubble (an inline box) and the task chips over at that side
+   too, under the icon, not at the start of the main area. */
+.panel-message {
+  display: block;
+  width: fit-content;
+  margin-inline-start: auto;
+}
+
+.panel-tasks {
+  align-items: flex-end;
+}
+
+/* In the board's place (see "Options in the board's place"), it fills the
+   card as before. */
+:root[data-theme] .panel .panel-slot-options .panel-message {
+  width: auto;
+  margin-inline-start: 0;
+}
+
+
+/* The chat mirrored with the bar: the tutor's answers at the trailing side,
+   under the AI icon, the user's at the leading side; each bubble's corner
+   on its own side square, fully sharp as the live caption's (and the
+   loading placeholders' too). */
+.conv-history-answer {
+  align-self: flex-end;
+  border-end-start-radius: 16px;
+  border-end-end-radius: 0;
+}
+
+.conv-history-answer.has-board {
+  align-self: stretch;
+}
+
+.conv-history-user {
+  align-self: flex-start;
+  border-end-end-radius: 16px;
+  border-end-start-radius: 0;
+}
+
+.conv-history-user-image {
+  border-end-end-radius: 12px;
+  border-end-start-radius: 0;
+}
+
+.conv-history-user.has-image:has(.conv-history-user-caption) .conv-history-user-image {
+  border-end-start-radius: 12px;
+}
+
+.conv-skeleton-bubble.tutor {
+  align-self: flex-end;
+  border-end-start-radius: 16px;
+  border-end-end-radius: 0;
+}
+
+.conv-skeleton-bubble.user {
+  align-self: flex-start;
+  border-end-end-radius: 16px;
+  border-end-start-radius: 0;
+}
+
+
+/* CC, now with the voice controls: round, as they are. */
+.cc-btn {
+  align-self: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+}
+
+@media (max-width: 380px) {
+  .cc-btn {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* The bar's two groups: the leading one (minimize, the conversation) only
+   as wide as it needs, the AI's (five buttons) the rest, rather than half
+   each, which squeezed it on a small phone. */
+.panel .tools-bar {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+
+/* A chat board shows only once it's ready (its frame loaded and fitted, see
+   HtmlBoard), at its final size: shown while loading, its box and play
+   button moved as the board came in and the box was fitted to it. Its place
+   is kept meanwhile. Boards drawn here directly show at once. */
+.conv-history-step-board:has(iframe.html-board:not([data-ready])) {
+  visibility: hidden;
+}
+
+.conv-history-step-board:has(iframe.html-board[data-ready]) {
+  animation: page-image-in 200ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conv-history-step-board:has(iframe.html-board[data-ready]) {
+    animation: none;
+  }
+}
+
+
+/* As a sheet the bar sits on the screen's edge (no gap), so the collapsed
+   icon, level with its top line, comes down with it: the sheet's bar's
+   `bottom` (see .panel.collapsed). */
+:root[data-panel-position='sheet'] .panel.collapsed {
+  bottom: var(--keyboard-inset, 0px);
+}
+
+
+/* =================================
+   Trial: Previous / Play / Next over the board (data-playback-layout,
+   see lib/playbackLayout.ts)
+   ================================= */
+
+/* The row under the board is gone: the board takes its room (its 40px and
+   the 10px gap above it), the panel keeping its height. */
+.panel.playback-overlay:not(.step-open) .panel-content-whiteboard.visible {
+  height: 314px;
+}
+
+.panel.playback-overlay .panel-content-main {
+  margin-bottom: 0;
+}
+
+@media (max-width: 600px) {
+  .panel.playback-overlay:not(.step-open) .panel-content-whiteboard.visible {
+    height: 364px;
+  }
+}
+
+/* Options in the board's place keep the row under them (there's no board
+   for the buttons to go over): the slot back to its height with the row. */
+.panel.playback-overlay:not(.step-open) .panel-content-whiteboard.visible.has-options {
+  height: 264px;
+}
+
+@media (max-width: 600px) {
+  .panel.playback-overlay:not(.step-open) .panel-content-whiteboard.visible.has-options {
+    height: 314px;
+  }
+}
+
+.panel.playback-overlay .panel-content-whiteboard {
+  position: relative;
+}
+
+/* Over the whole board: Play in the middle, Previous and Next at the sides.
+   Hidden while it plays (taps go through to the board, which pauses it);
+   shown a moment after it stops, so a blip between lines doesn't flash it,
+   with a light shade over the board so it reads as paused. */
+.board-playback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+
+  background: rgb(0 0 0 / 0%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, background-color 0.18s ease;
+}
+
+.board-playback[data-shown],
+.board-playback:has(:focus-visible) {
+  background: rgb(0 0 0 / 8%);
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0.15s;
+}
+
+.board-playback-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+
+  border: 0;
+  border-radius: 50%;
+  background: rgb(20 20 24 / 62%);
+  color: #fff;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+}
+
+.board-playback-main {
+  width: 60px;
+  height: 60px;
+}
+
+.board-playback-main svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* At the board's edges, centred down it. */
+.board-playback-side {
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+}
+
+.board-playback-side:first-child {
+  left: 10px;
+}
+
+.board-playback-side:last-child {
+  right: 10px;
+}
+
+.board-playback-side svg {
+  width: 19px;
+  height: 19px;
+}
+
+.board-playback-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) {
+  .board-playback-btn:hover:not(:disabled) {
+    background: rgb(20 20 24 / 78%);
+  }
+}
+
+.board-playback-btn:focus-visible {
+  outline: none;
+}
+
+/* Nowhere to go: the side button isn't there (not a faded one on the board). */
+.board-playback-side:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Still coming (or loading): the middle one shows, faded. */
+.board-playback-main:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-playback,
+  .board-playback-btn {
+    transition: none;
+  }
+}
+
+
+/* =================================
+   The panel's tabs (Panel.tsx, the bar's icons)
+   ================================= */
+
+/* Switching tabs is a cut (Panel sets data-switching for a moment): no
+   transition inside the panel runs meanwhile (the caption unfolding under
+   the board, the dividers fading...). Transitions only: an animation turned
+   off and on again restarts, so it would play just after the switch (it
+   flashed the conversation's header in); none plays on a switch. */
+.panel[data-switching] * {
+  transition: none !important;
+}
+
+/* Board tab icon (icons/BoardTabIcon.tsx): the line on the board writes
+   itself while the tutor explains on it, one cycle at a time (1.6s: drawn,
+   held, faded), stopping at a cycle's end. */
+.board-icon-line[data-drawing] {
+  stroke-dasharray: 1;
+  animation: board-icon-draw 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes board-icon-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  60% {
+    stroke-dashoffset: 0;
+  }
+  85% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+/* Grouped: one track holding the three, its colour as one of the bar's
+   buttons in each theme and panel style; the tabs themselves have no fill or
+   edge of their own, only the one showing is solid ('on', as the other
+   toggles). Their own class (not .control-btn), so the bar buttons' theme
+   rules don't give each one its own box. */
+.panel-tabs {
+  --tabs-track: rgb(255 255 255 / 30%);
+  --tabs-fg: #000;
+  --tabs-hover: rgb(255 255 255 / 30%);
+  --tabs-on-bg: #fff;
+  --tabs-on-fg: #111;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 15px;
+  background: var(--tabs-track);
+}
+
+:root[data-theme='dark']:is([data-panel-style='frosted'], [data-panel-style='solid']) .panel-tabs {
+  --tabs-track: rgb(255 255 255 / 10%);
+  --tabs-fg: rgb(255 255 255 / 92%);
+  --tabs-hover: rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='light'] .panel .panel-tabs {
+  --tabs-track: rgb(var(--ink) / 6%);
+  --tabs-fg: rgb(var(--ink));
+  --tabs-hover: rgb(var(--ink) / 6%);
+  --tabs-on-bg: rgb(var(--ink));
+  --tabs-on-fg: #fff;
+}
+
+.panel-tab {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tabs-fg);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.panel-tab svg {
+  width: 22px;
+  height: 22px;
+}
+
+.panel-tab:active {
+  transform: scale(0.94);
+}
+
+.panel-tab.on {
+  background: var(--tabs-on-bg);
+  color: var(--tabs-on-fg);
+}
+
+@media (hover: hover) {
+  .panel-tab:not(.on):hover {
+    background: var(--tabs-hover);
+  }
+}
+
+/* Which step this is, over the board while it's paused (a step picked from
+   the chat), at its top, coming up with the playback buttons (150ms, so a
+   blip between lines doesn't flash it). */
+.panel.step-open .panel-content-whiteboard {
+  position: relative;
+}
+
+.board-step-position {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(20 20 24 / 62%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.board-step-position[data-shown] {
+  opacity: 1;
+  transition-delay: 0.15s;
+}
+
+/* =================================
+   Actions above the panel
+   ================================= */
+
+/* Right above the panel (8px), at its start side, as wide as what's in it,
+   not the panel's width: for now the step's page ("Go to the page"). Set
+   apart from the page, white or dark, as the panel is: a surface a step up
+   from the page's, a hairline edge and a deep shadow. */
+.panel {
+  --float-bg: oklch(23% 0.01 264);
+  --float-edge: 0 0 0 1px rgb(255 255 255 / 10%);
+  --float-shadow: 0 2px 6px rgb(0 0 0 / 30%), 0 8px 24px -8px rgb(0 0 0 / 50%);
+  --float-shadow-high: 0 4px 10px rgb(0 0 0 / 30%), 0 16px 40px -12px rgb(0 0 0 / 60%);
+}
+
+:root[data-theme='light'] .panel {
+  --float-bg: #fff;
+  --float-edge: 0 0 0 1px rgb(22 24 33 / 10%);
+  --float-shadow: 0 1px 3px rgb(22 24 33 / 8%), 0 8px 24px -8px rgb(22 24 33 / 20%);
+  --float-shadow-high: 0 2px 6px rgb(22 24 33 / 8%), 0 16px 40px -12px rgb(22 24 33 / 26%);
+}
+
+.panel-actions {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  inset-inline-start: 0;
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  animation: panel-actions-in 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes panel-actions-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.panel-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 40px;
+  padding-inline: 14px 16px;
+
+  border: 0;
+  border-radius: 999px;
+  background: var(--float-bg);
+  color: var(--color-text);
+  box-shadow: var(--float-edge), var(--float-shadow);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.panel-action span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel-action svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-accent-600);
+}
+
+.panel-action:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) {
+  .panel-action:hover {
+    background: color-mix(in oklch, var(--float-bg), var(--color-text) 6%);
+  }
+}
+
+/* --- The knowledge tab (PageKnowledge.tsx) -----------------------------------
+   In the history area, as the list and the conversation: it scrolls there,
+   the scrollbar 4px from the panel's edge (as theirs), the content 15px in.
+   Terms a grid of tiles, concepts a list, each with its level and Explain. */
+.knowledge-pane {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-inline-start: max(5px, calc(11px - var(--scrollbar-start, 0px)));
+  padding-inline-end: max(5px, calc(11px - var(--scrollbar-end, 6px)));
+  padding-block: 12px 15px;
+}
+
+.knowledge-pane::-webkit-scrollbar {
+  width: 6px;
+}
+
+.knowledge-pane::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--scrollbar-thumb);
+}
+
+.knowledge-pane::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .knowledge-pane {
+    scrollbar-width: thin;
+  }
+}
+
+.knowledge-body {
+  padding-inline: 4px;
+}
+
+.knowledge-empty {
+  margin: 0;
+  padding: 24px 15px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+/* A page not analysed yet (PageKnowledge.tsx, AnalyzePagePrompt): centred
+   in the tab, its text, then the button (or, while it runs, a spinner
+   above the text). */
+.knowledge-analyze {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 15px;
+}
+
+.knowledge-analyze .knowledge-empty {
+  max-width: 34ch;
+  padding: 0;
+  text-wrap: balance;
+}
+
+.knowledge-analyze-spinner {
+  width: 24px;
+  height: 24px;
+  color: var(--color-accent-600);
+  animation: knowledge-spin 0.9s linear infinite;
+  transition: opacity 180ms ease;
+}
+
+.knowledge-analyze-spinner[data-leaving] {
+  opacity: 0;
+}
+
+@keyframes knowledge-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.knowledge-analyze-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding-inline: 14px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-accent-600);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.knowledge-analyze-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.knowledge-analyze-btn:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) {
+  .knowledge-analyze-btn:hover {
+    background: color-mix(in oklch, var(--color-accent-600), #000 12%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-analyze-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+.knowledge-ring circle {
+  fill: none;
+}
+
+.knowledge-ring-track {
+  stroke: color-mix(in oklch, currentColor 25%, transparent);
+}
+
+.knowledge-ring-fill {
+  stroke: var(--color-accent-600);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 500ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The ring circling (the page being analysed): an arc going round its
+   track, turning about the ring's centre; fading out as it goes. */
+.knowledge-ring-busy {
+  animation: knowledge-spin 1s linear infinite;
+  transition: opacity 180ms ease;
+}
+
+.knowledge-ring-busy[data-leaving] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-ring-busy {
+    animation-duration: 2.4s;
+  }
+}
+
+/* The knowledge tab's icon: the ring, a small bulb in its middle. */
+.knowledge-tab-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.knowledge-tab-icon > * {
+  grid-area: 1 / 1;
+}
+
+.panel-tab .knowledge-tab-icon svg.knowledge-ring {
+  width: 24px;
+  height: 24px;
+}
+
+.panel-tab .knowledge-tab-icon svg.knowledge-tab-bulb {
+  width: 12px;
+  height: 12px;
+}
+
+/* The bulb lights up (the page's progress went up): it leans one way and the
+   other from its base, swaying less each time, as if switched on, glowing
+   warm, holds the glow a moment, then settles back (2.8s, once). Reduced
+   motion: only the glow. */
+.knowledge-tab-bulb[data-lit] {
+  transform-origin: 50% 85%;
+  animation: bulb-lit 2.8s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes bulb-lit {
+  0% {
+    rotate: 0deg;
+    scale: 1;
+    fill: transparent;
+    filter: none;
+  }
+  10% {
+    rotate: -16deg;
+    scale: 1.25;
+    fill: oklch(88% 0.17 92);
+    filter: drop-shadow(0 0 3px oklch(86% 0.18 90));
+  }
+  22% {
+    rotate: 11deg;
+    scale: 1.22;
+  }
+  34% {
+    rotate: -7deg;
+    scale: 1.18;
+  }
+  46% {
+    rotate: 4deg;
+    scale: 1.14;
+    filter: drop-shadow(0 0 4px oklch(86% 0.18 90));
+  }
+  58% {
+    rotate: -1deg;
+    scale: 1.08;
+  }
+  68% {
+    rotate: 0deg;
+    scale: 1;
+    fill: oklch(88% 0.17 92);
+    filter: drop-shadow(0 0 4px oklch(86% 0.18 90));
+  }
+  82% {
+    fill: oklch(88% 0.17 92);
+    filter: drop-shadow(0 0 3px oklch(86% 0.18 90));
+  }
+  100% {
+    rotate: 0deg;
+    scale: 1;
+    fill: transparent;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-tab-bulb[data-lit] {
+    animation-name: bulb-lit-still;
+  }
+
+  @keyframes bulb-lit-still {
+    0%, 100% {
+      fill: transparent;
+      filter: none;
+    }
+    15%, 80% {
+      fill: oklch(88% 0.17 92);
+      filter: drop-shadow(0 0 4px oklch(86% 0.18 90));
+    }
+  }
+}
+
+
+.knowledge-section + .knowledge-section {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in oklch, var(--color-text) 16%, transparent);
+}
+
+.knowledge-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+.knowledge-section-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-text) 8%, transparent);
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.knowledge-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.knowledge-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+}
+
+.knowledge-item + .knowledge-item {
+  border-top: 1px solid color-mix(in oklch, var(--color-text) 8%, transparent);
+}
+
+/* Terms: a grid of tiles, 3 across (2 on a phone), each its level and
+   name, its definition, and Explain at the bottom, at its end; the tiles
+   of a row as tall as the tallest. */
+.knowledge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-block: 6px 4px;
+}
+
+@media (max-width: 600px) {
+  .knowledge-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.knowledge-grid .knowledge-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--color-text) 5%, transparent);
+}
+
+.knowledge-grid .knowledge-item + .knowledge-item {
+  border-top: 0;
+}
+
+.knowledge-grid .knowledge-item-main {
+  flex: 1;
+}
+
+.knowledge-grid .knowledge-item-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.knowledge-grid .knowledge-item-name {
+  overflow-wrap: anywhere;
+}
+
+/* The tile's bottom: its level at the start, Explain at the end. */
+.knowledge-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.knowledge-item-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The level before the name, on its first line (the name's 14px × 1.4
+   line, the meter's 4px centred on it). */
+.knowledge-item-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.knowledge-item-title .knowledge-level {
+  margin-top: calc((14px * 1.4 - 4px) / 2);
+}
+
+.knowledge-item-name {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.knowledge-item-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+/* At the item's end, centred on it: a round icon button (its name, Explain,
+   is its tooltip and screen-reader name). */
+.knowledge-explain {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-accent-600) 16%, transparent);
+  color: var(--color-accent-600);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+/* A finger-sized tap area around the 32px button. */
+.knowledge-explain::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.knowledge-explain svg {
+  width: 16px;
+  height: 16px;
+}
+
+.knowledge-explain:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) {
+  .knowledge-explain:hover {
+    background: color-mix(in oklch, var(--color-accent-600) 26%, transparent);
+  }
+}
+
+/* The level: three steps, as many lit as it (no label; its name is the
+   meter's tooltip and screen-reader name). */
+.knowledge-level {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
+.knowledge-level span {
+  width: 10px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in oklch, var(--color-text) 14%, transparent);
+}
+
+.knowledge-level span[data-on] {
+  background: var(--color-accent-600);
+}
+
+/* On a phone the panel is nearly as wide as the screen: the actions row
+   keeps 8px in from its sides, 16px from the screen's edges. */
+@media (max-width: 600px) {
+  .panel-actions {
+    inset-inline-start: 8px;
+    max-width: calc(100% - 16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-icon-line[data-drawing] {
+    animation: none;
+  }
+
+  .board-step-position {
+    transition: none;
+  }
+
+  .panel-actions {
+    animation: none;
+  }
+
+  .knowledge-ring-fill {
+    transition: none;
+  }
+}
+
+/* An item's type (Term, Formula, …), a small badge before its name. */
+.knowledge-item-type {
+  flex-shrink: 0;
+  margin-top: 1px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Tiles tinted by type, lightly (a few percent of a hue over the tile's
+   ground, so the same in either theme), each type its own hue; an unknown
+   type keeps the neutral tile. The badge a step stronger. */
+.knowledge-grid .knowledge-item[data-type='term'] { --knowledge-type: oklch(62% 0.15 255); }
+.knowledge-grid .knowledge-item[data-type='concept'] { --knowledge-type: oklch(72% 0.14 75); }
+.knowledge-grid .knowledge-item[data-type='formula'] { --knowledge-type: oklch(65% 0.12 185); }
+.knowledge-grid .knowledge-item[data-type='rule'] { --knowledge-type: oklch(62% 0.15 305); }
+.knowledge-grid .knowledge-item[data-type='skill'] { --knowledge-type: oklch(66% 0.14 145); }
+
+.knowledge-grid .knowledge-item[data-type='term'],
+.knowledge-grid .knowledge-item[data-type='concept'],
+.knowledge-grid .knowledge-item[data-type='formula'],
+.knowledge-grid .knowledge-item[data-type='rule'],
+.knowledge-grid .knowledge-item[data-type='skill'] {
+  background: color-mix(in oklch, var(--knowledge-type) 11%, transparent);
+}
+
+.knowledge-grid .knowledge-item[data-type] .knowledge-item-type {
+  background: color-mix(in oklch, var(--knowledge-type, var(--color-text)) 18%, transparent);
+  color: var(--color-text);
 }

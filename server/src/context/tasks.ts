@@ -1,6 +1,8 @@
 import { Context } from "edu-ai-domain";
 import { SERVICES } from "../index-new.js";
 import { Deferred } from "../deferred.js";
+import { TaskM } from "../../../domain/lib/entities/Task.js";
+import { TaskGroupM } from "../../../domain/lib/entities/TaskGroup.js";
 
 
 export const createTasksContext = () => {
@@ -31,63 +33,98 @@ export const createTasksContext = () => {
 
                 console.log(`Starting task ${taskUid} (${task.type})..`)
 
+                void executeTask(scope, task, taskGroup!)
+                .then(() => {
+                        if(tasksDefs[task.uid]) {
+                                tasksDefs[task.uid].resolve()
+                        }
+                })
+                .catch((err: any) => {
+                        console.error(`cannot start task ${task.uid}. Error: ${err.message}`)
+                        tasksDefs[task.uid].reject(err)
+                })
+                
+        }
+
+        const executeTask = async (scope: any, task: TaskM, taskGroup: TaskGroupM) => {
+
+                if (!SERVICES) {
+                        console.error(`System is on init state.`)
+                        throw new Error(`System is on init state.`)
+                }
+
+                if(task.when == "next" && task.predecessorUids && task.predecessorUids.length > 0) {
+                        const preds = taskGroup!.tasks.filter(t => task.predecessorUids!.includes(t.uid))
+                        const pendingPreds = preds.filter(t => t.status == "pending" || t.status == "running")
+                        pendingPreds.forEach(t => {
+                                if(!tasksDefs[t.uid]) {
+                                        tasksDefs[t.uid] = new Deferred()
+                                }
+                        })
+                        try {
+                                const waitStart = new Date()
+                                await Promise.all(
+                                        pendingPreds.map(t => tasksDefs[t.uid].promise)
+                                )
+                                const waitEnd = new Date()
+                                const waitTime = waitEnd.getTime() - waitStart.getTime()
+                                if(waitTime > 1000 * 0.5) {
+                                        console.warn(`Task ${task.uid} (${task.type}) waited ${Math.round(waitTime/1000)}s for its predecessors`)
+                                }
+                        }
+                        catch(err: any) {
+                                console.info(`Cannot start task ${task.uid}, one or more predecessor failed. Error: ${err.message}`)
+                                return
+                        }
+                }
 
                 switch (task.type) {
                         case "text-steps":
 
-                                void SERVICES.executeSendText({
-                                        taskUid: taskUid
+                                await SERVICES!.executeSendText({
+                                        taskUid: task.uid
                                 }, scope)
-                                        .catch((err: any) => {
-                                                console.error(`cannot start task ${taskUid}. Error: ${err.message}`)
-                                        })
 
                                 break;
 
                         case "step-processing":
 
-                                void SERVICES.executeProcessTextStep({ taskUid: taskUid }, scope)
-                                        .catch((err: any) => {
-                                                console.error(`cannot start task ${taskUid}. Error: ${err.message}`)
-                                        })
-
+                                await SERVICES.executeProcessTextStep({ taskUid: task.uid }, scope)
                                 break;
 
                         case "tts-prepare":
 
-                                void SERVICES.executeTTSPrepare({ taskUid: taskUid }, scope)
-                                        .catch((err: any) => {
-                                                console.error(`cannot start task ${taskUid}. Error: ${err.message}`)
-                                        })
+                                await SERVICES.executeTTSPrepare({ taskUid: task.uid }, scope)
 
                                 break;
 
 
                         case "validate-board":
 
-                                void SERVICES.executeValidateBoard({ taskUid: taskUid }, scope)
-                                        .catch((err: any) => {
-                                                console.error(`cannot start task ${taskUid}. Error: ${err.message}`)
-                                        })
-
+                                await SERVICES.executeValidateBoard({ taskUid: task.uid }, scope)
                                 break;
 
                         case "pre-tts":
 
-                                void SERVICES.executePreTTS({ taskUid: taskUid }, scope)
-                                        .catch((err: any) => {
-                                                console.error(`cannot start task ${taskUid}. Error: ${err.message}`)
-                                        })
-
+                                await SERVICES.executePreTTS({ taskUid: task.uid }, scope)
                                 break;
 
                         case "tts":
 
-                                void SERVICES.executeTTS({ taskUid: taskUid }, scope)
-                                        .catch((err: any) => {
-                                                console.error(`cannot start task ${taskUid}. Error: ${err.message}`)
-                                        })
+                                await SERVICES.executeTTS({ taskUid: task.uid }, scope)
 
+                                break;
+
+                        case "analyze-page":
+                                await SERVICES.executeAnalyzePage({ taskUid: task.uid }, scope)
+                                break;
+
+                        case "validate-page-part-analysis":
+                                await SERVICES.executeValidatePartAnalysis({ taskUid: task.uid }, scope)
+                                break;
+
+                        case "analyze-page-knowledge":
+                                await SERVICES.executeAnalyzePageKnowledge({ taskUid: task.uid }, scope)
                                 break;
 
                         default:
@@ -120,6 +157,7 @@ export const createTasksContext = () => {
         }
 
         const pausedTaskGroups: {[key: string]: Deferred<void>} = {}
+        const tasksDefs: {[key: string]: Deferred<void>} = {}
         const pauseTaskGroup: Context.pauseTaskGroup = async (scope, taskGroupUid) => {
                 if(pausedTaskGroups[taskGroupUid]) {
                         return

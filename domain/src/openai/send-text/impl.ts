@@ -7,7 +7,7 @@ import { TextStepOutputChunk, TextStepsInput } from '../../entities/Task.js';
 import { JsonLineSplitter } from '../../functions/json-splitter.js';
 import { calculateEstimatedToken } from '../../functions/others.js';
 import { calculateCost } from '../../functions/pricing.js';
-import { CompactForTextSteps } from '../../messages/compact-for-text-steps/index.js';
+import { CompactForTextSteps } from '../../conversations/compact-for-text-steps/index.js';
 import { TEACH_PLAN_SOURCE_OF_TRUTH, TEACHING_PLAN } from '../../prompts/teaching-plan-4 - lines.js';
 import { AgentLine } from '../../server/types.js';
 import { GetTask } from '../../tasks/get/index.js';
@@ -71,6 +71,7 @@ export const createService = (
             switch(message.type) {
                 case "instructions": role = "system"; break;
                 case "page-analysis": role = "system"; break;
+                case "page-knowledge": role = "system"; break;
                 case "page-image": role = "system"; break;
                 case "user-text": role = "user"; break;
                 case "assistant": role = "assistant"; break;
@@ -86,13 +87,13 @@ export const createService = (
                         {
                             type: "image_url",
                             image_url: {
-                                url: message.content,
+                                url: message.imageBase64!,
                             },
                         },
                     ]
                 })
             }
-            if(message.type == "user-upload-image") {
+            else if(message.type == "user-upload-image") {
                 openaiMessages.push({
                     role: "system",
                     content: "Next content is an image that user upload it."
@@ -103,7 +104,7 @@ export const createService = (
                         {
                             type: "image_url",
                             image_url: {
-                                url: message.content,
+                                url: message.imageBase64!,
                             },
                         },
                     ]
@@ -112,7 +113,7 @@ export const createService = (
             else {
                 openaiMessages.push({
                     role,
-                    content: message.content
+                    content: message.content!
                 })
             }
         }
@@ -157,7 +158,8 @@ export const createService = (
                 stepIndex: index, 
                 stepId: line.stepId, 
                 lines: [{
-                    lineId: "0",
+                    lineId: `s-${index}-l-0`,
+                    className: `line-${index}-l-0`,
                     lang: line.lang,
                     textToSay: line.textToSay
                 }],
@@ -363,7 +365,7 @@ export const createService = (
                 //     include_usage: true,
                 // },
                 response_format: input.mode === 'options' ? zodResponseFormat(DocumentOptionsSchema, 'options_payload') : zodResponseFormat(DocumentTeachingSchema, 'teaching_payload'),
-                service_tier: 'priority',
+                // service_tier: 'priority',
             }, {
                 signal: activeAbortController.signal
             });
@@ -601,6 +603,25 @@ export const createService = (
         const output = await splitter.getJson() as Def["Data"]["output"];
 
         return {
-            output,
+            output: {
+                ...output,
+                steps: output.steps.map((step, i) => {
+
+                    const raw = step as unknown as AgentLine
+                    const chunk: TextStepOutputChunk = {
+                        stepIndex: i, 
+                        stepId: raw.stepId, 
+                        lines: [{
+                            lineId: `s-${i}-l-0`,
+                            className: `line-${i}-l-0`,
+                            lang: raw.lang,
+                            textToSay: raw.textToSay
+                        }],
+                        boardContent: raw.boardContent,
+                    }
+
+                    return chunk
+                })
+            },
         };
     });

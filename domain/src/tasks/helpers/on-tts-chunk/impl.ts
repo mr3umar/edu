@@ -1,7 +1,7 @@
 import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
 import { Context } from '../../../context.js';
-import { TextStepOutput, TTSInput } from '../../../entities/Task.js';
+import { TextStepInput, TextStepOutput, TTSInput } from '../../../entities/Task.js';
 import { findTaskPath } from '../../../functions/find-task-path.js';
 import { CreateTask } from '../../create/index.js';
 import { GetTask } from '../../get/index.js';
@@ -38,15 +38,17 @@ export const createService = (
 
         const paths = findTaskPath(task, taskGroup?.tasks!)
         const textStepTask = paths.flat().find(t => t.type == "step-processing")
+        const textStepInput = textStepTask?.input as TextStepInput
         const textStepOutput = textStepTask?.output as TextStepOutput
         
         const msg: SocketAudioChunkMessage = {
             event: "audio",
             requestId: taskGroup?.clientRequestId!,
-            data: params.chunk.toString("base64"),
+            data: params.chunk ? params.chunk.toString("base64") : undefined,
             seq: params.chunkIndex,
-            streamId: textStepOutput.streamId,
+            stepId: textStepInput.stepId,
             lineId: input.lineId,
+            completed: params.completed,
     }
         await context.sendToClient(scope, msg);
         

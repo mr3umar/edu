@@ -5,7 +5,7 @@ export type Def = {
         uid: string;
     };
     Data: {
-        pageAnalysisUid: string
+        taskUid: string
     };
-    ErrorCodes: never;
+    ErrorCodes: 'LOCKED';
 };

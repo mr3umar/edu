@@ -1,10 +1,10 @@
 import { useRef } from 'react';
-import { ChevronLeft, ChevronRight, MessageSquare, Paperclip, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageSquare, Paperclip } from 'lucide-react';
 import { CONVERSATION_TABS as TABS, tabId, tabPanelId, type ConversationTab } from '../lib/conversationTabs';
 
 const TEXT = {
-  en: { all: 'All Conversations', new: 'New Conversation', tabs: 'Conversation', chat: 'Chat', files: 'Files' },
-  ar: { all: 'المحادثات', new: 'محادثة جديدة', tabs: 'المحادثة', chat: 'المحادثة', files: 'المرفقات' },
+  en: { all: 'All Conversations', tabs: 'Conversation', chat: 'Chat', files: 'Files' },
+  ar: { all: 'المحادثات', tabs: 'المحادثة', chat: 'المحادثة', files: 'المرفقات' },
 };
 
 const ICONS = { chat: MessageSquare, files: Paperclip };
@@ -14,12 +14,12 @@ type Props = {
   tab: ConversationTab;
   onTab: (tab: ConversationTab) => void;
   onShowAll: () => void;
-  onNew: () => void;
 };
 
-// Above the conversation: back to all conversations and starting a new one,
-// then its tabs (Chat, Files), all inside the area's fixed height.
-export default function ConversationHeader({ lang, tab, onTab, onShowAll, onNew }: Props) {
+// Above the conversation, on one row: back to all conversations (where a new
+// one is started) as just an arrow at the start, then its tabs (Chat, Files)
+// filling the rest, all inside the area's fixed height.
+export default function ConversationHeader({ lang, tab, onTab, onShowAll }: Props) {
   const t = TEXT[lang];
   const tabRefs = useRef(new Map<ConversationTab, HTMLButtonElement>());
 
@@ -43,18 +43,11 @@ export default function ConversationHeader({ lang, tab, onTab, onShowAll, onNew 
 
   return (
     <div className='conv-head'>
-      <div className='conv-header'>
-        <button type='button' className='conv-header-back' onClick={onShowAll}>
-          {lang === 'en'
-            ? <ChevronLeft strokeWidth={2.25} aria-hidden='true' />
-            : <ChevronRight strokeWidth={2.25} aria-hidden='true' />}
-          <span className='conv-header-label'>{t.all}</span>
-        </button>
-        <button type='button' className='conv-header-new' onClick={onNew}>
-          <Plus strokeWidth={2.25} aria-hidden='true' />
-          <span className='conv-header-label'>{t.new}</span>
-        </button>
-      </div>
+      <button type='button' className='conv-header-back icon-only' onClick={onShowAll} aria-label={t.all} title={t.all}>
+        {lang === 'en'
+          ? <ChevronLeft strokeWidth={2.25} aria-hidden='true' />
+          : <ChevronRight strokeWidth={2.25} aria-hidden='true' />}
+      </button>
 
       <div className='conv-tabs' role='tablist' aria-label={t.tabs} onKeyDown={onKeyDown}>
         {TABS.map(name => {

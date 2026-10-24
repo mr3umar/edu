@@ -99,7 +99,7 @@ export default function SectionSelector({ title, titleOnly = false }: { title: s
         <button
           type="button"
           aria-label={`${title} — ${isEnglish ? 'choose section' : 'اختر القسم'}: ${sectionText}`}
-          className="group flex min-w-0 max-w-full flex-col items-start gap-0.5 rounded-xl px-3 py-1.5 text-start outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent-400 data-[state=open]:bg-surface-2"
+          className="group flex min-w-0 max-w-full flex-col items-start gap-0.5 rounded-xl px-3 py-1.5 text-start outline-none transition-colors hover:bg-surface-2 data-[state=open]:bg-surface-2"
         >
           {titleText}
           {/* The current section, under the title. */}

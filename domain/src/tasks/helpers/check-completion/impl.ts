@@ -6,12 +6,13 @@ import { TextStepsOutput } from '../../../entities/Task.js';
 import { findTaskPath } from '../../../functions/find-task-path.js';
 import { removeTashkeel } from '../../../functions/others.js';
 import { CreateTask } from '../../create/index.js';
-import { generateStreamId } from '../../execute/process-text-step/impl.js';
+// import { generateStreamId } from '../../execute/process-text-step/impl.js';
 import { GetTask } from '../../get/index.js';
 import { PreTTS } from '../../pre-tts/index.js';
 import { StartTask } from '../../start/index.js';
 import { Def, serviceName } from './def.js';
 import { UpdateTaskGroup } from '../../../task-groups/index.js';
+import { SocketShowOptionsMessage } from '../../../types.js';
 
 export const createService = (
     context: {
@@ -53,17 +54,17 @@ export const createService = (
             const textStepsTaskOutput = textStepsTask?.output as TextStepsOutput
             if(textStepsTaskOutput.options) {
 
-                    const streamId = generateStreamId()
+                    // const streamId = generateStreamId()
 
-                    await context.sendToClient(scope, {
-                            event: "new-audio-stream",
-                            requestId: taskGroup?.clientRequestId,
-                            streamId,
-                            options: textStepsTaskOutput.options.map((opt: string) => {
-                            opt = he.decode(opt);
-                            return removeTashkeel(opt)
-                            }),
-                    })
+                    const msg: SocketShowOptionsMessage = {
+                        event: "show-options",
+                        requestId: taskGroup!.clientRequestId!,
+                        options: textStepsTaskOutput.options.map((opt: string) => {
+                        opt = he.decode(opt);
+                        return removeTashkeel(opt)
+                        }),
+                    }
+                    await context.sendToClient(scope, msg)
             }
             await context.sendToClient(scope, {
                     event: "ai-agent-status",

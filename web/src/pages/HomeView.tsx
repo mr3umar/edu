@@ -2,15 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Dialog from '@radix-ui/react-dialog';
-import { BookOpen, Sparkles, Plus, Upload, Camera, CheckCircle2, AlertCircle, MoreVertical, Trash2, Loader2 } from 'lucide-react';
+import { BookOpen, Sparkles, Plus, Upload, CheckCircle2, AlertCircle, MoreVertical, Trash2, Loader2 } from 'lucide-react';
 import { deleteMyBook, listMyBooks } from '../api/rest/services/books';
 import type { ListMyBooks } from '../domain';
 import { Button } from '../components/ui/button';
 import { cn } from '../lib/utils';
+import { LangToggle } from '../components/LangToggle';
 import { uploadPdf } from '../api/uploadPdf';
 import { messageForCode, errorMessage } from '../api/rest/apiError';
 import { BOOK_PROCESSING_POLL_MS, BOOK_STATUS_LABELS, bookProcessingInfo } from '../lib/bookStatus';
 import { getAppLang, setAppLang, type AppLang } from '../lib/appLanguage';
+import { ProfileMenu } from '../components/ProfileMenu';
+import { useProfiles } from '../api/profiles';
+import { useLoadedImage } from '../lib/useLoadedImage';
+import { LearningSummary } from '../components/learning/LearningSummary';
+import { useLearningProgress } from '../api/learning';
 
 
 type BookItem = ListMyBooks['Data']['items'][number];
@@ -28,11 +34,10 @@ const COPY = {
     loadError: 'تعذّر تحميل الكتب',
     empty: 'لا توجد كتب بعد',
     pages: 'صفحة',
+    learned: (n: number) => `تعلّمت ${n}`,
     footerTagline: 'منصّة تعليمية مدعومة بالذكاء الاصطناعي',
     footerRights: `© ${new Date().getFullYear()} جميع الحقوق محفوظة`,
     addBook: 'إضافة كتاب',
-    uploadFromDevice: 'رفع من الجهاز',
-    uploadFromCamera: 'استخدام الكاميرا',
     uploading: 'جارٍ الرفع…',
     uploadDone: 'تم الرفع بنجاح',
     uploadError: 'تعذّر رفع الملف',
@@ -56,11 +61,10 @@ const COPY = {
     loadError: 'Could not load books',
     empty: 'No books yet',
     pages: 'pages',
+    learned: (n: number) => `${n} learned`,
     footerTagline: 'An AI-powered learning platform',
     footerRights: `© ${new Date().getFullYear()} All rights reserved`,
     addBook: 'Add book',
-    uploadFromDevice: 'Upload from device',
-    uploadFromCamera: 'Use camera',
     uploading: 'Uploading…',
     uploadDone: 'Uploaded successfully',
     uploadError: 'Could not upload the file',
@@ -93,9 +97,15 @@ export default function HomeView() {
   const [removeErrorMessage, setRemoveErrorMessage] = useState<string>();
 
   const deviceInputRef = useRef<HTMLInputElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const t = COPY[lang];
+  // Books belong to the active profile: switching reloads the library.
+  const { active } = useProfiles();
+  const activeUid = active?.uid;
+  const displayName = active?.user?.name || t.guest;
+  // What the learner has learned in each book, for the cards (shared with
+  // the "My learning" section: one request).
+  const learnedByBook = new Map((useLearningProgress().data?.resources ?? []).map(r => [r.resourceUid, r.learned]));
 
   useEffect(() => {
     setAppLang(lang);
@@ -115,7 +125,8 @@ export default function HomeView() {
       })
       .catch(err => setError(errorMessage(err, lang)))
       .finally(() => setLoading(false));
-  }, [lang]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload on profile switch
+  }, [lang, activeUid]);
 
   useEffect(() => {
     loadBooks();
@@ -206,57 +217,38 @@ export default function HomeView() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
-      <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-6 sm:px-10">
+      {/* The bar full width; its contents in the body's column (72rem, as
+          <main>), lined up with "My Library" and the book grid. */}
+      <header className="flex h-16 shrink-0 items-center border-b border-border bg-surface">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 sm:px-10">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-600 text-accent-foreground">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-600 text-accent-foreground ai-mark">
             <Sparkles className="h-4 w-4" strokeWidth={2.25} />
           </div>
           <span className="text-[15px] font-semibold text-text">{t.brand}</span>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center rounded-full border border-border bg-surface-2 p-0.5">
-            <button
-              onClick={() => setLang('ar')}
-              className={cn(
-                'rounded-full px-3 py-1 text-xs font-semibold transition-colors',
-                lang === 'ar' ? 'bg-accent-600 text-accent-foreground' : 'text-text-muted hover:text-text'
-              )}
-            >
-              AR
-            </button>
-            <button
-              onClick={() => setLang('en')}
-              className={cn(
-                'rounded-full px-3 py-1 text-xs font-semibold transition-colors',
-                lang === 'en' ? 'bg-accent-600 text-accent-foreground' : 'text-text-muted hover:text-text'
-              )}
-            >
-              EN
-            </button>
-          </div>
+          <LangToggle lang={lang} onChange={setLang} />
 
-          <Link
-            to="/profile"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-100 text-[13px] font-semibold text-accent-700 transition-opacity hover:opacity-80"
-          >
-            {t.guest.charAt(0)}
-          </Link>
+          <ProfileMenu lang={lang} />
+        </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10 sm:px-10">
-        <Link to="/profile" className="mb-9 flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-100 text-[15px] font-semibold text-accent-700">
-            {t.guest.charAt(0)}
-          </div>
+        {/* The greeting alone: the header's avatar already shows whose
+            library this is. */}
+        <Link to="/profile" className="mb-6 flex w-fit items-center">
           <div>
             <p className="text-[15px] font-semibold text-text">
-              {t.welcome}، {t.guest}
+              {t.welcome}{lang === 'ar' ? '، ' : ', '}{displayName}
             </p>
             <p className="text-xs text-text-muted">{t.subtitleProfile}</p>
           </div>
         </Link>
+
+        <LearningSummary lang={lang} books={books} />
 
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>
@@ -266,49 +258,16 @@ export default function HomeView() {
             )}
           </div>
 
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-              <Button variant="primary" size="sm">
-                <Plus className="h-4 w-4" strokeWidth={2.25} />
-                {t.addBook}
-              </Button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                align="end"
-                sideOffset={8}
-                className="z-50 w-56 rounded-lg border border-border bg-surface p-1 shadow-e2"
-              >
-                <DropdownMenu.Item
-                  onSelect={() => deviceInputRef.current?.click()}
-                  className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2.5 text-[13.5px] text-text outline-none transition-colors data-[highlighted]:bg-surface-2"
-                >
-                  <Upload className="h-4 w-4 text-text-muted" strokeWidth={1.9} />
-                  {t.uploadFromDevice}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item
-                  onSelect={() => cameraInputRef.current?.click()}
-                  className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2.5 text-[13.5px] text-text outline-none transition-colors data-[highlighted]:bg-surface-2"
-                >
-                  <Camera className="h-4 w-4 text-text-muted" strokeWidth={1.9} />
-                  {t.uploadFromCamera}
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+          {/* Straight to choosing a PDF: books are added as PDFs. */}
+          <Button variant="primary" size="sm" onClick={() => deviceInputRef.current?.click()}>
+            <Plus className="h-4 w-4" strokeWidth={2.25} />
+            {t.addBook}
+          </Button>
 
           <input
             ref={deviceInputRef}
             type="file"
-            accept="image/*,.pdf"
-            className="hidden"
-            onChange={handleFileSelected}
-          />
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
+            accept=".pdf,application/pdf"
             className="hidden"
             onChange={handleFileSelected}
           />
@@ -317,7 +276,7 @@ export default function HomeView() {
         {loading && (
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="flex animate-pulse flex-col overflow-hidden rounded-lg bg-surface-2">
+              <div key={i} className="flex animate-pulse flex-col overflow-hidden rounded-md bg-surface-2">
                 <div className="aspect-[10/9]" />
                 <div className="h-[92px] border-t border-surface" />
               </div>
@@ -326,7 +285,7 @@ export default function HomeView() {
         )}
 
         {error && (
-          <div className="rounded-lg border border-border bg-surface px-5 py-4 text-[14.5px] text-text-muted">
+          <div className="rounded-lg bg-surface px-5 py-4 text-[14.5px] text-text-muted shadow-card">
             {t.loadError}: {error}
           </div>
         )}
@@ -346,7 +305,7 @@ export default function HomeView() {
                 <div key={book.uid} className="group relative">
                   <Link
                     to={`/book/${book.uid}`}
-                    className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-e1 transition-shadow hover:shadow-e2"
+                    className="flex h-full flex-col overflow-hidden rounded-md bg-surface shadow-card transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover"
                   >
                     <BookCover url={book.thumbnailUrl} />
                     <div className="flex flex-1 flex-col gap-2.5 p-4">
@@ -379,44 +338,31 @@ export default function HomeView() {
                             </div>
                           </>
                         ) : (
-                          book.pages && (
-                            <span className="text-text-faint">
-                              {book.pages.length} {t.pages}
-                            </span>
-                          )
+                          <>
+                            {book.pages && (
+                              <span className="min-w-0 truncate text-text-faint">
+                                {book.pages.length} {t.pages}
+                              </span>
+                            )}
+                            {!!learnedByBook.get(book.uid) && (
+                              <span className="shrink-0 whitespace-nowrap rounded-full bg-accent-50 px-2 py-0.5 font-semibold text-accent-700">
+                                {t.learned(learnedByBook.get(book.uid)!)}
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
                   </Link>
 
-                  <DropdownMenu.Root>
-                    <DropdownMenu.Trigger asChild>
-                      <button
-                        aria-label={t.bookOptions}
-                        className="absolute end-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-surface/90 text-text-muted shadow-e1 transition-colors hover:bg-surface hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 data-[state=open]:bg-surface data-[state=open]:text-text"
-                      >
-                        <MoreVertical className="h-4 w-4" strokeWidth={2} />
-                      </button>
-                    </DropdownMenu.Trigger>
-                    <DropdownMenu.Portal>
-                      <DropdownMenu.Content
-                        align="end"
-                        sideOffset={6}
-                        className="z-50 w-48 rounded-lg border border-border bg-surface p-1 shadow-e2"
-                      >
-                        <DropdownMenu.Item
-                          onSelect={() => {
-                            setRemoveErrorMessage(undefined);
-                            setBookToRemove(book);
-                          }}
-                          className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2.5 text-[13.5px] text-danger outline-none transition-colors data-[highlighted]:bg-danger-bg"
-                        >
-                          <Trash2 className="h-4 w-4" strokeWidth={1.9} />
-                          {t.removeBook}
-                        </DropdownMenu.Item>
-                      </DropdownMenu.Content>
-                    </DropdownMenu.Portal>
-                  </DropdownMenu.Root>
+                  <BookMenu
+                    t={t}
+                    onRemove={() => {
+                      setRemoveErrorMessage(undefined);
+                      setBookToRemove(book);
+                    }}
+                    className="absolute end-2 top-2 bg-surface/90 shadow-e1 hover:bg-surface data-[state=open]:bg-surface"
+                  />
                 </div>
               );
             })}
@@ -424,8 +370,12 @@ export default function HomeView() {
         )}
       </main>
 
-      <footer className="shrink-0 border-t border-border px-6 py-6 sm:px-10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-1 text-center sm:flex-row sm:justify-between sm:text-start">
+      {/* No line above it; the contents in the body's column (its padding
+          inside the 72rem, as <main>'s). Its lines one under the other at the
+          start, leaving the end side to the tutor's icon (see
+          .panel.collapsed). */}
+      <footer className="shrink-0 py-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-start gap-1 px-6 text-start sm:px-10">
           <p className="text-xs font-medium text-text-muted">{t.brand} · {t.footerTagline}</p>
           <p className="text-xs text-text-faint">{t.footerRights}</p>
         </div>
@@ -544,23 +494,30 @@ export default function HomeView() {
   );
 }
 
-// Book thumbnail (top of the page, cropped to a near-square), falling back to the book icon when there's no thumbnail yet
+// Book thumbnail (top of the page, cropped to a near-square, and a little
+// past its edges, where scans tend to have a white margin), falling back to the book icon when there's no thumbnail yet
 // (e.g. while the book is still processing) or the image fails to load.
 function BookCover({ url }: { url?: string }) {
   const [failed, setFailed] = useState(false);
+  // Shown whole once loaded, faded in, rather than strip by strip; the tinted
+  // box pulses gently until then.
+  const loadedUrl = useLoadedImage(url);
 
   useEffect(() => setFailed(false), [url]);
 
   return (
-    <div className="relative flex aspect-[10/9] items-center justify-center overflow-hidden border-b border-border bg-accent-50">
+    <div className={cn(
+      'relative flex aspect-[10/9] items-center justify-center overflow-hidden bg-accent-50',
+      url && !failed && !loadedUrl && 'motion-safe:animate-pulse',
+    )}>
       {url && !failed ? (
-        <img
-          src={url}
+        loadedUrl && <img
+          src={loadedUrl}
           alt=""
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
-          className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+          className="h-full w-full scale-[1.05] object-cover object-top transition-transform duration-300 group-hover:scale-[1.08] motion-safe:animate-[cover-in_220ms_ease_both]"
         />
       ) : (
         <BookOpen
@@ -569,5 +526,42 @@ function BookCover({ url }: { url?: string }) {
         />
       )}
     </div>
+  );
+}
+
+type Copy = (typeof COPY)[AppLang];
+
+
+// A book's options (removing it), behind a ⋯ button.
+function BookMenu({ t, onRemove, className }: { t: Copy; onRemove: () => void; className?: string }) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button
+          aria-label={t.bookOptions}
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:text-text focus-visible:outline-none data-[state=open]:text-text',
+            className,
+          )}
+        >
+          <MoreVertical className="h-4 w-4" strokeWidth={2} />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={6}
+          className="z-50 w-48 rounded-lg border border-border bg-surface p-1 shadow-e2"
+        >
+          <DropdownMenu.Item
+            onSelect={onRemove}
+            className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2.5 text-[13.5px] text-danger outline-none transition-colors data-[highlighted]:bg-danger-bg"
+          >
+            <Trash2 className="h-4 w-4" strokeWidth={1.9} />
+            {t.removeBook}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

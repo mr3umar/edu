@@ -19,7 +19,7 @@ export const createService = (
         };
     },
 ) =>
-    createBaseService<Def>(serviceName, ['conversationUid',], async (params, scope, errorout, warn) => {
+    createBaseService<Def>(serviceName, [], async (params, scope, errorout, warn) => {
 
         const data: TaskGroupE['data'] = {
             clientRequestId: params.clientRequestId,
@@ -36,12 +36,14 @@ export const createService = (
             scope,
         );
         
-        await depends.tajData.link({
-            aPK: pk,
-            bPK: UID_SCHEMA.conversations.parse(params.conversationUid),
-            linkId: DATA_SCHEMA.links.taskGroup_conversation,
-            bKey: TaskGroupLinkKeys.conversation,
-        }, scope)
+        if(params.conversationUid) {
+            await depends.tajData.link({
+                aPK: pk,
+                bPK: UID_SCHEMA.conversations.parse(params.conversationUid),
+                linkId: DATA_SCHEMA.links.taskGroup_conversation,
+                bKey: TaskGroupLinkKeys.conversation,
+            }, scope)
+        }
 
         return {
             uid: UID_SCHEMA.taskGroups.toUid(pk),

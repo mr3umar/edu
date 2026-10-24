@@ -39,6 +39,7 @@ export const createService = (
             scope,
         );
         
+        console.log(`Usage: `, params.info)
         return {
             uid
         };

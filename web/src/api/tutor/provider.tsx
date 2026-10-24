@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { markThinkingStarted } from '../../lib/aiThinking';
 import { useApp } from '../../App';
-import type { AiAgentStatus, BoardData, Message, MessageOptionsData, StepId } from '../../types/book';
-import { cancelAnswer, onBoardContentUpdated, stopAiTask, pauseAnswer, resumeAnswer, setCurrentStepId, setTutorDelegate } from '../books';
+import type { AiAgentStatus, BoardData, BoardLines, Message, MessageOptionsData, StepId } from '../../types/book';
+import { cancelAnswer, onBoardContentUpdated, onBoardLineChanged, onBoardStale, stopAiTask, pauseAnswer, resumeAnswer, setCurrentStepId, setTutorDelegate } from '../books';
 import { TutorContext, type AiTaskItem, type TutorContextType } from './context';
 import { useWakeLock } from '../../lib/useWakeLock';
 import { micErrorMessage } from '../../lib/micError';
@@ -28,7 +29,15 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
 
   const [isBoardOpen, setIsBoardOpen] = useState<boolean>(false);
   const [boardContent, setBoardContent] = useState<BoardData>();
+  // The line the board on screen is at (its step's line being heard).
+  const [boardLines, setBoardLines] = useState<BoardLines>();
+  const [boardStale, setBoardStale] = useState(false);
+  const [boardWrites, setBoardWrites] = useState(0);
+  // The step of the board on screen, as soon as it's written (the state
+  // below updates later), so its lines can be told from another step's.
+  const boardStepRef = useRef<StepId | undefined>(undefined);
   const [captionText, setCaptionText] = useState<string>();
+  const [captionLang, setCaptionLang] = useState<'ar' | 'en'>();
   const [aiTasks, setAiTasks] = useState<AiTaskItem[]>([]);
   const dismissAiTask = (key: string) => setAiTasks(current => current.filter(task => task.key !== key));
 
@@ -78,7 +87,8 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
     ? "speaking"
     : playback.paused && playback.active
       ? "paused"
-      : serverBusy || audioPending
+      // (Also while playback waits on a late line, see the player's `waiting`.)
+      : serverBusy || audioPending || playback.waiting
       ? "thinking"
       : micStatus && serverListening ? "listening" : "ready"
 
@@ -176,6 +186,9 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
     setCaptionText(undefined)
     setAiTasks([])
     setBoardContent(undefined)
+    setBoardLines(undefined)
+    setBoardStale(false)
+    boardStepRef.current = undefined
     setBoardStepId(undefined)
     setIsBoardOpen(false)
   }
@@ -192,10 +205,20 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
   // registered once instead of on every render.
   useEffect(() => {
     onBoardContentUpdated((content, stepId) => {
+      boardStepRef.current = stepId
+      setBoardLines(undefined)
       setBoardContent(content)
+      setBoardWrites(n => n + 1)
+      setBoardStale(false)
       setBoardStepId(stepId)
       setIsBoardOpen(true)
     })
+    // A step without a board leaves the last one up, as its last line left it.
+    onBoardLineChanged((stepId, lines) => {
+      if (stepId !== undefined && String(stepId) === String(boardStepRef.current)) setBoardLines(lines)
+    })
+
+    onBoardStale(setBoardStale)
 
     setTutorDelegate({
       showOptions: (opts) => {
@@ -210,8 +233,9 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
         }
         setMessages(current => [...current, message])
       },
-      showCaption: (text) => {
+      showCaption: (text, lang) => {
         setCaptionText(text)
+        setCaptionLang(lang)
       },
       // Latest state per task. Once the user has stopped one, the backend's
       // own late "completed"/"failed" for it is ignored; a new "started" is a
@@ -241,6 +265,8 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
           // playing. Only on the change to busy, so a repeated "thinking"
           // can't cut off the answer it's producing.
           if (!busyRef.current) {
+            // The AI icon's thinking gesture (see lib/aiThinking).
+            markThinkingStarted()
             micRef.current?.endPlayback()
             sawAudioRef.current = false
             readyBeforeAudioRef.current = false
@@ -282,6 +308,8 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       onBoardContentUpdated(undefined)
+      onBoardLineChanged(undefined)
+      onBoardStale(undefined)
       setCurrentStepId(undefined)
       setTutorDelegate(undefined)
     }
@@ -295,7 +323,11 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
         setIsBoardOpen,
         setIsBoardHidden,
         boardContent,
+        boardLines,
+        boardStale,
+        boardWrites,
         captionText,
+        captionLang,
         aiTasks,
         stopAiTask,
         dismissAiTask,

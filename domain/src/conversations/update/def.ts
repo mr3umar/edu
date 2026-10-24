@@ -6,6 +6,7 @@ export type Def = {
     Params: {
         uid: string;
         language?: ConversationE["data"]["language"]
+        title?: ConversationE["data"]["title"]
     };
     Data: {
         success: boolean

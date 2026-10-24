@@ -5,7 +5,7 @@ import { mapTask, TaskE, TaskM } from './Task.js';
 export type TaskGroupE = {
     pk: ItemPK;
     data: {
-        clientRequestId: string;
+        clientRequestId?: string;
         status: 'running' | 'completed' | 'canceled' | 'paused'
         completedAt?: string
     };

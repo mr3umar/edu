@@ -169,7 +169,7 @@ export default function CameraDialog({ open, lang, onCapture, onClose }: Props) 
             <Dialog.Title className='text-[15px] font-semibold'>{t.title}</Dialog.Title>
             <Dialog.Description className='sr-only'>{t.title}</Dialog.Description>
             <Dialog.Close
-              className='flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70'
+              className='flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none'
               aria-label={t.close}
               title={t.close}
             >
@@ -223,7 +223,7 @@ export default function CameraDialog({ open, lang, onCapture, onClose }: Props) 
                   disabled={state.status !== 'live'}
                   aria-label={t.capture}
                   title={t.capture}
-                  className='h-16 w-16 rounded-full border-4 border-white/90 bg-white/90 shadow-[inset_0_0_0_3px_#111] transition-transform hover:scale-[1.03] active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#111]'
+                  className='h-16 w-16 rounded-full border-4 border-white/90 bg-white/90 shadow-[inset_0_0_0_3px_#111] transition-transform hover:scale-[1.03] active:scale-95 disabled:opacity-40 focus-visible:outline-none'
                 />
                 <div className='flex justify-end'>
                   {canSwitch && state.status === 'live' && (
@@ -232,7 +232,7 @@ export default function CameraDialog({ open, lang, onCapture, onClose }: Props) 
                       onClick={() => setFacing(current => (current === 'environment' ? 'user' : 'environment'))}
                       aria-label={t.switchCamera}
                       title={t.switchCamera}
-                      className='flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70'
+                      className='flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20 focus-visible:outline-none'
                     >
                       <SwitchCamera className='h-5 w-5' strokeWidth={2.25} />
                     </button>

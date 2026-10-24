@@ -37,9 +37,11 @@ const getServices = async () => {
     
     const fetch = createServiceFetch();
 
+    const cacheRepo = createCacheRepo(INSTANCE_ID)
     const context = createContext({
         // getInstance: cloudServices.getInstance,
-    }, fetch);
+
+    }, fetch, cacheRepo);
 
     const tajData = await createTajData()
 
@@ -214,45 +216,51 @@ const getServices = async () => {
         }
     }
 
-    const analyzePage: Context.analyzePage = async (scope, bookUid, pageIndex, pageWidth, pageHight) => {
+    // const analyzePage: Context.analyzePage = async (scope, bookUid, pageIndex, pageWidth, pageHight) => {
 
-        const imagePath = path.join(__dirname, '../files/pdf-images/', bookUid, String(pageIndex));
+    //     const imagePath = path.join(__dirname, '../files/pdf-images/', bookUid, String(pageIndex));
 
-        let parts = await analyzeTextbookImageWithGemini(imagePath, pageWidth, pageHight)
+    //     let parts = await analyzeTextbookImageWithGemini(imagePath, pageWidth, pageHight)
 
-        const wordsRes = await transformToGlobalWordLayout(parts)
+    //     const wordsRes = await transformToGlobalWordLayout(parts)
         
-        parts = wordsRes.parts
+    //     parts = wordsRes.parts
 
-        const words = wordsRes.words
-        .map((word: any) => {
-            const d = denormalize2(
-                word.x,
-                word.y,
-                pageWidth, pageHight
-            )
-            return {
-                ...word,
-                x: d.x,
-                y: d.y, 
-            }
-        });
+    //     const words = wordsRes.words
+    //     .map((word: any) => {
+    //         const d = denormalize2(
+    //             word.x,
+    //             word.y,
+    //             pageWidth, pageHight
+    //         )
+    //         return {
+    //             ...word,
+    //             x: d.x,
+    //             y: d.y, 
+    //         }
+    //     });
 
-        return {
-            parts,
-            words,
-        }
-    }
+    //     return {
+    //         parts,
+    //         words,
+    //     }
+    // }
 
     const sendToClient: Context.sendToClient = async (scope, data) => {
 
         const wsClient = scope.wsClient as WebSocket
 
+        if(!wsClient) {
+            console.warn(`No wsClient in scope.`)
+            return;
+        }
+
         wsClient.send(JSON.stringify(data))
     }
     
+    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
     const getOpenaiSession: Context.getOpenaiSession = async () => {
-        const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
         return openai
     }
@@ -281,7 +289,7 @@ const getServices = async () => {
         APP_ID,
         servicesLib,
         {
-            cacheRepo: createCacheRepo(),
+            cacheRepo,
         },
     )({
         ...context,
@@ -296,7 +304,7 @@ const getServices = async () => {
         getClientUserId: async (scope) => context.getUserId(scope),
         getClientLanguage: async (scope) => context.getClientLangauge(scope),
         getSource: async () => APP_ID,
-        analyzePage,
+        // analyzePage,
         sendToClient,
         getOpenaiSession,
         getPageImageBase64,
@@ -671,6 +679,7 @@ const start = async () => {
             instanceId: INSTANCE_ID,
             wsClient, // temp
             language: packet.language,
+            profileUid: packet.profileUid,
           }
     
         //   console.log(`New WS Req: ${packet.currentBookUid}, ${packet.currentPageIndex}, recording: ${packet.recordingId}`)

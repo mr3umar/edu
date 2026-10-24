@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { clarifyPart, type PartAction } from '../api/books';
 import { requireConnection } from '../lib/connection';
@@ -34,8 +34,60 @@ const TAP_SLOP_PX = 6;
 const TOUCH_TAP_SLOP_PX = 12;
 // Between the menu and the marker (px).
 const MENU_GAP_PX = 4;
+// The menu's size before it's shown (px), to choose its side: its width
+// (min-w-40), and its padding plus each item's height.
+const MENU_WIDTH_PX = 160;
+const MENU_PADDING_PX = 14;
+const MENU_ITEM_PX = 40;
+
+type Box = { left: number; top: number; right: number; bottom: number };
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 type Placement = { side: 'top' | 'bottom'; offset: number };
+
+// Asks a marker to open its menu (see nearestMarker).
+const OPEN_EVENT = 'page-part-open';
+
+// Markers close together have overlapping tap areas, and the one drawn last
+// took every tap in the overlap, even one right on the other's sparkle: a
+// tap goes to the marker whose centre is nearest it instead (as if the
+// areas were split halfway between them).
+function nearestMarker(tapped: Element, x: number, y: number) {
+  let nearest = tapped;
+  let distance = Infinity;
+  tapped.ownerSVGElement?.querySelectorAll('.page-part-chip').forEach(chip => {
+    const rect = chip.getBoundingClientRect();
+    const d = Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2));
+    const marker = chip.closest('.page-part');
+    if (marker && d < distance) {
+      distance = d;
+      nearest = marker;
+    }
+  });
+  return nearest;
+}
+
+// The same for hovering (mouse): the marker nearest the pointer shows as
+// hovered (data-hover), not the one whose tap area is on top (CSS :hover
+// went to that one, even right over the other's sparkle). Once a frame.
+let hovered: Element | undefined;
+let hoverFrame = 0;
+function hoverNearest(over: Element, x: number, y: number) {
+  cancelAnimationFrame(hoverFrame);
+  hoverFrame = requestAnimationFrame(() => {
+    const nearest = nearestMarker(over, x, y);
+    if (nearest === hovered) return;
+    hovered?.removeAttribute('data-hover');
+    nearest.setAttribute('data-hover', '');
+    hovered = nearest;
+  });
+}
+function hoverNone() {
+  cancelAnimationFrame(hoverFrame);
+  hovered?.removeAttribute('data-hover');
+  hovered = undefined;
+}
 
 export type PagePart = {
   id: string;
@@ -55,18 +107,35 @@ export default function PagePartMarker({ part, rtl, isEnglish }: { part: PagePar
   const [placement, setPlacement] = useState<Placement>({ side: 'bottom', offset: MENU_GAP_PX });
   const markerRef = useRef<SVGGElement>(null);
   const pressedAt = useRef<{ x: number; y: number; touch: boolean } | undefined>(undefined);
+  const openedOnPress = useRef(false);
 
-  // Opens the menu below the marker, or above it when the marker is in the
-  // lower half of the screen (where the panel usually is, and the menu would
-  // go behind it): its bottom edge then meets the marker's top. The menu is
+  // Opens the menu below the marker, or above it (its bottom edge meeting
+  // the marker's top) when below it would cover the tutor's panel or run off
+  // the screen; if both sides would, the one with more room. The menu is
   // placed against the marker itself, not its bigger tap area.
   const openMenu = (open: boolean) => {
     const rect = markerRef.current?.getBoundingClientRect();
     if (open && rect) {
       // The tap area's margin around the marker, in pixels at this zoom.
       const margin = (HIT_R - MARK_R) * (rect.height / (HIT_R * 2));
-      const lower = rect.top + rect.height / 2 > window.innerHeight / 2;
-      setPlacement({ side: lower ? 'top' : 'bottom', offset: MENU_GAP_PX - margin });
+      const offset = MENU_GAP_PX - margin;
+      const height = MENU_PADDING_PX + actions.length * MENU_ITEM_PX;
+      // Where it could go across: it starts at the marker on either side.
+      const across = { left: rect.left - MENU_WIDTH_PX, right: rect.right + MENU_WIDTH_PX };
+      const below = { ...across, top: rect.bottom - margin + MENU_GAP_PX, bottom: rect.bottom - margin + MENU_GAP_PX + height };
+      const above = { ...across, top: rect.top + margin - MENU_GAP_PX - height, bottom: rect.top + margin - MENU_GAP_PX };
+      const panel = document.querySelector('.panel')?.getBoundingClientRect();
+      const clear = (box: Box) =>
+        box.top >= 0 && box.bottom <= window.innerHeight && !(panel && overlaps(box, panel));
+      // The room each side has before the panel (if it's that way) or the screen's edge.
+      const panelTop = panel && panel.top > rect.bottom ? panel.top : window.innerHeight;
+      const roomBelow = panelTop - rect.bottom;
+      const panelBottom = panel && panel.bottom < rect.top ? panel.bottom : 0;
+      const roomAbove = rect.top - panelBottom;
+      const side = clear(below) ? 'bottom'
+        : clear(above) ? 'top'
+        : roomAbove > roomBelow ? 'top' : 'bottom';
+      setPlacement({ side, offset });
     }
     setMenuOpen(open);
   };
@@ -76,6 +145,15 @@ export default function PagePartMarker({ part, rtl, isEnglish }: { part: PagePar
   const name = isEnglish ? PART_NAMES[kind].en : PART_NAMES[kind].ar;
   const x = part.coordinates.x + (rtl ? part.coordinates.width : 0);
   const y = part.coordinates.y;
+
+  // Opened by a tap meant for it that landed on a neighbour's tap area.
+  useEffect(() => {
+    const marker = markerRef.current;
+    if (!marker) return;
+    const open = () => openMenu(true);
+    marker.addEventListener(OPEN_EVENT, open);
+    return () => marker.removeEventListener(OPEN_EVENT, open);
+  });
 
   const marker = (
     <g
@@ -87,15 +165,41 @@ export default function PagePartMarker({ part, rtl, isEnglish }: { part: PagePar
       aria-label={name}
       // Only a tap opens it (not the press itself, like a menu button
       // usually does), so a press that drags the page doesn't.
+      onPointerMove={e => { if (e.pointerType === 'mouse') hoverNearest(e.currentTarget, e.clientX, e.clientY) }}
+      // Out of this one: into a neighbour's area (its move sets it), or off
+      // them all.
+      onPointerLeave={e => { if (e.pointerType === 'mouse') hoverNone() }}
+      // With a mouse, on the press, as menus open (no waiting for the
+      // release): a mouse press on a marker doesn't drag the page (its
+      // default is prevented). A finger or pen waits for the tap.
       onPointerDown={e => {
-        pressedAt.current = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
         e.preventDefault();
+        if (e.pointerType === 'mouse') {
+          if (e.button !== 0) return;
+          openedOnPress.current = true;
+          const nearest = nearestMarker(e.currentTarget, e.clientX, e.clientY);
+          if (nearest !== e.currentTarget) nearest.dispatchEvent(new Event(OPEN_EVENT));
+          else openMenu(true);
+          return;
+        }
+        pressedAt.current = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
       }}
       onClick={e => {
+        // Already opened by the press.
+        if (openedOnPress.current) {
+          openedOnPress.current = false;
+          return;
+        }
         const from = pressedAt.current;
         pressedAt.current = undefined;
         const slop = from?.touch ? TOUCH_TAP_SLOP_PX : TAP_SLOP_PX;
         if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > slop) return;
+        // A tap (not a key, which has no place) nearer another marker: that one.
+        const nearest = e.detail > 0 ? nearestMarker(e.currentTarget, e.clientX, e.clientY) : e.currentTarget;
+        if (nearest !== e.currentTarget) {
+          nearest.dispatchEvent(new Event(OPEN_EVENT));
+          return;
+        }
         openMenu(true);
       }}
     >
@@ -112,7 +216,11 @@ export default function PagePartMarker({ part, rtl, isEnglish }: { part: PagePar
   );
 
   return (
-    <DropdownMenu.Root open={menuOpen} onOpenChange={openMenu} dir={isEnglish ? 'ltr' : 'rtl'}>
+    // Not modal: a modal menu hides the rest of the page from screen readers
+    // as it opens (an attribute on every element) and locks scrolling, which
+    // on a page full of parts and words made it slow to come up. A tap
+    // outside still closes it.
+    <DropdownMenu.Root open={menuOpen} onOpenChange={openMenu} dir={isEnglish ? 'ltr' : 'rtl'} modal={false}>
       <DropdownMenu.Trigger asChild>{marker}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -123,14 +231,17 @@ export default function PagePartMarker({ part, rtl, isEnglish }: { part: PagePar
           // Don't put focus back on the marker after a choice: it isn't
           // needed for a tap, and it would show the focus state.
           onCloseAutoFocus={e => e.preventDefault()}
-          className='z-50 min-w-40 rounded-2xl border border-border bg-surface p-1.5 shadow-e2'
+          // Above the tutor's panel (z-index 100), should it still be near.
+          className='z-[110] min-w-40 rounded-2xl border border-border bg-surface p-1.5 shadow-e2'
         >
           {actions.map(action => (
             <DropdownMenu.Item
               key={action.action}
               // Offline, the user is asked to check their connection instead.
               onSelect={() => { if (requireConnection()) void clarifyPart(part.id, action.action) }}
-              className='flex min-h-10 cursor-pointer items-center rounded-xl px-3 text-[14px] text-text outline-none transition-colors data-[highlighted]:bg-surface-2'
+              // Highlighted at once (no colour transition: it lagged behind the
+              // pointer).
+              className='flex min-h-10 cursor-pointer items-center rounded-xl px-3 text-[14px] text-text outline-none data-[highlighted]:bg-surface-2'
             >
               {isEnglish ? action.en : action.ar}
             </DropdownMenu.Item>

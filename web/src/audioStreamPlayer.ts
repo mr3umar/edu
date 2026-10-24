@@ -1,5 +1,5 @@
 import SignalsmithStretch, { type StretchNode } from "signalsmith-stretch";
-import { showCaption, showLaser, showOptions, writeOnBoard } from "./api/books";
+import { showBoardLine, showBoardStale, showCaption, showLaser, showOptions, writeOnBoard } from "./api/books";
 import type { BoardData, MicDelegate, QuestionOption, StepId } from "./types/book";
 import { markVadEvent } from "./lib/vadDiagnostics";
 import { analyserDbfs, dbfsToLevel, setTutorLevelSource } from "./lib/voiceLevel";
@@ -10,10 +10,11 @@ const SAMPLE_RATE = 24000;
 // How long to wait for a missing packet before skipping past the gap.
 const PACKET_TIMEOUT_MS = 250;
 
-// A stream that gets no packets for this long, while a newer stream has
-// already started arriving, is treated as complete. Covers a dropped
-// `streamCompleted` packet, which would otherwise hold up every stream behind it.
-const STREAM_STALL_MS = 3000;
+// Each line of a step is a stream of its own. A line that keeps playback
+// waiting this long (its audio hasn't come, or stopped coming) has failed,
+// e.g. on the network: the rest of its step is skipped, since a step with a
+// line missing makes no sense, and playback goes on with the next step.
+const STEP_STALL_MS = 10_000;
 
 // Silence left between the end of one stream and the start of the next.
 const STREAM_GAP_S = 1.08;
@@ -40,17 +41,40 @@ const CUT_FADE_S = 0.01;
 const MIN_RATE = 0.5;
 const MAX_RATE = 2;
 
-type Chunk = { buffer: AudioBuffer; wordsIds: string[] | undefined };
+type Chunk = { buffer: AudioBuffer; wordsIds: string[] | undefined; partId: string | undefined };
 
-type Packet = { base64Data: string | undefined; wordsIds: string[] | undefined; completed: boolean };
+type Packet = { base64Data: string | undefined; completed: boolean };
 
 type Stream = {
         id: string;
         board: BoardData | undefined;
-        // The lesson step the stream (and its board) belongs to.
+        // The lesson step the stream (a line of it) and its board belong to.
         stepId: StepId | undefined;
-        // What the stream says, shown as a closed caption while it's heard.
+        // The step within its answer (see stepKeyOf): what tells steps apart
+        // here, as answers can reuse step ids.
+        stepKey: string | undefined;
+        // What the stream says, shown as a closed caption while it's heard,
+        // and the language it's in.
         caption: string | undefined;
+        lang: 'ar' | 'en' | undefined;
+        // Page words the laser points at while it's heard.
+        wordsIds: string[] | undefined;
+        // The page's part it's about, in the spotlight while it's heard.
+        partId: string | undefined;
+        // The line it is, and its step's lines in order with the class names
+        // known so far (for the board), by line id.
+        lineId: string | undefined;
+        stepLineIds: string[] | undefined;
+        stepLineClassNames: Map<string, string> | undefined;
+        // The answer (request) it's part of, and its place there: its step's
+        // index and its own among the step's lines (undefined if not known,
+        // e.g. the options, which go last).
+        requestId: string | undefined;
+        stepIndex: number | undefined;
+        lineIndex: number | undefined;
+        // When its step was announced, among all steps: keeps a step's lines
+        // together even if steps share an index or come without one.
+        stepSeq: number | undefined;
         options: QuestionOption[] | undefined;
         // Decoded audio, in sequence order with gaps already skipped.
         chunks: Chunk[];
@@ -58,26 +82,39 @@ type Stream = {
         pending: Map<number, Packet>;
         nextSeq: number;
         gapTimer: ReturnType<typeof setTimeout> | null;
-        stallTimer: ReturnType<typeof setTimeout> | null;
-        lastPacketAt: number;
         // When its first audio arrived (see readyToStart).
         firstAudioAt: number | null;
         completed: boolean;
         evicted: boolean;
         optionsShown: boolean;
-        // Announced without any audio (e.g. just options). It plays as a
-        // single silent moment, right after the stream before it, so what it
-        // carries shows then.
+        // Has no audio: the answer's options. It plays as a single silent
+        // moment, right after the stream before it, so they show then.
         silent: boolean;
 };
 
-// What a stream carries besides its audio (from 'new-audio-stream').
+// What a stream carries besides its audio: a line's (from 'new-step' and
+// 'new-audio-stream'), or the answer's options.
 export type StreamInfo = {
         board: BoardData | undefined;
         options: QuestionOption[] | undefined;
         stepId: StepId | undefined;
         caption: string | undefined;
+        wordsIds?: string[];
+        partId?: string;
+        lineId?: string;
+        stepLineIds?: string[];
+        stepLineClassNames?: Map<string, string>;
+        // The step's place in its answer ('new-step'), to keep steps in order.
+        stepIndex?: number;
+        requestId?: string;
+        lang?: 'ar' | 'en';
 };
+
+const NO_INFO: StreamInfo = { board: undefined, options: undefined, stepId: undefined, caption: undefined };
+
+// A step, told apart from another answer's with the same id.
+const stepKeyOf = (requestId: string | undefined, stepId: StepId | undefined) =>
+        stepId === undefined ? undefined : `${requestId ?? ''}|${stepId}`;
 
 type Scheduled = {
         source: AudioBufferSourceNode;
@@ -118,10 +155,13 @@ export type PlaybackState = {
         // stream it's waiting on hasn't finished arriving. Cancelled or
         // interrupted answers don't count.
         pending: boolean;
+        // Playback is held up on a line or step that's late (see watchForStall),
+        // until it comes or is given up on.
+        waiting: boolean;
 };
 
-// Plays the tutor's audio streams back to back, in the order they arrive, and
-// keeps recent ones so they can be rewound. Laser, board and options are
+// Plays the tutor's audio streams (the lines of each step) back to back, in
+// the order they arrive, and keeps recent ones so they can be rewound. Laser, board and options are
 // fired from the audio clock, so they follow pauses, rewinds and speed
 // changes instead of running on their own timers.
 export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefined) {
@@ -146,8 +186,13 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
         let paused = false;
         let playing = false;
 
-        // Stream whose board content is on screen, so it's written once per play-through.
+        // Stream whose caption is on screen, so it's shown once per play-through.
         let boardStreamIdx = -1;
+        // The board on screen. A step's lines share theirs, so it's written
+        // once per step rather than again for each line.
+        let shownBoard: BoardData | undefined;
+        // The step whose board that is (its stepKey).
+        let shownBoardStep: string | undefined;
         // Stream of the last chunk that became audible, for rewinding once playback has gone idle.
         let lastStartedStreamIdx = -1;
 
@@ -159,6 +204,25 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
         // After the shifter, so audio still inside it can be muted on a jump.
         let stretchOutput: GainNode | undefined;
         let stretchLatency = 0;
+
+        // Everything heard goes to the speakers through this, so it can be
+        // muted (setMuted) while it keeps playing in time: captions, the laser
+        // and the board follow as usual, and the level tap (which takes the
+        // audio before it) still shows the tutor talking.
+        let muted = false;
+        let speakers: GainNode | undefined;
+        const speakersFor = (context: AudioContext) => {
+                if (!speakers) {
+                        speakers = context.createGain();
+                        speakers.gain.value = muted ? 0 : 1;
+                        speakers.connect(context.destination);
+                }
+                return speakers;
+        };
+        const setMuted = (value: boolean) => {
+                muted = value;
+                if (speakers) speakers.gain.value = value ? 0 : 1;
+        };
 
         // Trigger nodes feed this muted output. Browsers only reliably process
         // (and fire `ended` on time for) nodes connected to the graph.
@@ -214,7 +278,7 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                         });
                         const gain = context.createGain();
                         node.connect(gain);
-                        gain.connect(context.destination);
+                        gain.connect(speakersFor(context));
                         gain.connect(levelTapFor(context));
 
                         await node.schedule({ active: rate !== 1, semitones: semitonesFor(rate) });
@@ -238,14 +302,25 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 getDelegate()?.onPlayingStatusChanged(value);
         };
 
+        // A part is in the spotlight (see onChunkStarted), to clear at the end.
+        let spotlightOn = false;
+
         const updatePlaying = () => {
                 setPlaying(!paused && scheduled.length > 0);
+                watchForStall();
                 emitState();
         };
 
         let lastState = "";
         const emitState = () => {
                 const state = playbackState();
+                // Played to the end (the last line has finished and nothing more
+                // is on its way): the spotlight goes. Not between lines (the next
+                // is still pending), nor while paused.
+                if (spotlightOn && !state.paused && !state.pending) {
+                        spotlightOn = false;
+                        showLaser(undefined, { spotlight: null });
+                }
                 const key = JSON.stringify(state);
                 if (key === lastState) return;
                 lastState = key;
@@ -276,91 +351,282 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
 
         // ---- Arrival: reorder packets into each stream's chunk list ----
 
-        // The stream with this id, created (in arrival order) the first time
-        // it's announced or its audio arrives. Undefined for a cancelled
-        // answer's streams, which are dropped.
+        // The stream with this id, created the first time it's announced or
+        // its audio arrives, and put in its place in its answer: by its step's
+        // index, then its place among the step's lines, whatever order they
+        // come in. Undefined for a cancelled answer's streams, which are dropped.
         const ensureStream = (streamId: string, info: StreamInfo): Stream | undefined => {
                 // A cancelled answer: the server may still be sending it.
                 if (discardedStreams.has(streamId)) return undefined;
 
                 let streamIdx = streamIndexById.get(streamId);
                 if (streamIdx === undefined) {
-                        if (discarding) {
+                        // A cancelled answer, or a line of a step that was given up on.
+                        const stepKey = stepKeyOf(info.requestId, info.stepId);
+                        if (discarding || (stepKey !== undefined && skippedSteps.has(stepKey))) {
                                 discardedStreams.add(streamId);
                                 return undefined;
                         }
-                        streamIdx = streams.push({
+                        const step = stepKey !== undefined ? steps.get(stepKey) : undefined;
+                        const lineIndex = step?.lineIds.indexOf(streamId) ?? -1;
+                        const stream: Stream = {
                                 id: streamId,
-                                ...info,
+                                board: info.board,
+                                stepId: info.stepId,
+                                stepKey,
+                                caption: info.caption,
+                                lang: info.lang,
+                                wordsIds: info.wordsIds,
+                                partId: info.partId,
+                                lineId: info.lineId,
+                                stepLineIds: info.stepLineIds,
+                                stepLineClassNames: info.stepLineClassNames,
+                                options: info.options,
                                 chunks: [],
                                 pending: new Map(),
                                 nextSeq: 0,
                                 gapTimer: null,
-                                stallTimer: null,
-                                lastPacketAt: performance.now(),
                                 firstAudioAt: null,
                                 completed: false,
                                 evicted: false,
                                 optionsShown: false,
                                 silent: false,
-                        }) - 1;
-                        streamIndexById.set(streamId, streamIdx);
+                                requestId: step?.requestId ?? info.requestId,
+                                stepIndex: step?.index,
+                                lineIndex: lineIndex >= 0 ? lineIndex : undefined,
+                                stepSeq: step?.seq,
+                        };
+                        streamIdx = insertStream(stream);
                         // A new stream: the backend is sending again.
                         noMoreStreams = false;
-                        // The ones before it that never got any audio won't get any.
-                        for (let i = 0; i < streamIdx; i++) {
-                                if (!hasAudioArrived(streams[i])) markSilent(streams[i]);
-                        }
                         evictOldAudio();
-                        finishStalledStreams();
                 }
 
                 const stream = streams[streamIdx];
                 // The stream's metadata can land after its first packet.
                 stream.board ??= info.board;
                 stream.stepId ??= info.stepId;
+                stream.stepKey ??= stepKeyOf(info.requestId, info.stepId);
                 stream.caption ??= info.caption;
+                stream.lang ??= info.lang;
+                stream.wordsIds ??= info.wordsIds;
+                if (stream.partId === undefined && info.partId !== undefined) {
+                        stream.partId = info.partId;
+                        // Audio that came before the line's announcement gets it too.
+                        for (const chunk of stream.chunks) chunk.partId ??= info.partId;
+                }
+                stream.lineId ??= info.lineId;
+                stream.stepLineIds ??= info.stepLineIds;
+                stream.stepLineClassNames ??= info.stepLineClassNames;
                 stream.options ??= info.options;
                 return stream;
         };
 
-        // A stream was announced ('new-audio-stream'). Its audio usually
-        // follows; if none has come by the time the next stream is announced
-        // or the answer is complete, it has none (see markSilent).
+        // A line was announced ('new-audio-stream'); its audio follows.
         const announce = (streamId: string, info: StreamInfo) => {
                 ensureStream(streamId, info);
                 pump();
         };
 
-        const hasAudioArrived = (stream: Stream) =>
-                stream.nextSeq > 0 || stream.pending.size > 0 || stream.chunks.length > 0;
+        // ---- Order: each answer plays step by step, line by line ----
+
+        // Where a stream goes in its answer: after its answer's streams that
+        // come before it, among those not played yet (from the cursor on; the
+        // one playing stays first). Anything else (another answer's, or one
+        // whose place isn't known) goes at the end, in arrival order.
+        // By step index, then (for steps that share one, or have none) the
+        // order the steps were announced in, then the line's place in its step.
+        const orderOf = (stream: Stream) => [stream.stepIndex ?? Infinity, stream.stepSeq ?? Infinity, stream.lineIndex ?? Infinity];
+        const later = (order: number[], other: number[]) => {
+                for (let i = 0; i < order.length; i++) {
+                        if (order[i] !== other[i]) return order[i] > other[i];
+                }
+                return false;
+        };
+        const comesAfter = (stream: Stream, other: Stream) => later(orderOf(stream), orderOf(other));
+        const insertStream = (stream: Stream): number => {
+                const floor = cursorStream + (cursorChunk > 0 ? 1 : 0);
+                let at = streams.length;
+                while (at > floor && streams[at - 1].requestId === stream.requestId && comesAfter(streams[at - 1], stream)) at--;
+                streams.splice(at, 0, stream);
+                // The streams after it moved up one.
+                for (let i = at; i < streams.length; i++) streamIndexById.set(streams[i].id, i);
+                if (at < streams.length - 1) {
+                        for (const entry of scheduled) if (entry.streamIdx >= at) entry.streamIdx++;
+                        if (boardStreamIdx >= at) boardStreamIdx++;
+                        if (lastStartedStreamIdx >= at) lastStartedStreamIdx++;
+                }
+                return at;
+        };
+
+        // The steps announced ('new-step'): their answer, index in it, and
+        // their lines' stream ids in order.
+        // `index` is undefined when it isn't a usable number: the step is then
+        // placed by `seq`, the order steps were announced in.
+        type StepInfo = { requestId: string | undefined; index: number | undefined; seq: number; lineIds: string[] };
+        let nextStepSeq = 0;
+        // By step key (see stepKeyOf).
+        const steps = new Map<string, StepInfo>();
+        // Each answer's step indices that have been announced, or given up on
+        // without ever coming.
+        const answerSteps = new Map<string | undefined, Set<number>>();
+        const answerStepsOf = (requestId: string | undefined) => {
+                let known = answerSteps.get(requestId);
+                if (!known) answerSteps.set(requestId, known = new Set());
+                return known;
+        };
+        // The answer whose step came last: the one being played or waited on.
+        let latestRequest: string | undefined;
+        // Answers stopped part-way (see stop()): nothing of them is waited for.
+        const closedRequests = new Set<string | undefined>();
+        // Steps given up on. Their lines still to play are dropped, and so are
+        // any that come later; lines already heard stay, for rewinding.
+        const skippedSteps = new Set<string>();
+
+        const announceStep = (stepId: StepId, lineStreamIds: string[], index: number, requestId: string | undefined) => {
+                if (discarding) return;
+                const usable = Number.isInteger(index) && index >= 0 ? index : undefined;
+                steps.set(stepKeyOf(requestId, stepId)!, { requestId, index: usable, seq: nextStepSeq++, lineIds: lineStreamIds });
+                if (usable !== undefined) answerStepsOf(requestId).add(usable);
+                latestRequest = requestId;
+                noMoreStreams = false;
+                pump();
+        };
+
+        // Whether everything before the stream in its answer has come (or
+        // been given up on): every earlier step, and the step's earlier lines.
+        // Until then it waits, rather than playing ahead.
+        const inTurn = (stream: Stream): boolean => {
+                if (closedRequests.has(stream.requestId)) return true;
+                // A line of a step that wasn't announced: no place to wait for.
+                if (stream.stepSeq === undefined && !stream.silent) return true;
+                const known = answerStepsOf(stream.requestId);
+                // The options come after all of the answer's steps.
+                const upTo = stream.stepIndex ?? Math.max(-1, ...known) + 1;
+                for (let k = 0; k < upTo; k++) if (!known.has(k)) return false;
+                const own = stream.silent ? [Infinity, Infinity] : [stream.stepIndex ?? Infinity, stream.stepSeq ?? Infinity];
+                for (const [stepKey, step] of steps) {
+                        if (step.requestId !== stream.requestId || skippedSteps.has(stepKey)) continue;
+                        if (stepKey !== stream.stepKey && !later(own, [step.index ?? Infinity, step.seq])) continue;
+                        const before = stepKey === stream.stepKey ? step.lineIds.slice(0, stream.lineIndex) : step.lineIds;
+                        if (before.some(id => !streamIndexById.has(id))) return false;
+                }
+                return true;
+        };
+
+        // What's missing first in an answer: a step that hasn't been
+        // announced though later ones have, or an announced step's line that
+        // hasn't come. Undefined if nothing is (the next step may just not be
+        // ready yet: the backend thinking, not a failure).
+        type Blocker = { key: string; skip: () => void };
+        const firstMissing = (requestId: string | undefined): Blocker | undefined => {
+                if (closedRequests.has(requestId)) return undefined;
+                const known = answerStepsOf(requestId);
+                const last = Math.max(-1, ...known);
+                for (let k = 0; k <= last; k++) {
+                        if (!known.has(k)) {
+                                return { key: `${requestId}:${k}`, skip: () => {
+                                        console.warn(`🚨 Step ${k} of request ${requestId} never came. Skipping it.`);
+                                        known.add(k);
+                                        pump();
+                                } };
+                        }
+                        for (const [stepKey, step] of steps) {
+                                if (step.requestId !== requestId || step.index !== k || skippedSteps.has(stepKey)) continue;
+                                if (step.lineIds.some(id => !streamIndexById.has(id))) return stepBlocker(stepKey);
+                        }
+                }
+                // Steps without a usable index, in the order they came.
+                for (const [stepKey, step] of steps) {
+                        if (step.requestId !== requestId || step.index !== undefined || skippedSteps.has(stepKey)) continue;
+                        if (step.lineIds.some(id => !streamIndexById.has(id))) return stepBlocker(stepKey);
+                }
+                return undefined;
+        };
+        const stepBlocker = (stepKey: string): Blocker => ({
+                key: `step:${stepKey}`,
+                skip: () => skipStep(stepKey, `kept playback waiting ${STEP_STALL_MS / 1000}s`),
+        });
+
+        const skipStep = (stepKey: string, reason: string) => {
+                if (skippedSteps.has(stepKey)) return;
+                console.warn(`🚨 Step [${stepKey}] ${reason}. Skipping the rest of it.`);
+                markVadEvent(`tutor audio: skipped the rest of step ${stepKey} (${reason})`);
+                skippedSteps.add(stepKey);
+                for (let i = cursorStream; i < streams.length; i++) {
+                        const stream = streams[i];
+                        if (stream.stepKey !== stepKey || stream.evicted) continue;
+                        stream.evicted = true;
+                        stream.completed = true;
+                        stream.chunks = [];
+                        stream.pending.clear();
+                        clearTimers(stream);
+                }
+                pump();
+        };
+
+        // What playback is held up on, if anything: nothing is playing (the
+        // last audio has finished, and it isn't paused), and what plays next
+        // is a line whose audio is still on its way, or it waits for a line
+        // or step before it that hasn't come.
+        const stalledOn = (): Blocker | undefined => {
+                if (paused || scheduled.length > 0) return undefined;
+                const next = streams[cursorStream];
+                if (next && inTurn(next)) {
+                        if (next.completed || next.evicted || next.stepKey === undefined) return undefined;
+                        return stepBlocker(next.stepKey);
+                }
+                return firstMissing(next ? next.requestId : latestRequest);
+        };
+
+        // Gives what playback is held up on STEP_STALL_MS (from when the last
+        // audio finished) to come, then gives up on it: the rest of its step
+        // is skipped. Anything that plays in time ends the wait.
+        let stallTimer: ReturnType<typeof setTimeout> | undefined;
+        let stallKey: string | undefined;
+        const watchForStall = () => {
+                const blocker = stalledOn();
+                if (blocker?.key === stallKey) return;
+                clearTimeout(stallTimer);
+                stallKey = blocker?.key;
+                if (!blocker) return;
+                stallTimer = setTimeout(() => {
+                        stallKey = undefined;
+                        blocker.skip();
+                }, STEP_STALL_MS);
+        };
 
         // A single silent sample, standing in for a stream that has no audio.
         let silentBuffer: AudioBuffer | undefined;
         const silence = () => (silentBuffer ??= new AudioBuffer({ length: 1, sampleRate: SAMPLE_RATE }));
 
+        // The answer's options ('show-options'): a stream with no audio, so
+        // they show once everything before them has played.
+        const announceOptions = (streamId: string, options: QuestionOption[], requestId?: string) => {
+                const stream = ensureStream(streamId, { ...NO_INFO, options, requestId });
+                if (stream) markSilent(stream);
+                pump();
+        };
+
         // The stream has no audio: it plays as a silent moment instead, so its
-        // options (and board) show when playback reaches it.
+        // options show when playback reaches it.
         const markSilent = (stream: Stream) => {
                 if (stream.completed || stream.evicted) return;
                 stream.silent = true;
-                stream.chunks = [{ buffer: silence(), wordsIds: undefined }];
+                stream.chunks = [{ buffer: silence(), wordsIds: undefined, partId: undefined }];
                 stream.completed = true;
                 clearTimers(stream);
         };
 
+        // A packet of a line's audio ('audio'). `seq` counts the line's packets.
         const receive = (
                 base64Data: string | undefined,
-                wordsIds: string[] | undefined,
                 seq: number,
                 streamId: string,
-                board: BoardData | undefined,
-                options: QuestionOption[] | undefined,
-                streamCompleted: boolean,
-                stepId?: StepId,
-                caption?: string,
+                completed: boolean,
+                info: StreamInfo | undefined,
         ) => {
-                const stream = ensureStream(streamId, { board, options, stepId, caption });
+                const stream = ensureStream(streamId, info ?? NO_INFO);
                 if (!stream || stream.completed || stream.evicted) return;
 
                 // A completion marker without a seq goes after everything seen so far.
@@ -368,94 +634,41 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 // Already played or skipped past: a late duplicate.
                 if (at < stream.nextSeq) return;
 
-                stream.pending.set(at, { base64Data, wordsIds, completed: !!streamCompleted });
-                stream.lastPacketAt = performance.now();
+                stream.pending.set(at, { base64Data, completed: !!completed });
                 drain(stream);
-                if (!stream.completed) armStallTimer(stream);
                 pump();
-        };
-
-        const hasNewerStream = (stream: Stream) =>
-                streams[streams.length - 1] !== stream;
-
-        // Marks the stream complete with whatever it has, skipping any gaps.
-        const forceComplete = (stream: Stream, reason = "stalled without completing") => {
-                console.warn(`🚨 Stream [${stream.id}] ${reason}. Moving on.`);
-                if (stream.pending.size > 0) {
-                        stream.nextSeq = Math.min(...stream.pending.keys());
-                        // Everything left goes in, in order, as if the gaps had timed out.
-                        const packets = [...stream.pending.entries()].sort(([a], [b]) => a - b);
-                        stream.pending.clear();
-                        for (const [, packet] of packets) {
-                                const buffer = packet.base64Data ? decode(packet.base64Data) : undefined;
-                                if (buffer) stream.chunks.push({ buffer, wordsIds: packet.wordsIds });
-                        }
-                }
-                stream.completed = true;
-                clearTimers(stream);
-                pump();
-        };
-
-        // Restarted on every packet. While this is the newest stream, going
-        // quiet may just be the server thinking, so it only gives up once a
-        // newer stream exists.
-        const armStallTimer = (stream: Stream) => {
-                if (stream.stallTimer) clearTimeout(stream.stallTimer);
-                stream.stallTimer = setTimeout(() => {
-                        stream.stallTimer = null;
-                        if (!stream.completed && !stream.evicted && (hasNewerStream(stream) || noMoreStreams)) {
-                                forceComplete(stream);
-                        }
-                }, STREAM_STALL_MS);
         };
 
         // Set by answerComplete() until a new stream arrives: the backend has
-        // said no more streams are coming, so a stream that goes quiet can be
-        // finished even though no newer one follows it.
+        // said no more streams are coming.
         let noMoreStreams = false;
 
         // The backend won't send more streams for the current answer (its
-        // "ready"). The last stream may still be arriving; it plays out as
-        // usual, and if it goes quiet without its completion packet, it's
-        // finished after the stall timeout instead of waiting forever.
+        // "ready"). The last line may still be arriving; it plays out as usual,
+        // and if it never completes, its step is skipped after STEP_STALL_MS.
         const answerComplete = () => {
                 noMoreStreams = true;
-                for (const stream of streams) {
-                        if (stream.completed || stream.evicted) continue;
-                        // Announced, but no audio came: it has none.
-                        if (!hasAudioArrived(stream)) markSilent(stream);
-                        else armStallTimer(stream);
-                }
                 pump();
         };
 
-        // A new stream has started: older ones that already went quiet are done.
-        const finishStalledStreams = () => {
-                const now = performance.now();
-                for (let i = 0; i < streams.length - 1; i++) {
-                        const stream = streams[i];
-                        if (stream.completed || stream.evicted) continue;
-                        if (now - stream.lastPacketAt >= STREAM_STALL_MS) forceComplete(stream);
-                }
-        };
-
         // The connection these streams arrived on is gone, so none of them will
-        // get more packets. Finish them now with whatever they have, rather than
-        // leaving playback waiting on the stall timeout.
+        // get more packets: steps still waiting on a line are skipped now,
+        // rather than after STEP_STALL_MS.
         const connectionLost = () => {
                 for (const stream of streams) {
-                        if (stream.completed || stream.evicted) continue;
-                        if (!hasAudioArrived(stream)) markSilent(stream);
-                        else forceComplete(stream, "cut off by a lost connection");
+                        if (stream.completed || stream.evicted || stream.stepKey === undefined) continue;
+                        skipStep(stream.stepKey, "was cut off by a lost connection");
+                }
+                // Nor will what's still missing.
+                for (let blocker = firstMissing(latestRequest), guard = 0; blocker && guard < 1000; blocker = firstMissing(latestRequest), guard++) {
+                        blocker.skip();
                 }
                 pump();
         };
 
         const clearTimers = (stream: Stream) => {
                 if (stream.gapTimer) clearTimeout(stream.gapTimer);
-                if (stream.stallTimer) clearTimeout(stream.stallTimer);
                 stream.gapTimer = null;
-                stream.stallTimer = null;
         };
 
         const drain = (stream: Stream) => {
@@ -468,7 +681,7 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
 
                         const buffer = packet.base64Data ? decode(packet.base64Data) : undefined;
                         if (buffer) {
-                                stream.chunks.push({ buffer, wordsIds: packet.wordsIds });
+                                stream.chunks.push({ buffer, wordsIds: stream.wordsIds, partId: stream.partId });
                                 stream.firstAudioAt ??= performance.now();
                         }
 
@@ -526,8 +739,9 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                         const stream = streams[cursorStream];
 
                         if (!stream.evicted && cursorChunk < stream.chunks.length) {
-                                // A stream's start waits for a little audio to build up.
-                                if (cursorChunk === 0 && !readyToStart(stream)) break;
+                                // A stream's start waits for its turn (see inTurn), and
+                                // for a little audio to build up.
+                                if (cursorChunk === 0 && (!inTurn(stream) || !readyToStart(stream))) break;
                                 schedule(cursorStream, cursorChunk, 0);
                                 cursorChunk++;
                                 continue;
@@ -585,7 +799,7 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 const source = context.createBufferSource();
                 source.buffer = chunk.buffer;
                 source.playbackRate.value = rate;
-                source.connect(usingStretch() ? stretch! : context.destination);
+                source.connect(usingStretch() ? stretch! : speakersFor(context));
                 if (!usingStretch()) source.connect(levelTapFor(context));
 
                 // A silent node that ends the moment the chunk becomes audible,
@@ -624,21 +838,53 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
         };
 
         // Called whenever playback reaches a stream: when its audio starts, or
-        // when it's jumped to while paused. Shows its board, and its options the
-        // first time; options become chat messages, so a replay doesn't repeat them.
+        // when it's jumped to while paused. Shows its board, and its options
+        // (again each time it's come back to, as its board).
+        // The last stream before `streamIdx` with a board.
+        const boardBefore = (streamIdx: number): Stream | undefined => {
+                for (let i = streamIdx - 1; i >= 0; i--) {
+                        if (streams[i].board !== undefined) return streams[i];
+                }
+                return undefined;
+        };
+
         const enterStream = (streamIdx: number) => {
                 const stream = streams[streamIdx];
                 if (!stream) return;
 
                 if (boardStreamIdx !== streamIdx) {
                         boardStreamIdx = streamIdx;
-                        if (stream.board !== undefined) {
-                                writeOnBoard(stream.board, stream.stepId);
+                        // Its board, or for a step with none, the last one before it
+                        // (as playing through leaves up): gone back to (Previous)
+                        // from a later step, the board up was that step's. Not for
+                        // the options' silent stream (they take the board's
+                        // place; the board under them stays as it is).
+                        const owner = stream.board !== undefined ? stream : stream.silent ? undefined : boardBefore(streamIdx);
+                        if (owner?.board !== undefined && owner.board !== shownBoard) {
+                                shownBoard = owner.board;
+                                writeOnBoard(owner.board, owner.stepId);
+                        }
+                        if (owner?.board !== undefined) shownBoardStep = owner.stepKey;
+                        // A step with no board shows an earlier step's: said so,
+                        // for the panel to dim it. (By its step, not shownBoard,
+                        // which a jump clears while the board stays up.)
+                        if (!stream.silent) showBoardStale(stream.board === undefined && shownBoardStep !== undefined
+                                && stream.stepKey !== undefined && stream.stepKey !== shownBoardStep);
+                        // The board reveals the parts of this line.
+                        if (stream.lineId !== undefined && stream.stepLineIds) {
+                                showBoardLine(stream.stepId, {
+                                        classNames: stream.stepLineIds.map(id => stream.stepLineClassNames?.get(id)),
+                                        activeIndex: stream.stepLineIds.indexOf(stream.lineId),
+                                });
                         }
                         // Its caption replaces the last one (cleared if it has none).
-                        // A silent stream (e.g. just options) leaves the caption of
-                        // what was heard before it, unless it has its own.
-                        if (!stream.silent || stream.caption !== undefined) showCaption(stream.caption);
+                        // The options' silent stream leaves the caption of what was
+                        // heard before it.
+                        if (!stream.silent || stream.caption !== undefined) showCaption(stream.caption, stream.lang);
+                        // Options already shown, come back to (Previous to an
+                        // earlier step, whose board replaced them, then Next or
+                        // playing on): shown again, as boards are.
+                        if (stream.options?.length && stream.optionsShown) showOptions(stream.options);
                 }
 
                 if (stream.options?.length && !stream.optionsShown) {
@@ -652,9 +898,10 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
 
                 enterStream(streamIdx);
 
-                if (chunk.wordsIds?.length) {
-                        showLaser(undefined, { wordsIds: chunk.wordsIds });
-                }
+                // The words as they come (kept between chunks without any); the
+                // part follows the line (cleared on a line about none).
+                showLaser(undefined, { wordsIds: chunk.wordsIds?.length ? chunk.wordsIds : undefined, spotlight: chunk.partId ?? null });
+                spotlightOn = chunk.partId !== undefined;
 
                 // Also moves hasPrevious/hasNext along as playback crosses streams.
                 emitState();
@@ -691,7 +938,10 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 gain.setValueAtTime(1, now + CUT_FADE_S + stretchLatency);
         };
 
-        const clearLaser = () => showLaser(undefined, { wordsIds: [] });
+        const clearLaser = () => {
+                spotlightOn = false;
+                showLaser(undefined, { wordsIds: [], spotlight: null });
+        };
 
         // Where the listener is right now: the chunk that's audible, or the one
         // about to start if we're in a gap.
@@ -726,10 +976,39 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 return position ? streams[position.streamIdx]?.stepId : undefined;
         };
 
-        // The nearest earlier stream that still has its audio, if any.
-        const previousStreamIdx = (streamIdx: number): number | undefined => {
-                for (let i = streamIdx - 1; i >= 0; i--) {
-                        if (!streams[i].evicted && !streams[i].silent && streams[i].chunks.length > 0) return i;
+        // ---- Navigation: Previous and Next go by step ----
+
+        // The first line of the step the stream at `streamIdx` is a line of.
+        const stepStartIdx = (streamIdx: number): number => {
+                const stepKey = streams[streamIdx]?.stepKey;
+                if (stepKey === undefined) return streamIdx;
+                let i = streamIdx;
+                while (i > 0 && streams[i - 1].stepKey === stepKey) i--;
+                return i;
+        };
+
+        const hasAudio = (streamIdx: number) =>
+                !streams[streamIdx].evicted && !streams[streamIdx].silent && streams[streamIdx].chunks.length > 0;
+
+        // The nearest earlier step that still has its audio, if any: its
+        // first line that does.
+        const previousStepIdx = (streamIdx: number): number | undefined => {
+                for (let i = stepStartIdx(streamIdx) - 1; i >= 0; i--) {
+                        if (!hasAudio(i)) continue;
+                        for (let j = stepStartIdx(i); j <= i; j++) {
+                                if (hasAudio(j)) return j;
+                        }
+                }
+                return undefined;
+        };
+
+        // The first stream after `streamIdx` that isn't a line of its step: the
+        // next step's first line, or the answer's options. Undefined if it
+        // hasn't arrived yet.
+        const nextStepIdx = (streamIdx: number): number | undefined => {
+                const stepKey = streams[streamIdx]?.stepKey;
+                for (let i = streamIdx + 1; i < streams.length; i++) {
+                        if (stepKey === undefined || streams[i].stepKey !== stepKey) return i;
                 }
                 return undefined;
         };
@@ -747,12 +1026,12 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 const active = scheduled.length > 0 || paused;
 
                 const current = currentStreamIdx();
-                const hasPrevious = current !== undefined && previousStreamIdx(current) !== undefined;
+                const hasPrevious = current !== undefined && previousStepIdx(current) !== undefined;
                 // Next works as soon as something is playing, if there's a later
-                // stream or one may still come (the answer isn't complete yet):
-                // skipping to a stream that hasn't arrived waits for it (see
+                // step or one may still come (the answer isn't complete yet):
+                // skipping to a step that hasn't arrived waits for it (see
                 // playNextStream), rather than leaving Next disabled until it does.
-                const hasNext = position !== undefined && (position.streamIdx + 1 < streams.length || !noMoreStreams);
+                const hasNext = position !== undefined && (nextStepIdx(position.streamIdx) !== undefined || !noMoreStreams);
 
                 // pump() only stops short of the end at a stream still arriving,
                 // so the cursor being before the end means audio is on its way.
@@ -762,7 +1041,7 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 // arrived has played; any late audio still plays when it comes.
                 const pending = scheduled.length > 0 || (cursorStream < streams.length && !noMoreStreams);
 
-                return { active, paused, rate, hasPrevious, hasNext, pending };
+                return { active, paused, rate, hasPrevious, hasNext, pending, waiting: stallKey !== undefined };
         };
 
         const playFrom = ({ streamIdx, chunkIdx, offset }: Position) => {
@@ -794,6 +1073,7 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 if (!playOn) await pause();
 
                 boardStreamIdx = -1;
+                shownBoard = undefined;
                 playFrom({ streamIdx, chunkIdx: 0, offset: 0 });
                 // Paused, its audio events can't fire on the frozen clock, so show
                 // its board, options and the laser's first words now to make the
@@ -801,7 +1081,8 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 if (!playOn) {
                         enterStream(streamIdx);
                         const pointing = streams[streamIdx]?.chunks.find(chunk => chunk.wordsIds?.length);
-                        if (pointing) showLaser(undefined, { wordsIds: pointing.wordsIds! });
+                        showLaser(undefined, { wordsIds: pointing?.wordsIds, spotlight: streams[streamIdx]?.partId ?? null });
+                        spotlightOn = streams[streamIdx]?.partId !== undefined;
                 }
         };
 
@@ -818,22 +1099,29 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 await ctx?.resume();
         };
 
-        // Skips the rest of the current stream. While playing, the next one
+        // Skips the rest of the current step. While playing, the next one
         // plays on straight away; while paused, it waits paused at its start.
-        // If it hasn't arrived yet, it's queued for when it does.
+        // If it hasn't arrived yet, it's queued for when it does. Either way,
+        // the current step's lines still to come are dropped: arriving later,
+        // they'd go back in before the next step and play there, and the next
+        // step would wait for them (see inTurn). Those already heard stay.
         const playNextStream = () => {
                 const position = currentPosition();
                 if (!position) return;
-                return jumpToStream(position.streamIdx + 1, { keepPlaying: true });
+                const next = nextStepIdx(position.streamIdx);
+                const stepKey = streams[position.streamIdx]?.stepKey;
+                if (stepKey !== undefined) skippedSteps.add(stepKey);
+                return jumpToStream(next ?? streams.length, { keepPlaying: true });
         };
 
-        // Goes to the start of the previous stream (step) and pauses there,
-        // straight away rather than first restarting the current one.
+        // Goes to the start of the previous step, straight away rather than
+        // first restarting the current one, and plays on from there (paused,
+        // it waits there paused; the panel resumes it, see Panel).
         const rewindStream = () => {
                 const current = currentStreamIdx();
-                const target = current !== undefined ? previousStreamIdx(current) : undefined;
+                const target = current !== undefined ? previousStepIdx(current) : undefined;
                 if (target === undefined) return;
-                return jumpToStream(target);
+                return jumpToStream(target, { keepPlaying: true });
         };
 
         // Keeps the voice's pitch, via the pitch corrector. Until that has loaded
@@ -865,6 +1153,10 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
                 showCaption(undefined);
                 cursorStream = streams.length;
                 cursorChunk = 0;
+                // Lines of the old answer's steps still to come won't be played,
+                // and nothing of it is waited for.
+                for (const stepKey of steps.keys()) skippedSteps.add(stepKey);
+                for (const requestId of answerSteps.keys()) closedRequests.add(requestId);
                 // A new answer is on its way; it shouldn't start out paused.
                 void resume();
                 updatePlaying();
@@ -884,13 +1176,16 @@ export function createAudioStreamPlayer(getDelegate: () => MicDelegate | undefin
 
         return {
                 receive,
+                announceStep,
                 announce,
+                announceOptions,
                 pause,
                 resume,
                 playNextStream,
                 rewindStream,
                 setPlaybackRate,
                 getPlaybackRate: () => rate,
+                setMuted,
                 isPaused: () => paused,
                 getState: playbackState,
                 stop,

@@ -46,20 +46,20 @@ export const createService = (
         
                 const paths = findTaskPath(task, taskGroup?.tasks!).flat()
 
-                const textStepsTask = paths.find(t => t.type == "text-steps")
-                const textStepsInput = textStepsTask?.input as TextStepsInput
-                const textStepsOutput = textStepsTask?.output as TextStepsOutput
+                // const textStepsTask = paths.find(t => t.type == "text-steps")
+                // const textStepsInput = textStepsTask?.input as TextStepsInput
+                // const textStepsOutput = textStepsTask?.output as TextStepsOutput
 
                 const textStepTask = paths.find(t => t.type == "step-processing")
                 const textStepInput = textStepTask?.input as TextStepInput
                 const textStepOutput = textStepTask?.output as TextStepOutput
 
-                const ttsPrepareTask = paths.find(t => t.type == "tts-prepare")
-                const ttsPrepareInput = ttsPrepareTask?.input as TTSPrepareInput
-                const ttsPrepareOutput = ttsPrepareTask?.output as TTSPrepareOutput
+                // const ttsPrepareTask = paths.find(t => t.type == "tts-prepare")
+                // const ttsPrepareInput = ttsPrepareTask?.input as TTSPrepareInput
+                // const ttsPrepareOutput = ttsPrepareTask?.output as TTSPrepareOutput
                 
         
-                const line = textStepsOutput.steps.find(s => s.stepId == textStepInput.stepId)?.lines.find(l => l.lineId == input.lineId)
+                const line = textStepInput.lines.find(l => l.lineId == input.lineId)
                 const processedLine = textStepOutput.processedLines.find(l => l.lineId == input.lineId)
                         
                 // const textStepTask = paths.flat().find(t => t.type == "step-processing")
@@ -67,20 +67,21 @@ export const createService = (
                 // const textStepOutput = textStepTask?.output as TextStepOutput
 
                 const preTTSTask = paths.find(t => t.type == "pre-tts")
-                const preTTSInput = preTTSTask?.output as PreTTSInput
+                const preTTSInput = preTTSTask?.input as PreTTSInput
                 const preTTSOutput = preTTSTask?.output as PreTTSOutput
 
+                
                 const msg: SocketNewAudioStreamMessage = {
                         event: "new-audio-stream",
                         requestId: taskGroup?.clientRequestId!,
-                        streamId: textStepOutput.streamId,
                         stepId: textStepInput.stepId,
-                        line: {
-                                lineId: preTTSInput.lineId,
-                                lang: line!.lang,
-                                text: preTTSOutput.cc,
-                                wordsIds: processedLine!.wordsIds
-                        },
+                        lineId: preTTSInput.lineId,
+                        lang: line!.lang,
+                        // text: preTTSOutput.cc,
+                        text: processedLine!.textToSay,
+                        wordsIds: processedLine!.wordsIds,
+                        lineClassName: line!.className,
+                        partId: line!.partId,
                 }
                 await context.sendToClient(scope, msg);
 

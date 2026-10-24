@@ -49,16 +49,27 @@ export type QuestionOption = {
   content: string
 }
 
-// Identifies the lesson step a stream (and its board) belongs to, as sent
-// with 'new-audio-stream'. Sent back with every message while its board shows.
+// Identifies a lesson step ('new-step'), which its lines and board belong to.
+// Sent back with every message while its board shows.
 export type StepId = string | number
 
-// What the whiteboard shows. Sent with a tutor's audio stream
-// ('new-audio-stream'); `type` says how to read `content`.
+// What the whiteboard shows. Sent with a lesson step ('new-step'); `type`
+// says how to read `content` ('general': HTML).
 export type BoardData =
-  | { type: 'html', content: { html: string } }
-  | { type: 'longDivision', content: LongDivisionContent }
+  | { type: 'general', content: { html: string } }
+  | { type: 'math.longDivision', content: LongDivisionContent }
   | { type: 'longMultiplication', content: LongMultiplicationContent }
+
+// Which line of its step a 'general' board is at, so the board can reveal
+// its parts as they're explained: an element with a line's class name is
+// faint until that line, shown in full during it, and half-faded after it.
+export type BoardLines = {
+  // The class name of each of the step's lines, in order; undefined for a
+  // line whose class name isn't known (yet: live, it comes with the line).
+  classNames: (string | undefined)[]
+  // The line being heard.
+  activeIndex: number
+}
 
 // What the AI is doing. "ready" and "listening" are both idle: listening
 // when the mic is on, ready when it's off. The mic has its own button.
@@ -76,13 +87,16 @@ export type Mic = {
   // Pauses the tutor's speech in place; laser and board hold with it.
   stopPlaying: () => Promise<void>,
   resumePlaying: () => Promise<void>,
-  // Skips to the next stream: keeps playing if it was, else waits paused there.
-  playNextStream: () => void,
-  // Pauses at the start of the previous stream.
-  rewindStream: () => void,
+  // Skips to the next step: keeps playing if it was, else waits paused there.
+  playNextStream: () => Promise<void> | void,
+  // Goes to the start of the previous step: keeps playing if it was, else waits paused there.
+  rewindStream: () => Promise<void> | void,
   // 0.5–2, keeping the voice's pitch.
   setPlaybackRate: (rate: number) => void,
   getPlaybackRate: () => number,
+  // Silences the tutor's speech, which keeps playing in time (captions,
+  // laser and board follow as usual). Not every mic has it.
+  setMuted?: (muted: boolean) => void,
   isPlaybackPaused: () => boolean,
   getPlaybackState: () => PlaybackState,
   // The backend won't send more streams for the current answer.

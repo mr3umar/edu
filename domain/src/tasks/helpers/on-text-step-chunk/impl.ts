@@ -49,6 +49,7 @@ export const createService = (
                 taskGroupUid: task.taskGroupUid,
                 predecessorUids: [task.uid],
                 type: 'step-processing',
+                when: 'immediate',
                 input,
         }, scope)).data
         await depends.startTask({

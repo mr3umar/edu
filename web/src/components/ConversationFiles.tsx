@@ -3,8 +3,8 @@ import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { loadConversationImages, type ChatImage } from '../api/conversationImages';
 import { errorMessage } from '../api/rest/apiError';
 import { requestSent } from '../lib/conversationEvents';
+import { useLoadingPlaceholder } from '../lib/useLoadingPlaceholder';
 import { useKeepScroll } from '../lib/useKeepScroll';
-import { useDelayedFlag } from '../lib/useDelayedFlag';
 
 // How long after an upload to reload, so the backend has it by then.
 const REFRESH_AFTER_REQUEST_MS = 700;
@@ -54,7 +54,9 @@ export default function ConversationFiles({ loadKey, conversationUid, active, la
   // Another conversation's files never show, even for the frame before its
   // own load starts.
   const load: Load = loaded.status !== 'loading' && loaded.conversationUid !== conversationUid ? LOADING : loaded;
-  const showLoading = useDelayedFlag(load.status === 'loading', LOADING_DELAY_MS);
+  // Without flicker (see useLoadingPlaceholder): once loading has taken a
+  // moment, then up at least a while, then faded out.
+  const placeholder = useLoadingPlaceholder(load.status === 'loading', { delayMs: LOADING_DELAY_MS });
   const [retries, setRetries] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const t = TEXT[lang];
@@ -92,15 +94,15 @@ export default function ConversationFiles({ loadKey, conversationUid, active, la
     };
   }, [loadKey, conversationUid, retries, refreshKey]);
 
-  if (load.status === 'loading') {
-    if (!showLoading) return null;
+  if (placeholder !== 'hidden') {
     return (
-      <div className='conv-history-state' role='status'>
+      <div className={`conv-history-state ${placeholder === 'leaving' ? 'leaving' : ''}`} role='status'>
         <LoaderCircle className='conv-history-spinner' strokeWidth={2.25} aria-hidden='true' />
         {t.loading}
       </div>
     );
   }
+  if (load.status === 'loading') return null;
 
   if (load.status === 'error') {
     return (

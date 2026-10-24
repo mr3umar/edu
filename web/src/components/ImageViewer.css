@@ -99,7 +99,6 @@
 
 .image-viewer-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px #ffffffb3;
 }
 
 /* Previous at the start side, next at the end, halfway down. */

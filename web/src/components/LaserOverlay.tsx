@@ -28,15 +28,21 @@ export default function LaserOverlay({
   height,
   zones,
   rtl,
+  spotlight = false,
 }: {
   // The page's size, in the analysis' units (the SVG's viewBox).
   width: number;
   height: number;
   zones: LaserZone[];
   rtl: boolean;
+  // Drawn as the spotlight (the part being discussed, see docs/reader.md):
+  // twice as strong as the laser, its tint and its ripple's ring.
+  spotlight?: boolean;
 }) {
+  // The ripple's ring, in the page's units.
+  const ring = unitOf(width) * (spotlight ? 0.6 : 0.3);
   // Sizes relative to the page, whatever its units.
-  const unit = width / 100;
+  const unit = unitOf(width);
 
   const generation = useRef(0);
   const last = useRef<Marks | undefined>(undefined);
@@ -68,20 +74,22 @@ export default function LaserOverlay({
   return (
     <svg xmlns='http://www.w3.org/2000/svg'
       viewBox={`0 0 ${width} ${height}`}
-      className='page-laser-overlay'>
+      className={`page-laser-overlay ${spotlight ? 'is-spotlight' : ''}`}>
       {leaving && (
         <g className='laser-set is-leaving' key={leaving.key}>
-          {leaving.marks.map(mark => <MarkView key={mark.order} mark={mark} unit={unit} />)}
+          {leaving.marks.map(mark => <MarkView key={mark.order} mark={mark} unit={unit} ring={ring} />)}
         </g>
       )}
       {current.marks.length > 0 && (
         <g className='laser-set' key={current.key}>
-          {current.marks.map(mark => <MarkView key={mark.order} mark={mark} unit={unit} point />)}
+          {current.marks.map(mark => <MarkView key={mark.order} mark={mark} unit={unit} ring={ring} point />)}
         </g>
       )}
     </svg>
   );
 }
+
+const unitOf = (width: number) => width / 100;
 
 const sameMarks = (a: Mark[], b: Mark[]) =>
   a.length === b.length && a.every((mark, i) =>
@@ -106,10 +114,12 @@ function markShape(box: Box, unit: number): Box {
 function MarkView({
   mark,
   unit,
+  ring,
   point = false,
 }: {
   mark: Mark;
   unit: number;
+  ring: number;
   // Mark it as one of the laser's points (the tutor panel keeps clear of them).
   point?: boolean;
 }) {
@@ -120,7 +130,7 @@ function MarkView({
   return (
     <g className='laser-point' style={delay} data-laser-point={point ? '' : undefined}>
       <rect className='laser-fill' {...shape} rx={rx} />
-      <rect className='laser-ripple' {...shape} rx={rx} strokeWidth={unit * 0.3} style={delay} />
+      <rect className='laser-ripple' {...shape} rx={rx} strokeWidth={ring} style={delay} />
     </g>
   );
 }

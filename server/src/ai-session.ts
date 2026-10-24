@@ -27,6 +27,7 @@ import { beautifyHtmlQwen } from "./board-content-agents/beautify-html-qwen.js"
 import { beautifyHtmlClaude } from "./board-content-agents/beautify-html-claude.js"
 import { validateBoardContent } from "./board-content-agents/validate-board-openai.js"
 import { groupBy } from "@dija/taj-data-services"
+import { AnalyzePageOutput } from "../../domain/lib/entities/Task.js"
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,8 +40,8 @@ export const createAiSession = async (wsClient: WebSocket, userId: string) => {
 
         let loadedPages: {
                 [key: string]: {
-                        analysis?: PageAnalysisM
-                        analysisDef?: Deferred<PageAnalysisM>
+                        analysis?: AnalyzePageOutput
+                        analysisDef?: Deferred<AnalyzePageOutput>
                         analysisLock?: boolean;
                         analysisNotFoundSince?: string
                 }
@@ -1240,7 +1241,7 @@ export const createAiSession = async (wsClient: WebSocket, userId: string) => {
 
                                                         const analysis = (await SERVICES?.getPageAnalysis({
                                                                 uid: page.uid
-                                                        }, SCOPE))?.data.item
+                                                        }, SCOPE))?.data.task?.output
                 
                                                         if (!analysis) {
                                                                 throw new Error("page analysis not found")

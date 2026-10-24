@@ -70,7 +70,7 @@ export default function ChangePasswordView() {
 
       <main className="mx-auto w-full max-w-[440px] flex-1 px-6 py-10">
         {done ? (
-          <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-surface p-7 text-center shadow-e1">
+          <div className="flex flex-col items-center gap-4 rounded-lg bg-surface p-7 text-center shadow-card">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success-bg text-success">
               <CheckCircle2 className="h-6 w-6" strokeWidth={2} />
             </div>
@@ -85,7 +85,7 @@ export default function ChangePasswordView() {
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-7 shadow-e1"
+            className="flex flex-col gap-4 rounded-lg bg-surface p-7 shadow-card"
           >
             <Field label={t.currentPassword}>
               <input

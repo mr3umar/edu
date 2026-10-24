@@ -1,21 +1,27 @@
 import { getCurrentRequestId, isStaleRequest, startNewRequest } from "./lib/requestId";
 import { markVadEvent } from "./lib/vadDiagnostics";
-import { changeTutorialStep, getCurrentStepId, goToPage, handleAiTask, openTutorial, setAiAgentStatus, showLaser, showOptions, writeOnBoard, writeOnTextbook } from "./api/books";
+import { changeTutorialStep, getCurrentStepId, goToPage, handleAiTask, openTutorial, setAiAgentStatus, showLaser, writeOnBoard, writeOnTextbook } from "./api/books";
 import type { BoardData, QuestionOption, StepId } from "./types/book";
-import { getAuthToken } from "./api/rest/token";
+import { parseBoardData } from "./lib/boardData";
+import { getActiveProfileUid, getAuthToken } from "./api/rest/token";
 import { ensureFreshToken } from "./api/rest/http";
 import { ensureConversation, getConversationUid } from "./api/conversation";
 import { errorMessage } from "./api/rest/apiError";
 import { currentDocumentLang } from "./lib/useDocumentLang";
 import { showMessage } from "./components/ui/message-dialog";
 import type { StreamInfo } from "./audioStreamPlayer";
-import { requestSent, streamAnnounced } from "./lib/conversationEvents";
+import { requestSent, stepAnnounced, streamAnnounced } from "./lib/conversationEvents";
+import { markUserActivity } from "./lib/userActivity";
+import type { SocketAudioChunkMessage, SocketNewAudioStreamMessage, SocketNewStepMessage, SocketShowOptionsMessage } from "./domain";
 
 
 const WS_HOST = import.meta.env.VITE_WS_HOST;
 
 const RECONNECT_BASE_DELAY_MS = 1000;
 const RECONNECT_MAX_DELAY_MS = 15000;
+
+// The messages of the tutor's answer, tagged with the request they answer.
+const ANSWER_EVENTS = new Set(['new-step', 'new-audio-stream', 'audio', 'show-options'])
 
 export type Socket = {
         isConnected: () => boolean;
@@ -25,10 +31,18 @@ export type Socket = {
         // messages wait (in order) for it. Returns false (and sends nothing)
         // while the connection isn't open.
         send: (message: Record<string, unknown>) => boolean;
-        onIncomingAudio: (handler: (base64: string, wordsIds: string[] | undefined, seq: number, streamId: string, board: BoardData | undefined, options: QuestionOption[] | undefined, streamCompleted: boolean, stepId: StepId | undefined, caption: string | undefined) => void) => void
-        // A stream was announced ('new-audio-stream'), with what it carries.
-        // It may have no audio at all (e.g. just options).
+        // A packet of a line's audio ('audio'), with what its stream carries
+        // (undefined if it wasn't announced). `data` is missing in some
+        // `completed` packets.
+        onIncomingAudio: (handler: (base64: string | undefined, seq: number, streamId: string, completed: boolean, info: StreamInfo | undefined) => void) => void
+        // A lesson step started ('new-step'): the stream ids of its lines, in
+        // order, and its place in its answer (the request it answers).
+        onStepAnnounced: (handler: (stepId: StepId, lineStreamIds: string[], stepIndex: number, requestId: string | undefined) => void) => void
+        // A line of a step was announced ('new-audio-stream'), as a stream of
+        // its own. Its audio follows as 'audio' packets.
         onStreamAnnounced: (handler: (streamId: string, info: StreamInfo) => void) => void
+        // The answer's options ('show-options'), after all of its steps.
+        onOptions: (handler: (streamId: string, options: QuestionOption[], requestId: string | undefined) => void) => void
         // Called when the connection drops (before reconnecting).
         onDisconnected: (handler: () => void) => void
         // Called after sending a new request to the tutor (see isNewRequest).
@@ -43,29 +57,7 @@ const isNewRequest = (message: Record<string, unknown>) =>
         || message.event === 'audio-ended'
         || (message.event === 'audio' && message.ended === true)
 
-// A stream's boardData, if it's a kind the board can show. Anything else
-// (a new type, or content missing what it needs) is reported and skipped.
-const parseBoardData = (boardData: any): BoardData | undefined => {
-        if (!boardData) return undefined
-        const content = boardData.content
-        // 'general' boards are plain HTML too (the server's name for them).
-        if ((boardData.type === 'html' || boardData.type === 'general') && typeof content?.html === 'string') {
-                return { type: 'html', content: { html: content.html } }
-        }
-        // The math boards' parts may come inside `content` or directly on
-        // boardData ({ type, parts }); accept either.
-        const parts = Array.isArray(content?.parts) ? content.parts : Array.isArray(boardData.parts) ? boardData.parts : undefined
-        if (boardData.type === 'longDivision' && parts) {
-                return { type: 'longDivision', content: { parts } }
-        }
-        if (boardData.type === 'longMultiplication' && parts) {
-                return { type: 'longMultiplication', content: { type: 'longMultiplication', parts } }
-        }
-        console.warn(`[socket] can't show board type '${boardData.type}'; skipping it`, boardData)
-        return undefined
-}
-
-// A stream's options, as { content } each. They may come as plain strings
+// The answer's options, as { content } each. They may come as plain strings
 // (["opt 1", "opt 2"]) or already as { content }; anything else is skipped.
 const parseOptions = (options: unknown): QuestionOption[] | undefined => {
         if (!Array.isArray(options)) return undefined
@@ -106,9 +98,11 @@ export const startSocket = () => {
         let connectionNumber = 0
         let _onDisconnected: (() => void) | undefined
         let _onStreamAnnounced: ((streamId: string, info: StreamInfo) => void) | undefined
+        let _onStepAnnounced: ((stepId: StepId, lineStreamIds: string[], stepIndex: number, requestId: string | undefined) => void) | undefined
+        let _onOptions: ((streamId: string, options: QuestionOption[], requestId: string | undefined) => void) | undefined
         let _onRequestSent: (() => void) | undefined
 
-        let _onIncomingAudio: (base64: string, wordsIds: string[], seq: number, streamId: string, board: BoardData | undefined, options: QuestionOption[] | undefined, streamCompleted: boolean, stepId: StepId | undefined, caption: string | undefined) => void;
+        let _onIncomingAudio: ((base64: string | undefined, seq: number, streamId: string, completed: boolean, info: StreamInfo | undefined) => void) | undefined
 
         // DIAGNOSTIC: streams already noted as skipped (see onmessage).
         const staleStreams = new Set<string>()
@@ -150,8 +144,14 @@ export const startSocket = () => {
                 onIncomingAudio: (handler => {
                         _onIncomingAudio = handler
                 }),
+                onStepAnnounced: (handler => {
+                        _onStepAnnounced = handler
+                }),
                 onStreamAnnounced: (handler => {
                         _onStreamAnnounced = handler
+                }),
+                onOptions: (handler => {
+                        _onOptions = handler
                 }),
                 onDisconnected: (handler => {
                         _onDisconnected = handler
@@ -173,10 +173,14 @@ export const startSocket = () => {
                         return
                 }
                 void ensureFreshToken()
+                markUserActivity()
                 socket.send(JSON.stringify({
                         ...message,
                         conversationUid,
                         accessToken: getAuthToken(),
+                        // A socket message has no headers: the active profile
+                        // (the REST calls' g-profile-uid header) rides along here.
+                        profileUid: getActiveProfileUid(),
                 }))
                 if (isNewRequest(message)) {
                         _onRequestSent?.()
@@ -204,15 +208,19 @@ export const startSocket = () => {
                 }
         }
 
-        const audioStreams: {[key: string]: {
-                board?: BoardData,
-                stepId?: StepId,
-                // What the stream says, for closed captions.
-                caption?: string,
-                // Page words the stream points at (the laser), if sent per stream.
-                wordsIds?: string[],
-                options?: QuestionOption[],
-        }} = {}
+        // What each announced line's stream carries, by stream key.
+        const audioStreams: {[key: string]: StreamInfo} = {}
+
+        // Each step's board and line ids ('new-step'), for its lines. They all
+        // get the same board object, so the player can tell the board is
+        // unchanged between them. Only recent steps are kept: their lines
+        // follow straight after. Keyed by the id as a string, in case one
+        // message sends it as a number.
+        // Each line's class name (for the board's parts) is added as it comes.
+        const stepBoards = new Map<string, { board: BoardData | undefined, lineIds: string[], lineClassNames: Map<string, string>, stepIndex?: number }>()
+        const MAX_STEP_BOARDS = 50
+        // Answers can reuse step ids, so a step is looked up within its request.
+        const stepBoardKey = (requestId: string | undefined, stepId: StepId) => `${requestId ?? ''}|${String(stepId)}`
 
         // Reconnects with exponential backoff (1s, 2s, 4s, ... capped at 15s) any
         // time the connection drops — the server restarting, a network blip, or
@@ -238,6 +246,9 @@ export const startSocket = () => {
                 // player would treat as finished or as duplicate packets and drop.
                 const connection = ++connectionNumber
                 const streamKey = (streamId: string) => `${connection}:${streamId}`
+                // Answers reuse line ids ('s-0-l-0'...), so a line's stream is
+                // told apart by the request it answers too.
+                const lineKey = (requestId: string | undefined, lineId: string) => streamKey(`${requestId ?? ''}:${lineId}`)
 
                 socket.onopen = () => {
                         isConnected = true
@@ -249,41 +260,64 @@ export const startSocket = () => {
                 socket.onmessage = (event) => {
                         const packet = JSON.parse(event.data);
 
-                        // The tutor's audio for an older request than the latest one sent
-                        // is skipped: a newer request superseded that answer. The backend
-                        // tags 'new-audio-stream' and 'audio' with the request's id;
-                        // everything else (statuses, tasks, board...) is global and
-                        // always goes through.
-                        if ((packet.event === 'new-audio-stream' || packet.event === 'audio') && isStaleRequest(packet.requestId)) {
-                                // DIAGNOSTIC: once per stream, not for every audio packet.
-                                const key = streamKey(packet.streamId)
+                        // The tutor's answer to an older request than the latest one sent
+                        // is skipped: a newer request superseded it. The backend tags the
+                        // answer's messages with the request's id; everything else
+                        // (statuses, tasks...) is global and always goes through.
+                        if (ANSWER_EVENTS.has(packet.event) && isStaleRequest(packet.requestId)) {
+                                // DIAGNOSTIC: once per line or step, not for every audio packet.
+                                const key = streamKey(packet.lineId ?? packet.stepId ?? `options:${packet.requestId}`)
                                 if (!staleStreams.has(key)) {
                                         staleStreams.add(key)
-                                        markVadEvent(`skipped tutor audio of old request ${packet.requestId} (stream ${key})`)
+                                        markVadEvent(`skipped tutor ${packet.event} of old request ${packet.requestId} (${key})`)
                                 }
                                 return
                         }
 
                         if (packet.event === 'audio') {
-                                if(_onIncomingAudio) {
-                                        const stream = audioStreams[streamKey(packet.streamId)]
-                                        // Words to point at while this audio plays: its own, or the
-                                        // stream's (sent with 'new-audio-stream').
-                                        const wordsIds = packet.wordsIds ?? stream?.wordsIds
-                                        _onIncomingAudio(packet.data, wordsIds, packet.seq, streamKey(packet.streamId), stream?.board, stream?.options, packet?.completed, stream?.stepId, stream?.caption)
-                                }
+                                const message = packet as SocketAudioChunkMessage
+                                const key = lineKey(message.requestId, message.lineId)
+                                _onIncomingAudio?.(message.data, message.seq, key, message.completed === true, audioStreams[key])
+                        } else if (packet.event === 'new-step') {
+                                const message = packet as SocketNewStepMessage
+                                stepBoards.set(stepBoardKey(message.requestId, message.stepId), { board: parseBoardData(message.boardData), lineIds: message.linesIds ?? [], lineClassNames: new Map(), stepIndex: typeof message.stepIndex === 'number' ? message.stepIndex : undefined })
+                                if (stepBoards.size > MAX_STEP_BOARDS) stepBoards.delete(stepBoards.keys().next().value!)
+                                _onStepAnnounced?.(message.stepId, (message.linesIds ?? []).map(lineId => lineKey(message.requestId, lineId)), message.stepIndex, message.requestId)
+                                stepAnnounced.emit()
                         } else if (packet.event === 'new-audio-stream') {
-                                const stream = {
-                                        board: parseBoardData(packet.boardData),
-                                        options: parseOptions(packet.options),
-                                        stepId: packet.stepId,
-                                        caption: typeof packet.text === 'string' ? packet.text : undefined,
-                                        wordsIds: Array.isArray(packet.wordsIds) ? packet.wordsIds : undefined,
+                                // `lineClassName`: not in domain.d.ts yet.
+                                const message = packet as SocketNewAudioStreamMessage & { lineClassName?: string }
+                                const key = lineKey(message.requestId, message.lineId)
+                                if (!stepBoards.has(stepBoardKey(message.requestId, message.stepId))) {
+                                        console.warn(`[socket] line ${message.lineId} is of step ${message.stepId}, which wasn't announced ('new-step'); it has no board`)
                                 }
-                                audioStreams[streamKey(packet.streamId)] = stream
-                                // Its audio (if it has any) follows as 'audio' packets.
-                                _onStreamAnnounced?.(streamKey(packet.streamId), stream)
-                                streamAnnounced.emit({ key: streamKey(packet.streamId), info: stream })
+                                const step = stepBoards.get(stepBoardKey(message.requestId, message.stepId))
+                                if (step && typeof message.lineClassName === 'string' && message.lineClassName) {
+                                        step.lineClassNames.set(message.lineId, message.lineClassName)
+                                }
+                                const stream: StreamInfo = {
+                                        board: step?.board,
+                                        stepLineIds: step?.lineIds,
+                                        stepLineClassNames: step?.lineClassNames,
+                                        stepIndex: step?.stepIndex,
+                                        options: undefined,
+                                        stepId: message.stepId,
+                                        caption: typeof message.text === 'string' ? message.text : undefined,
+                                        wordsIds: Array.isArray(message.wordsIds) ? message.wordsIds : undefined,
+                                        // A string or a number, as ids sometimes come.
+                                        partId: message.partId != null && message.partId !== '' ? String(message.partId) : undefined,
+                                        lineId: message.lineId,
+                                        requestId: message.requestId,
+                                        lang: message.lang === 'en' || message.lang === 'ar' ? message.lang : undefined,
+                                }
+                                audioStreams[key] = stream
+                                _onStreamAnnounced?.(key, stream)
+                                streamAnnounced.emit({ key, info: stream })
+                        } else if (packet.event === 'show-options') {
+                                const message = packet as SocketShowOptionsMessage
+                                const options = parseOptions(message.options)
+                                // Played after the answer's last line, as a silent stream of its own.
+                                if (options) _onOptions?.(streamKey(`options:${message.requestId}`), options, message.requestId)
                         } else if (packet.event === 'status') {
                                 status = packet.data
                         } else if (packet.event === 'writeOnBook') {
@@ -321,7 +355,7 @@ export const startSocket = () => {
                         } else if (packet.event === 'writeOnBoard') {
                                 let html = packet.data;
 
-                                writeOnBoard({ type: 'html', content: { html } });
+                                writeOnBoard({ type: 'general', content: { html } });
                         } /*else if (packet.event === 'reference_tag') {
                         // 🛠️ PARSE THE JSON ARRAY FROM GEMINI'S TEXT CHUNK
                         // Example string input: '[REF_ID: ["XYZ-123", "ABC-456"]]'
@@ -407,16 +441,12 @@ export const startSocket = () => {
 
                         changeTutorialStep(packet.tutorialId, packet.stepNumber)
                       }
-                      else if (packet.event === 'showOptions') {
-
-                        showOptions(packet.options)
-                      }
                       else if (packet.event === 'ai-agent-status') {
 
                         setAiAgentStatus(packet.status)
                       }
                       else if (packet.event === 'ai-task') {
-                        handleAiTask({ task: packet.task, pageIndex: packet.pageIndex, status: packet.status })
+                        handleAiTask({ task: packet.task, pageIndex: packet.pageIndex, status: packet.status, taskUid: typeof packet.taskUid === 'string' ? packet.taskUid : undefined })
                       }
 
                 }
