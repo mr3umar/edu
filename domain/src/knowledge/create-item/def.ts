@@ -10,6 +10,7 @@ export type Def = {
         type: KnowledgeItemType;
         name: KnowledgeItemE["data"]["name"];
         description: KnowledgeItemE["data"]["description"];
+        importance: KnowledgeItemE["data"]["importance"];
         // dependsOn: ConceptE["data"]["dependsOn"];
         // relatedTerms: ConceptE["data"]["relatedTerms"];
         pageIndexes?: KnowledgeItemE["data"]["pageIndexes"];

@@ -1,7 +1,8 @@
 # API conventions
 
 ## General
-- **Payloads**: every request is `POST /api/<service>` with `{ "params": {...} }`; a failure is a 500 with `{ error: { code, description } }` (see `CLAUDE.md`, API Specs, and `src/api/rest`).
+- **Payloads**: every request is `POST /api/<service>` with `{ "params": {...} }`; a failure is a 500 with `{ error: { code, description } }` (see `CLAUDE.md`, API Specs, and `packages/core/src/api/rest`).
+- **Timeout** (2026-10-30): no request waits more than 20 seconds, its answer read in full (`API_TIMEOUT_MS`, `api/rest/http.ts`, every REST call and the token refresh, so both apps). Past it, it's given up as the app's own `Timeout` code, whose message ("The server took too long to answer. Try again.") shows wherever that call's errors show. Uploads (`uploadHttp.ts`, with their own progress) and step audio aren't held to it. A practice still preparing is asked again every 2s up to 2 minutes (`waitForPractice`), each ask within the 20s.
 - **`id` and `uid` are different things, each with its role**:
   - **`uid`**: globally unique. It names one item anywhere (`PK.toUid(pk)` in `domain.d.ts`: built from the item's whole key, its parents included). Use it to fetch, update or refer to an item across the app and in messages: a book's, a page's, a knowledge item's `uid`.
   - **`id`**: a local id, unique only within its scope, usually its parent (an item's `pk.id`, beside its parent's `pk`). The same `id` can name different items under different parents. Read it only within that parent: never as a key across parents, never in place of a `uid`.

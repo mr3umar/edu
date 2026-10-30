@@ -1,0 +1,13 @@
+{
+  "name": "@edu-ai/core",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Platform-free code shared by the web and mobile apps: API, types, logic.",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  }
+}

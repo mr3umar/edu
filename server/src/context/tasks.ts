@@ -41,7 +41,9 @@ export const createTasksContext = () => {
                 })
                 .catch((err: any) => {
                         console.error(`cannot start task ${task.uid}. Error: ${err.message}`)
-                        tasksDefs[task.uid].reject(err)
+                        if(tasksDefs[task.uid]) {
+                                tasksDefs[task.uid].reject(err)
+                        }
                 })
                 
         }
@@ -125,6 +127,14 @@ export const createTasksContext = () => {
 
                         case "analyze-page-knowledge":
                                 await SERVICES.executeAnalyzePageKnowledge({ taskUid: task.uid }, scope)
+                                break;
+
+                        case "generate-flashcards":
+                                await SERVICES.executeGenerateFlashcards({ taskUid: task.uid }, scope)
+                                break;
+
+                        case "generate-quiz":
+                                await SERVICES.executeGenerateQuiz({ taskUid: task.uid }, scope)
                                 break;
 
                         default:

@@ -1,0 +1,94 @@
+/* Generated from tokens.json by build-css.mjs — don't edit by hand. */
+
+@layer theme {
+  :root {
+    @variant light {
+      --color-bg: #F3F4F8;
+      --color-surface: #FFFFFF;
+      --color-surface-2: #F1F2F6;
+      --color-surface-3: #ECEEF3;
+      --color-border: #E3E5EC;
+      --color-border-strong: #D3D6E0;
+      --color-card-ring: #E6E8EF;
+      --color-text: #12141C;
+      --color-text-muted: #5B6072;
+      --color-text-faint: #646A7E;
+      --color-primary: #12141C;
+      --color-primary-foreground: #FFFFFF;
+      --color-accent: #5B2BD0;
+      --color-accent-fill: #6D28D9;
+      --color-accent-tint: #EEEAFF;
+      --color-live: #14B8A6;
+      --color-live-ink: #0F766E;
+      --color-live-tint: #E2F6F3;
+      --color-warning: #F59E0B;
+      --color-warning-ink: #9A5800;
+      --color-warning-tint: #FEF3E2;
+      --color-done: #7C5CFA;
+      --color-done-ink: #5B2BD0;
+      --color-done-tint: #EEEAFF;
+      --color-danger: #D92D20;
+      --color-danger-ink: #B42318;
+      --color-danger-tint: #FEE4E2;
+      --color-scrim: rgba(18,20,28,0.4);
+      --color-subject-violet-tint: #EEEAFF;
+      --color-subject-violet-ink: #2E1A78;
+      --color-subject-teal-tint: #E2F6F3;
+      --color-subject-teal-ink: #0B4F48;
+      --color-subject-blue-tint: #E8EFFB;
+      --color-subject-blue-ink: #1E3F7A;
+    }
+    @variant dark {
+      --color-bg: #0F1012;
+      --color-surface: #1A1B1F;
+      --color-surface-2: #26282D;
+      --color-surface-3: #2A2C31;
+      --color-border: #2A2C31;
+      --color-border-strong: #34363C;
+      --color-card-ring: transparent;
+      --color-text: #ECEDF0;
+      --color-text-muted: #A0A3AD;
+      --color-text-faint: #8E919B;
+      --color-primary: #ECEDF0;
+      --color-primary-foreground: #0F1012;
+      --color-accent: #B7A8FF;
+      --color-accent-fill: #A897F5;
+      --color-accent-tint: #25213A;
+      --color-live: #3FBFB0;
+      --color-live-ink: #6FD6C9;
+      --color-live-tint: #1B2D2B;
+      --color-warning: #E0A44A;
+      --color-warning-ink: #F0B866;
+      --color-warning-tint: #3A2C17;
+      --color-done: #9C88F2;
+      --color-done-ink: #B7A8FF;
+      --color-done-tint: #25213A;
+      --color-danger: #F04438;
+      --color-danger-ink: #F97066;
+      --color-danger-tint: #3A1A17;
+      --color-scrim: rgba(0,0,0,0.6);
+      --color-subject-violet-tint: #25213A;
+      --color-subject-violet-ink: #D9D1FF;
+      --color-subject-teal-tint: #1B2D2B;
+      --color-subject-teal-ink: #BFEDE6;
+      --color-subject-blue-tint: #1D2533;
+      --color-subject-blue-ink: #C9D8F5;
+    }
+  }
+}
+
+@theme {
+  --font-body: ReadexPro_400Regular;
+  --font-body-medium: ReadexPro_500Medium;
+  --font-body-semibold: ReadexPro_600SemiBold;
+  --font-title: ReadexPro_600SemiBold;
+  --font-title-medium: ReadexPro_500Medium;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+  --radius-button: 14px;
+  --radius-field: 14px;
+  --radius-sheet: 28px;
+}

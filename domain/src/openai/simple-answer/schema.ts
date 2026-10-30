@@ -9,6 +9,13 @@ export const SimpleAnswerSchema = (generateTitle: boolean, includeAssessment: bo
     partId: z.string().nullable().describe(`part id of page when discussion a specific page content.`),
     
     continuationPlan: z.object({
+        strategy: z.enum([
+            "quick-discovery",
+            "teach-and-test",
+            "step-by-step",
+        ]).describe(
+            "Determine what best strategy for user inquery. quick-discovery best for Facts, vocabulary, simple concepts. teach-and-test best for Most school topics. step-by-step for Complex calculations or multistep reasoning"
+        ),
         partId: z.string().nullable().describe(`text only ready for text-to-speach.`),
         visiual: z.enum([
             "whiteboard",

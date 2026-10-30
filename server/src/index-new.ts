@@ -1,31 +1,38 @@
-import { APP_ID, createCacheRepo, DEPLOYMENT_ID, initServices, ServiceResult, servicesLib, Context } from 'edu-ai-domain';
-import { ENV_TARGET, httpOptions, INSTANCE_ID, PORT, SCOPE, USERS_IAM } from './config.js';
-import { createContext } from './context.js';
+import { AccessKeyData, GetDeployment, SignAccessKey } from '@dija/gormic-cloud-public';
+import { APP_ID, Context, createCacheRepo, DEPLOYMENT_ID, initServices, Scope, ServiceResult, servicesLib } from 'edu-ai-domain';
 import { createServiceFetch } from './common/fetch.js';
 import { createServer } from './common/server.js';
+import { ENV_TARGET, httpOptions, INSTANCE_ID, PLAIN_PORT, PORT, SCOPE, USERS_IAM } from './config.js';
+import { createContext } from './context.js';
 import { CLOUD_PUBLIC_KEY } from './keys/index.js';
 import { createTajData } from './taj-data/index.js';
-import { AccessKeyData, GetDeployment, GetInstance, SignAccessKey } from '@dija/gormic-cloud-public';
 // import { createFetchNotifications } from './fetch-notifications';
 import { CheckPermissionForUser } from '@dija/gormic-iam-public';
-import { CryptoUtil } from './common/crypto.js';
 import * as fs from 'fs';
-import { renderPdf } from './context/pdfToImages.js';
+import * as http from 'http';
+import { ocrSpace } from 'ocr-space-api-wrapper';
+import OpenAI from 'openai';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { WebSocket, WebSocketServer } from 'ws';
+import { UploadE } from '../../domain/lib/entities/Upload.js';
+import { getBookStructure2 } from './book-structure-service-2.js';
 import { CLOUD_PRIVATE_KEY_PROD } from './cloud/keys/prod.js';
 import { CLOUD_PRIVATE_KEY_TEST } from './cloud/keys/test.js';
-import { ocrSpace } from 'ocr-space-api-wrapper';
-import { OCRSpaceResponse, RecordUsage } from './types.js';
-import { getBookStructure2 } from './book-structure-service-2.js';
-import { getOrCreateThumbnail, isValidThumbnailSize } from './thumbnail.js';
-import { analyzeTextbookImageWithGemini, denormalize2, IMG_H, IMG_W } from './ocr-service.js';
-import { DocumentRoot, transformToGlobalWordLayout } from './functions.js';
-import OpenAI from 'openai';
-import { WebSocket, WebSocketServer } from 'ws';
+import { CryptoUtil } from './common/crypto.js';
+import { renderPdf } from './context/pdfToImages.js';
 import { createTasksContext } from './context/tasks.js';
-import https from 'node:https';
-import { UploadE } from '../../domain/lib/entities/Upload.js';
+import { getOrCreateThumbnail, isValidThumbnailSize } from './thumbnail.js';
+import { RecordUsage } from './types.js';
+import { Agent, fetch as undiciFetch } from "undici";
+import { ResponsesWS } from "openai/resources/responses/ws";
+
+
+const dispatcher = new Agent({
+  connections: 50,
+  keepAliveTimeout: 30_000,
+  keepAliveMaxTimeout: 60_000,
+});
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -257,13 +264,49 @@ const getServices = async () => {
 
         wsClient.send(JSON.stringify(data))
     }
-    
-    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, 
+
+        // the following settings breaks file upload.
+    //     fetch: undiciFetch as typeof globalThis.fetch,
+    //     fetchOptions: {
+    //       dispatcher,
+    // }, 
+}
+);
+
+    const connection = new ResponsesWS(openai);
 
     const getOpenaiSession: Context.getOpenaiSession = async () => {
 
         return openai
     }
+    const getOpenaiWS: Context.getOpenaiWS = async () => {
+
+        return connection
+    }
+
+    const loopWS = async () => {
+
+            // Keep this connection open and reuse it across turns.
+            for await (const item of connection) {
+                console.log(item.type, ">>>>");
+        
+                if (item.type === "open") {
+                   
+                } else if (item.type === "message") {
+                    const event = item.message;
+            
+                    if (event.type === "response.output_text.delta") {
+                    console.log(event.delta);
+                    }
+                }
+                }
+    }
+    void loopWS()
+    .catch(err => {
+        console.error(err.message)
+    })
 
     const getPageImageBase64: Context.getPageImageBase64 = async (scope, bookUid, pageIndex) => {
 
@@ -307,8 +350,10 @@ const getServices = async () => {
         // analyzePage,
         sendToClient,
         getOpenaiSession,
+        getOpenaiWS,
         getPageImageBase64,
         getUploadBase64,
+        getHost: async (scope) => scope.host
     }, {
         tajData,
         cloud: {
@@ -377,332 +422,355 @@ const getServices = async () => {
 const start = async () => {
     const services = await getServices()
     
+    const getDeplyment = async () => {
+        const result: ServiceResult<GetDeployment> = {
+            app: APP_ID,
+            service: 'getDeployment',
+            data: {
+                deployment: {
+                    appId: APP_ID,
+                    id: DEPLOYMENT_ID,
+                    endpoints: [],
+                    resources: [{
+                        key: 'signIn',
+                        access: 'anonymous'
+                    }, {
+                        key: 'signUp',
+                        access: 'anonymous'
+                    }, {
+                        key: 'resetPassword',
+                        access: 'anonymous'
+                    }],
+                    operations: {}
+                }
+            },
+            warnings: []
+        }
+        return result
+    }
+
+    const CheckPermissionForUser = async () => {
+        const result: ServiceResult<CheckPermissionForUser> = {
+            app: APP_ID,
+            service: 'checkPermissionForUser',
+            data: {
+                action: 'allow'
+            },
+            warnings: []
+        }
+        return result
+
+    }
+
+    const customRoute = async (req: http.IncomingMessage, res: http.ServerResponse, scope: Scope) => {
+
+        const url = new URL(req.url || '/', `http://${req.headers.host}`);
+
+        // Expected: /books/:book_id/pages/:page_id
+        const matchBookPageImage = url.pathname.match(
+            /^\/book\/([^/]+)\/page\/([^/]+)$/
+        );
+        const matchBookThumbnail = url.pathname.match(
+            /^\/book\/([^/]+)\/thumbnail\/([^/]+)$/
+        );
+        const matchUpload = url.pathname.match(
+            /^\/upload\/([^/]+)\/([^/]+)$/
+        );
+
+        if(matchBookPageImage) {
+        
+        
+            const [, book_id, page_id] = matchBookPageImage;
+        
+            const booksRoot = path.resolve(__dirname, '..', 'files');
+            const imageDirectory = path.join(booksRoot, 'pdf-images', book_id);
+            const imageName = page_id;
+            const fullPath = path.resolve(imageDirectory, imageName);
+        
+            // Security check
+            if (!fullPath.startsWith(booksRoot + path.sep)) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Invalid path request' }));
+                return;
+            }
+        
+            console.log(fullPath)
+            // Check file
+            if (!fs.existsSync(fullPath)) {
+                res.writeHead(404, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Book page image not found' }));
+                return;
+            }
+        
+            // Get file information
+            fs.stat(fullPath, (statErr, stat) => {
+                if (statErr || !stat.isFile()) {
+                    res.writeHead(404, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: 'Book page image not found' }));
+                    return;
+                }
+        
+                res.writeHead(200, {
+                    'Content-Type': 'image/png',
+                    'Content-Disposition': 'inline',
+                    'Content-Length': stat.size,
+                });
+        
+                const stream = fs.createReadStream(fullPath);
+        
+                stream.on('error', (err) => {
+                    console.error('Image stream error:', err);
+        
+                    if (!res.headersSent) {
+                        res.writeHead(500, {
+                            'Content-Type': 'application/json',
+                        });
+                        res.end(JSON.stringify({
+                            error: 'Could not display the image.',
+                        }));
+                    } else {
+                        res.destroy(err);
+                    }
+                });
+        
+                stream.pipe(res);
+            });
+        }
+
+
+        if(matchBookThumbnail) {
+
+            const [, book_id, size] = matchBookThumbnail;
+        
+            if (!isValidThumbnailSize(size)) {
+
+                res.writeHead(404, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Invalid thumbnail size' }));
+                return;
+        }
+            const booksRoot = path.resolve(__dirname, '..', 'files');
+            const thumbnailPath = await getOrCreateThumbnail(book_id, size as "sm" | "md" | "lg")
+        
+            // Check file
+            if (!fs.existsSync(thumbnailPath)) {
+                res.writeHead(404, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Book thumbnail image not found' }));
+                return;
+            }
+        
+            // Get file information
+            fs.stat(thumbnailPath, (statErr, stat) => {
+                if (statErr || !stat.isFile()) {
+                    res.writeHead(404, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: 'Book page image not found' }));
+                    return;
+                }
+        
+                res.writeHead(200, {
+                    'Content-Type': 'image/png',
+                    'Content-Disposition': 'inline',
+                    'Content-Length': stat.size,
+                });
+        
+                const stream = fs.createReadStream(thumbnailPath);
+        
+                stream.on('error', (err) => {
+                    console.error('Image stream error:', err);
+        
+                    if (!res.headersSent) {
+                        res.writeHead(500, {
+                            'Content-Type': 'application/json',
+                        });
+                        res.end(JSON.stringify({
+                            error: 'Could not display the image.',
+                        }));
+                    } else {
+                        res.destroy(err);
+                    }
+                });
+        
+                stream.pipe(res);
+            });
+        }
+
+        if(matchUpload) {
+        
+        
+            const [, _type, uploadUid] = matchUpload;
+            const type = _type as UploadE["data"]["type"]
+        
+            const root = path.resolve(__dirname, '..', 'files');
+            const dir = path.join(root, type);
+            const fileName = uploadUid;
+            const fullPath = path.resolve(dir, fileName);
+        
+            console.log(fullPath)
+            // Check file
+            if (!fs.existsSync(fullPath)) {
+                res.writeHead(404, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'file not found' }));
+                return;
+            }
+        
+            // Get file information
+            fs.stat(fullPath, (statErr, stat) => {
+                if (statErr || !stat.isFile()) {
+                    res.writeHead(404, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: 'file not found' }));
+                    return;
+                }
+        
+                if(type == "assistant-audio") {
+
+                    res.writeHead(200, {
+                        'Content-Type': 'audio/pcm; rate=24000; channels=1',
+                        'Content-Disposition': 'inline',
+                        'Content-Length': stat.size,
+                    });
+                }
+                else if(type == "conv-image") {
+
+                    res.writeHead(200, {
+                        'Content-Type': 'image/png',
+                        'Content-Disposition': 'inline',
+                        'Content-Length': stat.size,
+                    });
+                }
+                else {
+                    throw new Error(`Unsupport type ${type} for download`)
+                }
+        
+                const stream = fs.createReadStream(fullPath);
+        
+                stream.on('error', (err) => {
+                    console.error('Image stream error:', err);
+        
+                    if (!res.headersSent) {
+                        res.writeHead(500, {
+                            'Content-Type': 'application/json',
+                        });
+                        res.end(JSON.stringify({
+                            error: 'Could not display the image.',
+                        }));
+                    } else {
+                        res.destroy(err);
+                    }
+                });
+        
+                stream.pipe(res);
+            });
+        }
+    }
+
     const server = createServer(
         APP_ID,
         DEPLOYMENT_ID,
         services,
         // cloudServices.getInstance,
-        async () => {
-            const result: ServiceResult<GetDeployment> = {
-                app: APP_ID,
-                service: 'getDeployment',
-                data: {
-                    deployment: {
-                        appId: APP_ID,
-                        id: DEPLOYMENT_ID,
-                        endpoints: [],
-                        resources: [{
-                            key: 'signIn',
-                            access: 'anonymous'
-                        }, {
-                            key: 'signUp',
-                            access: 'anonymous'
-                        }, {
-                            key: 'resetPassword',
-                            access: 'anonymous'
-                        }],
-                        operations: {}
-                    }
-                },
-                warnings: []
-            }
-            return result
-        },
-        async () => {
-            const result: ServiceResult<CheckPermissionForUser> = {
-                app: APP_ID,
-                service: 'checkPermissionForUser',
-                data: {
-                    action: 'allow'
-                },
-                warnings: []
-            }
-            return result
-
-        },
+        getDeplyment,
+        CheckPermissionForUser,
         // [],
         CLOUD_PUBLIC_KEY,
         INSTANCE_ID,
-        async (req, res) => {
-
-            const url = new URL(req.url || '/', `http://${req.headers.host}`);
-
-            // Expected: /books/:book_id/pages/:page_id
-            const matchBookPageImage = url.pathname.match(
-                /^\/book\/([^/]+)\/page\/([^/]+)$/
-            );
-            const matchBookThumbnail = url.pathname.match(
-                /^\/book\/([^/]+)\/thumbnail\/([^/]+)$/
-            );
-            const matchUpload = url.pathname.match(
-                /^\/upload\/([^/]+)\/([^/]+)$/
-            );
-
-            if(matchBookPageImage) {
-            
-            
-                const [, book_id, page_id] = matchBookPageImage;
-            
-                const booksRoot = path.resolve(__dirname, '..', 'files');
-                const imageDirectory = path.join(booksRoot, 'pdf-images', book_id);
-                const imageName = page_id;
-                const fullPath = path.resolve(imageDirectory, imageName);
-            
-                // Security check
-                if (!fullPath.startsWith(booksRoot + path.sep)) {
-                    res.writeHead(400, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: 'Invalid path request' }));
-                    return;
-                }
-            
-                console.log(fullPath)
-                // Check file
-                if (!fs.existsSync(fullPath)) {
-                    res.writeHead(404, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: 'Book page image not found' }));
-                    return;
-                }
-            
-                // Get file information
-                fs.stat(fullPath, (statErr, stat) => {
-                    if (statErr || !stat.isFile()) {
-                        res.writeHead(404, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: 'Book page image not found' }));
-                        return;
-                    }
-            
-                    res.writeHead(200, {
-                        'Content-Type': 'image/png',
-                        'Content-Disposition': 'inline',
-                        'Content-Length': stat.size,
-                    });
-            
-                    const stream = fs.createReadStream(fullPath);
-            
-                    stream.on('error', (err) => {
-                        console.error('Image stream error:', err);
-            
-                        if (!res.headersSent) {
-                            res.writeHead(500, {
-                                'Content-Type': 'application/json',
-                            });
-                            res.end(JSON.stringify({
-                                error: 'Could not display the image.',
-                            }));
-                        } else {
-                            res.destroy(err);
-                        }
-                    });
-            
-                    stream.pipe(res);
-                });
-            }
-
-
-            if(matchBookThumbnail) {
-
-                const [, book_id, size] = matchBookThumbnail;
-            
-                if (!isValidThumbnailSize(size)) {
-
-                    res.writeHead(404, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: 'Invalid thumbnail size' }));
-                    return;
-            }
-                const booksRoot = path.resolve(__dirname, '..', 'files');
-                const thumbnailPath = await getOrCreateThumbnail(book_id, size as "sm" | "md" | "lg")
-            
-                // Check file
-                if (!fs.existsSync(thumbnailPath)) {
-                    res.writeHead(404, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: 'Book thumbnail image not found' }));
-                    return;
-                }
-            
-                // Get file information
-                fs.stat(thumbnailPath, (statErr, stat) => {
-                    if (statErr || !stat.isFile()) {
-                        res.writeHead(404, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: 'Book page image not found' }));
-                        return;
-                    }
-            
-                    res.writeHead(200, {
-                        'Content-Type': 'image/png',
-                        'Content-Disposition': 'inline',
-                        'Content-Length': stat.size,
-                    });
-            
-                    const stream = fs.createReadStream(thumbnailPath);
-            
-                    stream.on('error', (err) => {
-                        console.error('Image stream error:', err);
-            
-                        if (!res.headersSent) {
-                            res.writeHead(500, {
-                                'Content-Type': 'application/json',
-                            });
-                            res.end(JSON.stringify({
-                                error: 'Could not display the image.',
-                            }));
-                        } else {
-                            res.destroy(err);
-                        }
-                    });
-            
-                    stream.pipe(res);
-                });
-            }
-
-            if(matchUpload) {
-            
-            
-                const [, _type, uploadUid] = matchUpload;
-                const type = _type as UploadE["data"]["type"]
-            
-                const root = path.resolve(__dirname, '..', 'files');
-                const dir = path.join(root, type);
-                const fileName = uploadUid;
-                const fullPath = path.resolve(dir, fileName);
-            
-                console.log(fullPath)
-                // Check file
-                if (!fs.existsSync(fullPath)) {
-                    res.writeHead(404, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: 'file not found' }));
-                    return;
-                }
-            
-                // Get file information
-                fs.stat(fullPath, (statErr, stat) => {
-                    if (statErr || !stat.isFile()) {
-                        res.writeHead(404, { 'Content-Type': 'application/json' });
-                        res.end(JSON.stringify({ error: 'file not found' }));
-                        return;
-                    }
-            
-                    if(type == "assistant-audio") {
-
-                        res.writeHead(200, {
-                            'Content-Type': 'audio/pcm; rate=24000; channels=1',
-                            'Content-Disposition': 'inline',
-                            'Content-Length': stat.size,
-                        });
-                    }
-                    else if(type == "conv-image") {
-
-                        res.writeHead(200, {
-                            'Content-Type': 'image/png',
-                            'Content-Disposition': 'inline',
-                            'Content-Length': stat.size,
-                        });
-                    }
-                    else {
-                        throw new Error(`Unsupport type ${type} for download`)
-                    }
-            
-                    const stream = fs.createReadStream(fullPath);
-            
-                    stream.on('error', (err) => {
-                        console.error('Image stream error:', err);
-            
-                        if (!res.headersSent) {
-                            res.writeHead(500, {
-                                'Content-Type': 'application/json',
-                            });
-                            res.end(JSON.stringify({
-                                error: 'Could not display the image.',
-                            }));
-                        } else {
-                            res.destroy(err);
-                        }
-                    });
-            
-                    stream.pipe(res);
-                });
-            }
-        },
+        customRoute,
         undefined,
         httpOptions,
     );
 
+    const plainHttpServer = createServer(
+        APP_ID,
+        DEPLOYMENT_ID,
+        services,
+        // cloudServices.getInstance,
+        getDeplyment,
+        CheckPermissionForUser,
+        // [],
+        CLOUD_PUBLIC_KEY,
+        INSTANCE_ID,
+        customRoute,
+    );
+
     server.listen(PORT, () => {
-        console.log(`Start listening on ${PORT} for services`);
+        console.log(`Start https listening on ${PORT} for services`);
     });
-
-
+    plainHttpServer.listen(PLAIN_PORT, () => {
+        console.log(`Start http listening on ${PLAIN_PORT} for services`);
+    });
 
     const wss = new WebSocketServer({ server });
+    const ws = new WebSocketServer({ server: plainHttpServer });
+    
+    const handleWSConnection = async (wsClient: WebSocket) => {
     
     
-    wss.on('connection', async (wsClient: WebSocket) => {
-    
-    
-      wsClient.on('message', async (messageData: string) => {
-        try {
-          const packet = JSON.parse(messageData.toString());
-    
-          if(!packet.accessToken) {
-            console.warn(`UNAUTHRIZED: missing accessToken in socket.packet`)
-            return
-          }
-    
-          let accessKeyData: AccessKeyData | undefined
+        wsClient.on('message', async (messageData: string) => {
           try {
-            accessKeyData = CryptoUtil.verifyPayload(packet.accessToken, CLOUD_PUBLIC_KEY);
-          }
-          catch(err) {
-            console.warn(`UNAUTHRIZED: invalid socket.packet.accessToken`)        
-            return
-          }
-          if(!accessKeyData?.ownerId) {
-            console.warn(`UNAUTHRIZED: missing ownerId in socket.packet.accessToken`)
-            return
-          }
-    
-          // if(!aiSessions[accessKeyData.ownerId]) {
-          //   aiSessions[accessKeyData.ownerId] = await createAiSession(wsClient, accessKeyData.ownerId)
-          // }
-          // const aiSession = aiSessions[accessKeyData.ownerId]
-    
-        
-          // aiSession.handleMsg(packet)
-    
-          if(!packet.language) {
-            throw new Error('language is missing')
-          }
-          if(!packet.conversationUid) {
-            throw new Error('conversationUid is missing')
-          }
-          const scope = {
-            accessKeyData,
-            instanceId: INSTANCE_ID,
-            wsClient, // temp
-            language: packet.language,
-            profileUid: packet.profileUid,
-          }
-    
-        //   console.log(`New WS Req: ${packet.currentBookUid}, ${packet.currentPageIndex}, recording: ${packet.recordingId}`)
-          await SERVICES?.handleMsg({
-            conversationUid: packet.conversationUid,
-            bookUid: packet.currentBookUid,
-            pageIndex: packet.currentPageIndex,
-            ...packet,
-          }, scope)
+            const packet = JSON.parse(messageData.toString());
+      
+            if(!packet.accessToken) {
+              console.warn(`UNAUTHRIZED: missing accessToken in socket.packet`)
+              return
+            }
+      
+            let accessKeyData: AccessKeyData | undefined
+            try {
+              accessKeyData = CryptoUtil.verifyPayload(packet.accessToken, CLOUD_PUBLIC_KEY);
+            }
+            catch(err) {
+              console.warn(`UNAUTHRIZED: invalid socket.packet.accessToken`)        
+              return
+            }
+            if(!accessKeyData?.ownerId) {
+              console.warn(`UNAUTHRIZED: missing ownerId in socket.packet.accessToken`)
+              return
+            }
+      
+            // if(!aiSessions[accessKeyData.ownerId]) {
+            //   aiSessions[accessKeyData.ownerId] = await createAiSession(wsClient, accessKeyData.ownerId)
+            // }
+            // const aiSession = aiSessions[accessKeyData.ownerId]
+      
           
-        } catch (err: any) {
-          console.error('Error handling data frame coming from client web window:', err.message, err.stack);
-        }
-      });
-    
-      wsClient.on('close', () => {
-        console.log('📱 Frontend client disconnected.');
-        // if (voiceAiSession) {
-        //   voiceAiSession.close();
-        // }
-      });
-    
-    });
+            // aiSession.handleMsg(packet)
+      
+            if(!packet.language) {
+              throw new Error('language is missing')
+            }
+            if(!packet.conversationUid) {
+              throw new Error('conversationUid is missing')
+            }
+            const scope = {
+              accessKeyData,
+              instanceId: INSTANCE_ID,
+              wsClient, // temp
+              language: packet.language,
+              profileUid: packet.profileUid,
+            }
+      
+          //   console.log(`New WS Req: ${packet.currentBookUid}, ${packet.currentPageIndex}, recording: ${packet.recordingId}`)
+            await SERVICES?.handleMsg({
+              conversationUid: packet.conversationUid,
+              bookUid: packet.currentBookUid,
+              pageIndex: packet.currentPageIndex,
+              ...packet,
+            }, scope)
+            
+          } catch (err: any) {
+            console.error('Error handling data frame coming from client web window:', err.message, err.stack);
+          }
+        });
+      
+        wsClient.on('close', () => {
+          console.log('📱 Frontend client disconnected.');
+          // if (voiceAiSession) {
+          //   voiceAiSession.close();
+          // }
+        });
+      
+      }
+
+    wss.on('connection', handleWSConnection);
+    ws.on('connection', handleWSConnection);
     
     
     // for (const s in services) {

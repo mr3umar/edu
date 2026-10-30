@@ -78,6 +78,7 @@ export const createService = (
         }
         messages.push({
             uid: '',
+            addedAt: profile.updatedAt ?? profile.createdAt!,
             type: 'user-info',
             content: `current user info: ${profile.name ?
                 `name: ${profile.name}` : ''} ${profile.gender ? 
@@ -131,6 +132,7 @@ export const createService = (
                                 const dataUrl = `data:image/png;base64,${base64}`;
                                 messages.push({
                                     uid: t.uid,
+                                    addedAt: t.createdAt!,
                                     type: "page-image",
                                     bookUid: input.bookUid,
                                     pageIndex: input.pageIndex,
@@ -201,6 +203,7 @@ export const createService = (
                                         }
                                         messages.push({
                                             uid: t.uid,
+                                            addedAt: t.createdAt!,
                                             type: "page-analysis",
                                             bookUid: input.bookUid,
                                             pageIndex: input.pageIndex,
@@ -255,6 +258,7 @@ export const createService = (
 
                                         messages.push({
                                             uid: t.uid,
+                                            addedAt: t.createdAt!,
                                             type: "page-knowledge",
                                             bookUid: input.bookUid,
                                             pageIndex: input.pageIndex,
@@ -272,6 +276,7 @@ export const createService = (
                     if (input.stepUid && t.status != "canceled") {
                         messages.push({
                             uid: `${t.uid}-instructions`,
+                            addedAt: t.createdAt!,
                             type: "instructions",
                             bookUid: input.bookUid,
                             pageIndex: input.pageIndex,
@@ -282,6 +287,7 @@ export const createService = (
                     if (input.instructions && t.status != "canceled") {
                         messages.push({
                             uid: `${t.uid}-instructions`,
+                            addedAt: t.createdAt!,
                             type: "instructions",
                             bookUid: input.bookUid,
                             pageIndex: input.pageIndex,
@@ -292,6 +298,7 @@ export const createService = (
                     if (input.userText && t.status != "canceled") {
                         messages.push({
                             uid: `${t.uid}-user`,
+                            addedAt: t.createdAt!,
                             type: "user-text",
                             bookUid: input.bookUid,
                             pageIndex: input.pageIndex,
@@ -305,6 +312,7 @@ export const createService = (
                             // const dataUrl = `data:audio/wav;base64,${ch}`;
                             messages.push({
                                 uid: `${t.uid}-user-audio-chunk-${i}`,
+                                addedAt: t.createdAt!,
                                 type: "user-audio",
                                 bookUid: input.bookUid,
                                 pageIndex: input.pageIndex,
@@ -317,6 +325,7 @@ export const createService = (
                         
                         messages.push({
                             uid: `${t.uid}-assistant`,
+                            addedAt: t.updatedAt ?? t.createdAt!,
                             type: "assistant",
                             bookUid: input.bookUid,
                             pageIndex: input.pageIndex,
@@ -330,6 +339,7 @@ export const createService = (
                                     } : {})
                                 }
                             })}),
+                            stepsCount: output.steps.length,
                         })
                     }
 
@@ -344,6 +354,7 @@ export const createService = (
                         const dataUrl = `data:image/png;base64,${base64}`;
                         messages.push({
                             uid: t.uid,
+                            addedAt: t.updatedAt ?? t.createdAt!,
                             type: "user-upload-image",
                             imageUid: input.uploadUid,
                             imageBase64: dataUrl

@@ -22,6 +22,7 @@ export const createService = (
             type: params.type,
             name: params.name,
             description: params.description,
+            importance: params.importance,
         //     dependsOn: params.dependsOn,
         //     relatedTerms: params.relatedTerms,
             pageIndexes: params.pageIndexes,

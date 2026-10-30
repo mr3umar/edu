@@ -1,5 +1,5 @@
 import { ItemPK, MetaData } from '@dija/taj-data-services';
-import { HOST, UID_SCHEMA } from '../config.js';
+import { UID_SCHEMA } from '../config.js';
 
 export type UploadE = {
     pk: ItemPK;
@@ -28,14 +28,14 @@ export type UploadM = UploadE['data'] & UploadE['meta'] & {
     url: string;
 };
 
-export const mapUpload = (item: UploadE) => {
+export const mapUpload = (item: UploadE, host: string) => {
     
     const map: UploadM = {
         ...item.data,
         uid: item.pk.id,
         bookUid: item.links?.book ? UID_SCHEMA.books.toUid(item.links?.book) : undefined,
         conversationUid: item.links?.conversation ? UID_SCHEMA.conversations.toUid(item.links?.conversation) : undefined,
-        url: `${HOST}/upload/${item.data.type}/${item.pk.id}`,
+        url: `${host}/upload/${item.data.type}/${item.pk.id}`,
     };
 
     return map;

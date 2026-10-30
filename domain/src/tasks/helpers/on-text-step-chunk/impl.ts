@@ -45,6 +45,7 @@ export const createService = (
                 lines: chunk.lines,
                 boardContent: chunk.boardContent,
         }
+        console.log(`onTextStepChunk`)
         const taskRes = (await depends.createTask({
                 taskGroupUid: task.taskGroupUid,
                 predecessorUids: [task.uid],

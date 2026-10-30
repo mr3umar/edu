@@ -1,0 +1,13 @@
+{
+  "name": "@edu-ai/tokens",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Design tokens of look H (docs/design-system.md), shared by the web and mobile apps: tokens.json is the source; theme.css is generated for the web.",
+  "exports": {
+    "./*": "./*"
+  },
+  "type": "module",
+  "scripts": {
+    "build:css": "node build-css.mjs"
+  }
+}

@@ -2,17 +2,24 @@ import { ItemPK, MetaData } from '@dija/taj-data-services';
 import { UID_SCHEMA } from '../config.js';
 import { mapStep, StepE, StepM } from './Step.js';
 import { AgentLine, BoardContentType } from '../server/types.js';
-import { KnowledgeItemType } from './KnowledgeItem.js';
+import { KnowledgeItemE, KnowledgeItemType } from './KnowledgeItem.js';
+import { FlashcardE } from './Flashcard.js';
+import { QuizOption, QuizQuestionContent, QuizQuestionType, QuizSolution } from './QuizQuestion.js';
+import { DistributiveOmit } from '../types.js';
 
 export type TaskE<InputT = Record<string, any>, OutputT = Record<string, any>> = {
     pk: ItemPK;
     data: {
-        type: 'text-steps' | 'step-processing' | 'tts-prepare' | 'validate-board' | 'pre-tts' | 'tts' | 'uploaded-image' | 'analyze-page' | 'validate-page-part-analysis' | 'analyze-page-knowledge'
+        type: 'text-steps' | 'step-processing' | 'tts-prepare' | 'validate-board' | 'pre-tts' | 'tts' | 'uploaded-image' | 'analyze-page' | 'validate-page-part-analysis' | 'analyze-page-knowledge' | 'generate-flashcards' | 'generate-quiz'
         when: "next" | "immediate"
         status: 'pending' | 'running' | 'completed' | 'canceled' | 'failed'
         predecessorUids?: string[]
         input?: InputT
         output?: OutputT
+        error?: {
+            code: string;
+            description: string;
+        };
     };
     meta: MetaData
     links: {
@@ -248,6 +255,7 @@ export type AnalyzePageKnowledgeOutput = {
         type: KnowledgeItemType;
         name: string;
         description: string;
+        importance: KnowledgeItemE["data"]["importance"];
         // matchesTo?: string;
     
     }[];
@@ -264,5 +272,47 @@ export type MatchKnowledgeOutput = {
     knowledgeItems: {
         id: string;
         matchId?: string;
+    }[];
+}
+
+
+export type GenerateFlashcardsInput = {
+    practiceUid: string;
+}
+export type GenerateFlashcardsOutput = {
+    flashcards: {
+        front: FlashcardE["data"]["front"];
+        back: FlashcardE["data"]["back"];
+        reversed: FlashcardE["data"]["reversed"];
+        relatedKnowledgeItemIds: string[];
+    }[];
+}
+
+export type GenerateQuizInput = {
+    practiceUid: string;
+}
+export type GenerateQuizOutput = {
+    questions: {
+        prompt: string;
+        hint: string;
+        relatedKnowledgeItemIds: string[];
+        
+        // type: QuizQuestionType;
+        // options?: QuizOption;
+        // correctCount?: number;
+        // template?: string;
+        // blanks?: {
+        //     id: string;
+        //     choices: QuizOption[]
+        // }[]
+        // left?: QuizOption[]
+        // right?: QuizOption[]
+        // maxLength?: number;
+
+        content: QuizQuestionContent & {
+
+            solution: DistributiveOmit<QuizSolution, 'type'>
+        }
+
     }[];
 }

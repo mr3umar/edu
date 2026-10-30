@@ -1,0 +1,81 @@
+{
+  "expo": {
+    "name": "Edu AI",
+    "slug": "edu-ai",
+    "scheme": "eduai",
+    "version": "0.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "experiments": {
+      "reactCompiler": true
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.eduai.app",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
+      }
+    },
+    "android": {
+      "package": "com.eduai.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-sqlite",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F3F4F8",
+          "dark": {
+            "backgroundColor": "#0F1012"
+          }
+        }
+      ],
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": false,
+          "iosMicrophonePermission": "يستمع رفيقك إلى أسئلتك حين تتحدث إليه. Your companion listens to your questions when you talk to it.",
+          "androidPermissions": [
+            "android.permission.RECORD_AUDIO",
+            "android.permission.MODIFY_AUDIO_SETTINGS"
+          ],
+          "androidForegroundService": false,
+          "disableFFmpeg": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "يرسل رفيقك صور الصفحات والأسئلة التي تختارها ليشرحها لك. Your companion sends the photos you choose so it can explain them.",
+          "cameraPermission": "تلتقط صورة لسؤال أو صفحة ليشرحها رفيقك. Take a photo of a question or page for your companion to explain.",
+          "microphonePermission": "يستمع رفيقك إلى أسئلتك حين تتحدث إليه. Your companion listens to your questions when you talk to it."
+        }
+      ],
+      "./plugins/withScrollbarThumb",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ]
+  }
+}

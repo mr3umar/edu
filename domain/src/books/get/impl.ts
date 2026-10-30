@@ -3,9 +3,12 @@ import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
 import { UID_SCHEMA } from '../../config.js';
 import { Def, serviceName } from './def.js';
 import { BookE, mapBook } from '../../entities/Book.js';
+import { Context } from '../../context.js';
 
 export const createService = (
-    context: {},
+    context: {
+        getHost: Context.getHost
+    },
     depends: {
         tajData: {
             getItem: Service<GetItem>;
@@ -22,7 +25,9 @@ export const createService = (
 
         const item = getRes.data!.item as unknown as BookE;
                 
+        const host = await context.getHost(scope)
+        
         return {
-            item: mapBook(item),
+            item: mapBook(item, host),
         };
     });

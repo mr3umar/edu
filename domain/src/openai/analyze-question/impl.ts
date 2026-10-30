@@ -10,7 +10,7 @@ import { JsonLineSplitter } from '../../functions/json-splitter.js';
 import { calculateEstimatedToken } from '../../functions/others.js';
 import { TEACH_PLAN_KNOWLEDGE, TEACH_PLAN_SOURCE_OF_TRUTH, TEACHING_PLAN } from '../../prompts/teaching-plan-4 - lines.js';
 import { GetTask } from '../../tasks/get/index.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { recordUsage } from '../generate-steps-with-lines/impl.js';
 import { Def, serviceName } from './def.js';
 import { SimpleAnswerSchema } from './schema.js';
@@ -215,7 +215,7 @@ export const createService = (
             // splitter.end()
         }
 
-        await recordUsage(model, usage, 'teaching', depends.createUsage, scope)
+        await recordUsage(model, usage, false, 'teaching', depends.createUsage, scope)
 
         console.log(JSON.stringify(responseText), "******")
 

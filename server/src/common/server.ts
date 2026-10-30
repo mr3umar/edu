@@ -57,6 +57,7 @@ export type Scope = {
     appId: string, 
     deploymentId: string;
     profileUid?: string;
+    host: string;
 }
 
 export const createServer = (
@@ -83,7 +84,8 @@ export const createServer = (
         console.log(`[${date}] ${message}`);
     };
 
-    const server =https.createServer(options ?? {}, async (req: http.IncomingMessage, res: http.ServerResponse) => {
+    const handler = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+
         const url = req.url as string;
         const contentType = req.headers['content-type'] || '';
 
@@ -111,6 +113,11 @@ export const createServer = (
         const auth = req.headers.authorization as string | undefined;
 
         const token = auth?.split(' ')[1];
+
+        const protocol = (req.headers['x-forwarded-proto'] as string)?.split(',')[0] ??
+                ((req.socket as import('node:tls').TLSSocket).encrypted ? 'https' : 'http');
+        const host = `${protocol}://${req.headers.host}`;
+
         const scope: Scope = {
             instanceId: (req.headers['g-instance-id'] as string) ?? defaultInstanceId,
             entryPoint: serviceName,
@@ -122,6 +129,7 @@ export const createServer = (
             trace,
             appId, deploymentId,
             profileUid: req.headers['g-profile-uid'] as string,
+            host,
         };
         
 
@@ -173,7 +181,6 @@ export const createServer = (
                     if (scope.token) {
                         // const accessKey = decrypt<UserAccessKeyData>(scope.token);
                         const accessKeyData = CryptoUtil.verifyPayload(scope.token, publicKey);
-                        console.log(accessKeyData, '>>>')
                         if (accessKeyData) {
                             scope.accessKeyData = accessKeyData;
                             if (!scope.clientIamId) {
@@ -543,7 +550,12 @@ export const createServer = (
 
         res.write('Invalid URL');
         res.end();
-    });
+    }
 
-    return server;
+    if(options) {
+        return https.createServer(options ?? {}, handler);
+    }
+    else {
+        return http.createServer(handler)
+    }
 };

@@ -8,7 +8,7 @@ import { denormalize } from '../../functions/denormalize.js';
 import { calculateCost } from '../../functions/pricing.js';
 import { GET_OCR_SYSTEM_INSTRUCTION } from '../../prompts/ocr.js';
 import { GetTask } from '../../tasks/get/index.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { documentAnalysisSchema } from '../schemas.js';
 import { Def, serviceName } from './def.js';
 
@@ -88,9 +88,18 @@ export const createService = (
             output: outputTokens + thoughtsTokens, // gemini does not include thoughts tokens in output
           }
           const cost = calculateCost(model, tokensCount)
-          console.log(`Input tokens: ${tokensCount.input} costs: ${cost.input}, Cached Input tokens: ${tokensCount.cachedInput} costs: ${cost.cachedInput}, output: ${tokensCount.output} + thoughts tokens (${thoughtsTokens}) costs: ${cost.output} model: ${model}. Details: ${JSON.stringify(usage)}`)
+
         
           
+          await depends.createUsage({
+            task: 'analyze-page',
+            model,
+            type: 'tokens',
+            cost: cost.total,
+            tokens: tokensCount,
+            info: `Input tokens: ${tokensCount.input} costs: ${cost.input}, Cached Input tokens: ${tokensCount.cachedInput} costs: ${cost.cachedInput}, output: ${tokensCount.output} + thoughts tokens (${thoughtsTokens}) costs: ${cost.output} model: ${model}. Details: ${JSON.stringify(usage)}`
+        }, scope)
+        
           const rawData = JSON.parse(result.response.text());
 
           console.log(rawData)
@@ -137,8 +146,8 @@ export const createService = (
     };
     
 
-    function getOuterCoordinates(lines?: Line[]) {
-        if (!lines?.length) return undefined;
+    function getOuterCoordinates(lines: Line[]) {
+        // if (!lines?.length) return undefined;
     
         return {
             min_x: Math.min(...lines.map(line => line.coordinates.min_x)),

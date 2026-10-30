@@ -282,3 +282,10 @@ export type DateTime = string;
 
 /** A calendar date in the learner's time zone, "YYYY-MM-DD". */
 export type LocalDate = string;
+
+
+export type RichText = string;
+
+
+export type DistributiveOmit<T, K extends PropertyKey> =
+    T extends unknown ? Omit<T, K> : never;

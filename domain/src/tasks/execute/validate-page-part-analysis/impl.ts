@@ -42,7 +42,7 @@ export const createService = (
                 geminiAnalyzePage: Service<GeminiAnalyzePage>;
                 geminiValidatePageAnalysis: Service<GeminiValidatePageAnalysis>;
                 geminiValidatePagePart: Service<GeminiValidatePagePart>;
-                openaiValidatePageAnalysis: Service<OpenaiValidatePageAnalysis>;
+                // openaiValidatePageAnalysis: Service<OpenaiValidatePageAnalysis>;
                 preTTS: Service<PreTTS>;
                 updateTask: Service<UpdateTask>;
                 getPageAnalysis: Service<GetPageAnalysis>;

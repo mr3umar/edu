@@ -2,7 +2,7 @@ import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
 import { Context } from '../../context.js';
 import { CompactForTextSteps } from '../../conversations/compact-for-text-steps/index.js';
 import { CallTool } from '../../tools/call/index.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { GetTask } from '../../tasks/get/index.js';
 import { OnTextStepChunk } from '../../tasks/index.js';
 import { Def, serviceName } from './def.js';

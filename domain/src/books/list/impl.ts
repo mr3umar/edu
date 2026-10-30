@@ -8,6 +8,7 @@ import { Context } from '../../context.js';
 export const createService = (
     context: {
             getUserId: Context.GetUserId
+            getHost: Context.getHost
         },
     depends: {
         tajData: {
@@ -51,8 +52,11 @@ export const createService = (
         
                 const items = linksRes.data.links.map(l => l.item as unknown as BookE).filter(notEmpty).filter(it => it.pk.cid == "books") // cid cond it temp due to old bug.
         
+
+                const host = await context.getHost(scope)
+
                 return {
-                    items: items.map(mapBook),
+                    items: items.map(it => mapBook(it, host)),
                     next: linksRes.data.nextKey
                 };
     });

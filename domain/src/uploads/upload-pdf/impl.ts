@@ -26,7 +26,6 @@ export const createService = (
 ) =>
     createBaseService<Def>(serviceName, ["uploadUid", "fileName", "fileSize"], async (params, scope, errorout, warn) => {
 
-        console.log(params.chunkIndex, params.completed, ">>>>")
         // if(params.chunkIndex === 0) {
         //     const data: UploadE['data'] = {
         //         fileName: params.fileName,

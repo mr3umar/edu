@@ -43,3 +43,20 @@ export function appendPcmToWav(path: string, pcm: Buffer, sampleRate = 24_000): 
     closeSync(fd);
   }
 }
+
+import { readFileSync } from "node:fs";
+
+export function readWavToPcm(path: string): Buffer {
+  const wav = readFileSync(path);
+
+  if (
+    wav.length < 44 ||
+    wav.toString("ascii", 0, 4) !== "RIFF" ||
+    wav.toString("ascii", 8, 12) !== "WAVE"
+  ) {
+    throw new Error("Invalid WAV file");
+  }
+
+  const dataSize = wav.readUInt32LE(40);
+  return wav.subarray(44, 44 + dataSize);
+}

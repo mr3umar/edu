@@ -40,6 +40,9 @@ export const createService = (
 ) =>
         createBaseService<Def>(serviceName, ["taskUid"], async (params, scope, errorout, warn) => {
 
+
+        console.log(`executeTTS`)
+
                 const {task, taskGroup} = (await depends.getTask({uid: params.taskUid, include: ["taskGroup"]}, scope)).data
 
                 const input = task.input as TTSInput

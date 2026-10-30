@@ -1,4 +1,5 @@
 export const PORT = process.argv[2] || 9004;
+export const PLAIN_PORT = process.argv[2] || 9005;
 export const ENV_TARGET = (process.env.ENV_TARGET ?? 'DEV') as 'PROD' | 'TEST' | 'DEV';
 import https from 'node:https';
 import * as fs from 'fs';

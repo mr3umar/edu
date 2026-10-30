@@ -3,7 +3,7 @@ import { createUidSchema } from '@dija/gormic-service-kit-domain';
 export const APP_ID = 'edu-ai';
 export const DEPLOYMENT_ID = 'edu-ai-v1-1';
 
-export const HOST = process.env.BOOKS_URL2
+// export const HOST = process.env.BOOKS_URL2
 
 
 export const MAX_INPUT_TOKENS = 250000;
@@ -29,7 +29,8 @@ export const DATA_SCHEMA = {
         taskGroups: 'task-groups',
         tasks: 'tasks',
         steps: 'steps',
-        usages: 'usages',
+        usageEntries: 'usage-entries',
+        usageDailySummaries: 'usage-daily-summaries',
         knowledges: 'knowledges',
         topics: 'topics',
         knowledgeTopics: 'knowledge-topics',
@@ -42,6 +43,13 @@ export const DATA_SCHEMA = {
         termAssessments: 'term-Assessments',
         openaiUploads: 'openai-uploads',
         targets: 'targets',
+        practices: 'practices',
+        flashcards: 'flashcards',
+        quizzes: 'quizzes',
+        subscriptions: 'subscriptions',
+        subscriptionPeriods: 'subscription-periods',
+        subscriptionTransactions: 'subscription-transactions',
+        plans: 'plans',
     },
     links: {
         user_book: 'u_b',
@@ -54,6 +62,8 @@ export const DATA_SCHEMA = {
         analysisTask_page: 'at_p',
         // knowledgeAssessment_user: 'ka_u',
         target_book: 't_b',
+        user_subscription: 'u_s',
+        subscriptionPeriod_plan: 'sp_p',
     },
     sequences: {
         // subinventories: "subinventories"
@@ -98,8 +108,11 @@ export const UID_SCHEMA = {
         mode: 'uuid-v7',
         childKey: "tasks",
     }),
-    usages: createUidSchema([DATA_SCHEMA.collections.usages], {
+    usageDailySummaries: createUidSchema([DATA_SCHEMA.collections.usageDailySummaries], {
         mode: 'uuid-v7'
+    }),
+    usageEntries: createUidSchema([DATA_SCHEMA.collections.usageEntries], {
+        mode: 'uuid-v7',
     }),
     steps: createUidSchema([DATA_SCHEMA.collections.steps, DATA_SCHEMA.collections.tasks], {
         mode: 'uuid-v7',
@@ -136,6 +149,28 @@ export const UID_SCHEMA = {
     }),
     targets: createUidSchema([DATA_SCHEMA.collections.targets], {
         mode: 'uuid-v7',
+    }),
+    practices: createUidSchema([DATA_SCHEMA.collections.practices], {
+        mode: 'uuid-v7',
+    }),
+    flashcards: createUidSchema([DATA_SCHEMA.collections.flashcards, DATA_SCHEMA.collections.practices], {
+        mode: 'uuid-v7',
+        childKey: 'flashcards',
+    }),
+    quizQuestions: createUidSchema([DATA_SCHEMA.collections.quizzes, DATA_SCHEMA.collections.practices], {
+        mode: 'uuid-v7',
+        childKey: 'quizQuestions',
+    }),
+    subscriptions: createUidSchema([DATA_SCHEMA.collections.subscriptions], {
+        mode: 'uuid-v7',
+    }),
+    subscriptionPeriods: createUidSchema([DATA_SCHEMA.collections.subscriptionPeriods, DATA_SCHEMA.collections.subscriptions], {
+        mode: 'uuid-v7',
+        childKey: 'periods',
+    }),
+    subscriptionTransactions: createUidSchema([DATA_SCHEMA.collections.subscriptionTransactions, DATA_SCHEMA.collections.subscriptions], {
+        mode: 'uuid-v7',
+        childKey: 'transactions',
     }),
     // conceptAssessments: createUidSchema([DATA_SCHEMA.collections.conceptAssessments, DATA_SCHEMA.collections.knowledgeAssessments], {
     //     mode: 'uuid-v7',

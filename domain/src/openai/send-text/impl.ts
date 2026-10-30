@@ -13,7 +13,7 @@ import { AgentLine } from '../../server/types.js';
 import { GetTask } from '../../tasks/get/index.js';
 import { OnTextStepChunk } from '../../tasks/index.js';
 import { CallTool } from '../../tools/call/index.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { DocumentOptionsSchema, DocumentTeachingSchema } from '../schemas.js';
 import { Def, serviceName } from './def.js';
 

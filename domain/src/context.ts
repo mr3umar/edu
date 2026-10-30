@@ -3,6 +3,8 @@ import OpenAI from 'openai';
 import { BookE } from './entities/Book.js';
 import { UploadE } from './entities/Upload.js';
 import { ExcelBook, Scope, ServiceDef, ServiceResult } from './types.js';
+import { ResponsesWS } from "openai/resources/responses/ws";
+
 
 export namespace Context {
     export type GetEnvTarget = (scope: Scope) => 'PROD' | 'TEST' | 'DEV';
@@ -42,6 +44,7 @@ export namespace Context {
     // }>
     export type sendToClient = (scope: any, data: Record<string, any>) => Promise<void>
     export type getOpenaiSession = (scope: any) => Promise<OpenAI>
+    export type getOpenaiWS = (scope: any) => Promise<ResponsesWS>
     // export type getGrokSession = (scope: any) => Promise<WebSocket>
     // export type getTaskAbortContoller = (scope: any, taskUid: string) => Promise<AbortController | undefined>
     export type getPageImageBase64 = (scope: any, bookUid: string, pageIndex: number) => Promise<string>
@@ -51,6 +54,10 @@ export namespace Context {
     export type pauseTaskGroup = (scope: any, taskGroupUid: string) => Promise<void>
     export type resumeTaskGroup = (scope: any, taskGroupUid: string) => Promise<void>
     export type getTaskAbortContoller = (scope: any, taskUid: string) => Promise<AbortController>
+
+
+
+    export type getHost = (scope: any) => Promise<string>
 
 
 }

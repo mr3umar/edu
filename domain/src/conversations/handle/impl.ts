@@ -6,14 +6,14 @@ import { Context } from '../../context.js';
 import { MessageE } from '../../entities/Message.js';
 import { PageAnalysisM } from '../../entities/PageAnalysis.js';
 import { TextStepsInput, ValidatePagePartAnalysisInput } from '../../entities/Task.js';
-import { streamAudioToOpenAI } from '../../functions/openai/stt-openai.js';
+import { streamAudioToOpenAI, STTMessage } from '../../functions/openai/stt-openai.js';
 import { hasLettersOrNumbers } from '../../functions/others.js';
 // import { CreateMessage } from '../../messages/index.js';
 import { GetPageAnalysis } from '../../pages/index.js';
 import { AnalyzePage } from '../../pages/index.js';
 import { CancelCoversationTaskGroups, CreateTaskGroup, ListCoversationTaskGroups, PauseCoversationTaskGroups, ResumeCoversationTaskGroups } from '../../task-groups/index.js';
 import { CreateTask } from '../../tasks/create/index.js';
-import { OpenaiSendText } from '../../openai/index.js';
+import { OpenaiSendText, openaiUploadFile, OpenaiUploadFile } from '../../openai/index.js';
 import { StartTask } from '../../tasks/start/index.js';
 import { CreateConversation } from '../create/index.js';
 import { UpdateConversation } from '../update/index.js';
@@ -21,7 +21,7 @@ import { Def, serviceName } from './def.js';
 // import { SpeakerVerifier } from '../../functions/speaker-verify.js';
 import { SpeakerVerifier } from '../../functions/speaker-verify-2.js';
 import { AudioStreamAccumulator } from '../../functions/audio-accumulator.js';
-import { appendPcmToWav } from '../../functions/save-audio.js';
+import { appendPcmToWav, readWavToPcm } from '../../functions/save-audio.js';
 import { removeSilence } from '../../functions/remove-silence.js';
 import { STT_MODE } from '../../config.js';
 import { ExecuteValidatePartAnalysis } from '../../tasks/execute/validate-page-part-analysis/index.js';
@@ -34,6 +34,7 @@ const sttConvUid: {
                 verifier: SpeakerVerifier,
                 accumulator: AudioStreamAccumulator,
                 bufferForRef: Buffer[]
+                accumulateTimeout: any
         }
 } = {}
 
@@ -55,6 +56,7 @@ export const createService = (
                 generateBookStructure: Context.generateBookStructure
                 sendToClient: Context.sendToClient
                 cacheRepo: Context.CacheRepo
+                getPageImageBase64: Context.getPageImageBase64
         },
         depends: {
                 tajData: {
@@ -78,6 +80,7 @@ export const createService = (
                 resumeCoversationTaskGroups: Service<ResumeCoversationTaskGroups>;
                 createTaskGroup: Service<CreateTaskGroup>;
                 executeValidatePartAnalysis: Service<ExecuteValidatePartAnalysis>;
+                openaiUploadFile: Service<OpenaiUploadFile>;
         },
 ) =>
         createBaseService<Def>(serviceName, ['conversationUid'], async (params, scope, errorout, warn) => {
@@ -97,108 +100,149 @@ export const createService = (
                         throw new Error("Missing pageIndex")
                 }
 
+                if(bookUid) {
+                        const pageUid = `${bookUid}/${pageIndex}`
+                        const base64 = await context.getPageImageBase64(scope, bookUid, pageIndex!)
+                        const dataUrl = `data:image/png;base64,${base64}`;
+                        void depends.openaiUploadFile({
+                                cacheKey: pageUid,
+                                base64: dataUrl
+                        }, scope)
+                        .catch(err => {
+                                console.warn(`Cannot upload file to openai. Error: ${err.message}. Stack: ${err.stack}`)
+                        })
+                }
 
                 if (params.event === 'audio') {
 
                         if (!sttConvUid[params.conversationUid]) {
-                                const stt = await streamAudioToOpenAI({
+                                const sttToLLm = async (text: string) => {
+
+                                        const audioObj = sttConvUid[params.conversationUid]
+                                        const ps = audioObj.params
+
+                                        const refDur = verifier.getReferenceDurationMs("personA")
+                                        console.log(`New STT message: ${text}, Speaker ref duration (ms): ${refDur}`)
+                                        if (!audioObj.verifier.isRefReady("personA")) {
+                                                for (const buffer of audioObj.bufferForRef) {
+                                                        console.log(`Adding speaker ref..`)
+                                                        await appendPcmToWav(`./tmp/ref-${ps.recordingId}.wav`, buffer)
+                                                        await verifier.addRefBuffer(
+                                                                'personA',
+                                                                buffer,
+                                                        );
+                                                }
+                                        }
+                                        audioObj.bufferForRef = []
+
+                                        const taskGroups = (await depends.listCoversationTaskGroups({ conversationUid: ps.conversationUid, query: { sort: 'DESC' } }, scope)).data.items
+                                        const lastCompletedI = taskGroups.findIndex((tg, i) => tg.status == "completed")
+                                        const pendingGroups = taskGroups.find((tg, i) => {
+                                                const SECONDS = 4_000;
+
+                                                const createdTime = tg.createdAt ? new Date(tg.createdAt).getTime() : null;
+                                                const isItOld = createdTime !== null && Date.now() - createdTime > 30_000;// to prevent loading inturpted task group that kept running status
+
+                                                const completedTime = tg.completedAt ? new Date(tg.completedAt).getTime() : null;
+                                                const isCompletedRecent = completedTime !== null && Date.now() - completedTime <= SECONDS;
+
+                                                return ((tg.status == "running" && !isItOld) || isCompletedRecent) && i <= lastCompletedI
+                                        })
+                                        // const sortedPendingGroups = pendingGroups.sort((a, b) => a.createdAt! < b.createdAt! ? -1 : 1)
+                                        // const textStepsTasks = sortedPendingGroups.map(tg => tg.tasks).flat().filter(t => t.type == "text-steps")
+                                        // const prevText = textStepsTasks.map(t => (t.input as TextStepsInput).userText ?? '').join(" ")
+                                        const prevTaskInput = pendingGroups?.tasks.find(t => t.type == "text-steps")?.input as TextStepsInput
+
+
+                                        // await depends.cancelCoversationTaskGroups({ conversationUid: ps.conversationUid }, scope)
+
+                                        console.log(`carrying prev text: ${prevTaskInput?.userText}, ${lastCompletedI}`)
+
+                                        const taskGroupUid = (await depends.createTaskGroup({
+                                                conversationUid: ps.conversationUid,
+                                                clientRequestId: ps.requestId,
+                                        }, scope)).data.uid
+
+
+                                        await context.sendToClient(scope, {
+                                                event: "ai-agent-status",
+                                                status: 'thinking',
+                                        });
+
+                                        // textStream.write(`stt-output`, msg.data.content)
+
+                                        let instructions = undefined
+                                        // if (ps.language == "ar")
+                                        //         instructions = `عندما يكون المطلوب شرح استخدم boardContent لكتابة ورسم محتوى منسق بشكل جميل`
+                                        // else
+                                        //         instructions = `When it is requirment to explain, use boardContent to visualize with rich html/svg content`
+
+                                        // if(currentStepId) {
+                                        //         instructions += `\n current user stepId: ${currentStepId}`
+                                        // }
+                                        // textStream.send(instructions)
+
+                                        // await depends.createMessage({
+                                        //         conversationUid: params.conversationUid,
+                                        //         bookUid,
+                                        //         pageIndex,
+                                        //         stepUid,
+                                        //         userReqType: 'audio',
+                                        //         userText: msg.data.content,
+                                        //         instructions,
+                                        // }, scope)
+                                        const input: TextStepsInput = {
+                                                bookUid: ps.bookUid,
+                                                pageIndex: ps.pageIndex,
+                                                stepUid: ps.stepId,
+                                                userReqType: 'audio',
+                                                userText: (prevTaskInput?.userText ?? '') + ' ' + text,
+                                                instructions,
+                                        }
+                                        const taskRes = (await depends.createTask({
+                                                taskGroupUid,
+                                                type: 'text-steps',
+                                                when: "immediate",
+                                                input,
+                                        }, scope)).data
+                                        await depends.startTask({
+                                                taskUid: taskRes.uid
+                                        }, scope)
+                                }
+                                const stt = await streamAudioToOpenAI(true, {
                                         onMessage: async (msg) => {
 
                                                 const audioObj = sttConvUid[params.conversationUid]
                                                 const ps = audioObj.params
 
-                                                if (!hasLettersOrNumbers(msg.data.content)) {
-                                                        console.log(`Empty STT message: ${msg.data.content}`)
+
+                                                console.log(msg.data, "####")
+                                                const text = msg.data.items.filter(it => it.status == "completed" && it.text).map(it => it.text ?? '').join(" ")
+
+                                                if (!hasLettersOrNumbers(text)) {
+                                                        console.log(`Empty STT message: ${text}`)
                                                         return
                                                 }
 
-                                                const refDur = verifier.getReferenceDurationMs("personA")
-                                                console.log(`New STT message: ${msg.data.content}, Speaker ref duration (ms): ${refDur}`)
-                                                if (!audioObj.verifier.isRefReady("personA")) {
-                                                        for (const buffer of audioObj.bufferForRef) {
-                                                                console.log(`Adding speaker ref..`)
-                                                                await appendPcmToWav(`./tmp/ref-${ps.recordingId}.wav`, buffer)
-                                                                await verifier.addRefBuffer(
-                                                                        'personA',
-                                                                        buffer,
-                                                                );
-                                                        }
-                                                }
-                                                audioObj.bufferForRef = []
 
-                                                const taskGroups = (await depends.listCoversationTaskGroups({ conversationUid: ps.conversationUid, query: { sort: 'DESC' } }, scope)).data.items
-                                                const lastCompletedI = taskGroups.findIndex((tg, i) => tg.status == "completed")
-                                                const pendingGroups = taskGroups.find((tg, i) => {
-                                                        const SECONDS = 4_000;
-
-                                                        const createdTime = tg.createdAt ? new Date(tg.createdAt).getTime() : null;
-                                                        const isItOld = createdTime !== null && Date.now() - createdTime > 30_000;// to prevent loading inturpted task group that kept running status
-
-                                                        const completedTime = tg.completedAt ? new Date(tg.completedAt).getTime() : null;
-                                                        const isCompletedRecent = completedTime !== null && Date.now() - completedTime <= SECONDS;
-
-                                                        return ((tg.status == "running" && !isItOld) || isCompletedRecent) && i <= lastCompletedI
+                                                void depends.cancelCoversationTaskGroups({ conversationUid: ps.conversationUid }, scope)
+                                                .catch(err => {
+                                                        console.error(`Cannot cancel conversation task group. error: ${err.message}. Stack: ${err.stack}`)
                                                 })
-                                                // const sortedPendingGroups = pendingGroups.sort((a, b) => a.createdAt! < b.createdAt! ? -1 : 1)
-                                                // const textStepsTasks = sortedPendingGroups.map(tg => tg.tasks).flat().filter(t => t.type == "text-steps")
-                                                // const prevText = textStepsTasks.map(t => (t.input as TextStepsInput).userText ?? '').join(" ")
-                                                const prevTaskInput = pendingGroups?.tasks.find(t => t.type == "text-steps")?.input as TextStepsInput
-
-
-                                                await depends.cancelCoversationTaskGroups({ conversationUid: ps.conversationUid }, scope)
-
-                                                console.log(`carrying prev text: ${prevTaskInput?.userText}, ${lastCompletedI}`)
-
-                                                const taskGroupUid = (await depends.createTaskGroup({
-                                                        conversationUid: ps.conversationUid,
-                                                        clientRequestId: ps.requestId,
-                                                }, scope)).data.uid
-
-
-                                                await context.sendToClient(scope, {
+                                                context.sendToClient(scope, {
                                                         event: "ai-agent-status",
-                                                        status: 'thinking',
+                                                        status: 'paused',
                                                 });
-
-                                                // textStream.write(`stt-output`, msg.data.content)
-
-                                                let instructions = undefined
-                                                // if (ps.language == "ar")
-                                                //         instructions = `عندما يكون المطلوب شرح استخدم boardContent لكتابة ورسم محتوى منسق بشكل جميل`
-                                                // else
-                                                //         instructions = `When it is requirment to explain, use boardContent to visualize with rich html/svg content`
-
-                                                // if(currentStepId) {
-                                                //         instructions += `\n current user stepId: ${currentStepId}`
-                                                // }
-                                                // textStream.send(instructions)
-
-                                                // await depends.createMessage({
-                                                //         conversationUid: params.conversationUid,
-                                                //         bookUid,
-                                                //         pageIndex,
-                                                //         stepUid,
-                                                //         userReqType: 'audio',
-                                                //         userText: msg.data.content,
-                                                //         instructions,
-                                                // }, scope)
-                                                const input: TextStepsInput = {
-                                                        bookUid: ps.bookUid,
-                                                        pageIndex: ps.pageIndex,
-                                                        stepUid: ps.stepId,
-                                                        userReqType: 'audio',
-                                                        userText: (prevTaskInput?.userText ?? '') + ' ' + msg.data.content,
-                                                        instructions,
+                                                if(!msg.data.ended || msg.data.hasUncommittedAudio || msg.data.items.find(it => it.status == "pending")) {
+                                                        return;
                                                 }
-                                                const taskRes = (await depends.createTask({
-                                                        taskGroupUid,
-                                                        type: 'text-steps',
-                                                        when: "immediate",
-                                                        input,
-                                                }, scope)).data
-                                                await depends.startTask({
-                                                        taskUid: taskRes.uid
-                                                }, scope)
+
+                                                stt.clear()
+
+                                                void sttToLLm(text)
+                                                .catch(err => {
+                                                        console.error(`Cannot sstToLLm. Error: ${err.message}. stack: ${err.stack}`)
+                                                })
                                         },
                                         onDelta: (delta) => {
 
@@ -218,12 +262,19 @@ export const createService = (
 
                                 await verifier.init();
 
+                                const buffer = readWavToPcm(`./sample.wav`)
+                                await verifier.addRefBuffer(
+                                        'person0',
+                                        buffer,
+                                );
+
                                 const accumulator = new AudioStreamAccumulator(
                                         24_000, // sample rate
                                         2,      // 16-bit = 2 bytes
                                         1,      // mono
                                         2000,   // accumulate 2000ms
                                 )
+                                
                                 accumulator.onData(async (b) => {
 
                                         console.log(`[accumulator.onData]`)
@@ -235,6 +286,8 @@ export const createService = (
                                         }
 
                                         else if (STT_MODE == 'separate') {
+                                                const res = await verifier.verify(buffer)
+                                                console.log(`Audio Verification: ${JSON.stringify(res)}`)
                                                 await stt.write(buffer)
                                         }
 
@@ -321,6 +374,7 @@ export const createService = (
                                         accumulator,
                                         params,
                                         bufferForRef: [],
+                                        accumulateTimeout: undefined
                                 }
                         }
 
@@ -337,12 +391,8 @@ export const createService = (
                                 audioObj.bufferForRef = []
                         }
 
-                        // await stt.write(params.data!)
-                        accumulator.write(Buffer.from(
-                                params.data!,
-                                'base64'
-                        )
-                        )
+                        await stt.write(Buffer.from(params.data!, 'base64'))
+                        // accumulator.write(Buffer.from(params.data!, 'base64'))
 
 
                         console.log(`avgIsSpeech: ${params.avgIsSpeech}, loudnessDbfs: ${params.loudnessDbfs}`)
@@ -351,10 +401,13 @@ export const createService = (
                                 //         clearTimeout(endedNotRecivedTimeoutByConvUid[params.conversationUid])
                                 //         endedNotRecivedTimeoutByConvUid[params.conversationUid] = undefined
                                 // }
-                                // stt.end()
+                                stt.end()
 
                                 console.log(`[onEnd] called, ${params.ended}`)
-                                accumulator.end()
+                                // void accumulator.end()
+                                // .catch(err => {
+                                //         console.error(`Cannot ends accumulator. error: ${err.message}. Stack: ${err.stack}`)
+                                // })
                         }
 
                         clearTimeout(endedNotRecivedTimeoutByConvUid[params.conversationUid])
@@ -368,6 +421,14 @@ export const createService = (
                                         end()
                                 }, 2000)
                         }
+
+                        if(audioObj.accumulateTimeout) {
+                                clearTimeout(audioObj.accumulateTimeout)
+                        }
+                        audioObj.accumulateTimeout = setTimeout(() => {
+                                console.log(`voiced ending timeout defined (accumulateTimeout)`)
+                                end()
+                        }, 800)
                 }
                 // if(packet.event === "audio-ended") {
                 //     chirp.end()

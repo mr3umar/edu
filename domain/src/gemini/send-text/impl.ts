@@ -18,7 +18,7 @@ import { CompactForTextSteps } from '../../conversations/compact-for-text-steps/
 import { TEACH_PLAN_SOURCE_OF_TRUTH, TEACHING_PLAN } from '../../prompts/teaching-plan-4 - lines.js';
 import { AgentLine } from '../../server/types.js';
 import { CallTool } from '../../tools/call/index.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { GetTask } from '../../tasks/get/index.js';
 import { OnTextStepChunk } from '../../tasks/index.js';
 import { DocumentOptionsSchema, DocumentTeachingSchema } from '../../openai/schemas.js';

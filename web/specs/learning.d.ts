@@ -468,6 +468,7 @@ type DeleteTarget = {
 };
 
 // --- Practice ----------------------------------------------------------------------
+// Superseded by specs/practice.d.ts (flashcards and quizzes in full).
 
 type PracticeMode = 'flashcards' | 'quiz' | 'review';
 

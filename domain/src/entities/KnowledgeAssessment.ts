@@ -1,6 +1,7 @@
 import { ItemPK, MetaData } from '@dija/taj-data-services';
 import { UID_SCHEMA } from '../config.js';
-import { KnowledgeItemAssessmentE, KnowledgeItemAssessmentM, mapKnowledgeItemAssessment } from './KnowledgeItemAssessment.js';
+import { calculateLevelToScore, KnowledgeItemAssessmentE, KnowledgeItemAssessmentM, mapKnowledgeItemAssessment } from './KnowledgeItemAssessment.js';
+import { groupBy } from '../functions/group-by.js';
 
 export type KnowledgeAssessmentE = {
     pk: ItemPK;
@@ -32,6 +33,7 @@ export type KnowledgeAssessmentM = KnowledgeAssessmentE['data'] & KnowledgeAsses
     // terms: TermAssessmentM[];
     // concepts: ConceptAssessmentM[];
     items: KnowledgeItemAssessmentM[];
+    aggItems: KnowledgeItemAssessmentM[];
 };
 
 export const mapKnowledgeAssessment = (item: KnowledgeAssessmentE) => {
@@ -40,6 +42,23 @@ export const mapKnowledgeAssessment = (item: KnowledgeAssessmentE) => {
     // const concepts = (item.childs?.concepts ?? []).map(mapConceptAssessment)
     const items = (item.childs?.items ?? []).map(mapKnowledgeItemAssessment)
     
+
+
+    const byKnowledgeItemUid = groupBy(items, it => it.knowledgeItemUid)
+    const aggItems = Object.keys(byKnowledgeItemUid).map(knowledgeItemUid => {
+        
+        const as = items.findLast(ta => ta.knowledgeItemUid == knowledgeItemUid)!
+        let level = as.level
+        if(level == "low" && items.find(a => a.level == "high" || a.level == "medium")) {
+            level = "medium"
+        }
+        return {
+            ...as,
+            level,
+            score: calculateLevelToScore(level),
+        }
+    })
+
     const map: KnowledgeAssessmentM = {
         ...item.data,
         ...item.meta,
@@ -47,6 +66,7 @@ export const mapKnowledgeAssessment = (item: KnowledgeAssessmentE) => {
         // terms,
         // concepts,
         items,
+        aggItems,
     };
 
     return map;

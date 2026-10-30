@@ -56,7 +56,7 @@ export const DocumentTeachingSchema = z.object({
                     z.object({
                         lang: z.string().describe(`language of the content of textToSay in ISO 639-1 code (e.g. 'ar', 'en', 'fr').`),
                         lineId: z.string().describe("A unique identifier for this line. Use this exact value in the board HTML class attribute to associate visual elements with this line."),
-                        textToSay: z.string().describe(`text only ready for text-to-speach.`),
+                        textToSay: z.string().describe(`text only ready for text-to-speach. ${dir == "rtl" ? `Apply tashkeel only to Arabic.` : ''}`),
                         partId: z.string().nullable().describe(`part id of page when discussion a specific page content.`)
                     })
                 ).describe('split the step to lines. each line should not exceed 30 words. also you can seperate sentence with different language in differnt line. also you can seperate formula to seperate line.'),

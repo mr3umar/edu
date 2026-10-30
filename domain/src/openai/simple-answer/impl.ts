@@ -6,34 +6,42 @@ import { MAX_INPUT_TOKENS } from '../../config.js';
 import { Context } from '../../context.js';
 import { CompactForTextSteps } from '../../conversations/index.js';
 import { TextStepOutputChunk, TextStepsInput } from '../../entities/Task.js';
-import { JsonLineSplitter } from '../../functions/json-splitter.js';
 import { calculateEstimatedToken } from '../../functions/others.js';
 import { PROMPT_USER_INFO, TEACH_PLAN_KNOWLEDGE, TEACH_PLAN_SOURCE_OF_TRUTH, TEACHING_PLAN } from '../../prompts/teaching-plan-4 - lines.js';
 import { GetTask } from '../../tasks/get/index.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { OnTextStepChunk } from '../../tasks/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { isImageMessage, recordUsage } from '../generate-steps-with-lines/impl.js';
+import { OpenaiUploadFile } from '../upload-file/index.js';
 import { Def, serviceName } from './def.js';
 import { SimpleAnswerSchema } from './schema.js';
-import { OnTextStepChunk } from '../../tasks/index.js';
-import { CreateItem, GetItem } from '@dija/taj-data-services';
-import { OpenaiUploadFile } from '../upload-file/index.js';
 
 
 
   const SYSTEM_INSTRUCTION = `
-Set 'continuationPlan' to an object describing what remains to be taught when further details or skills are required to complete the current learning objective. Otherwise, set it to 'null'.
+Set 'continuationPlan' to an object describing what remains to be taught when the user's request requires further explanation, details, or skills to achieve the learning objective. Otherwise, set it to 'null'.
+
 Rules:
-1. If fulfilling the user's request requires additional details, skills, or tools, do not perform the detailed work in this step. Briefly acknowledge the request and populate 'continuationPlan' with the specific work required for the next model to complete.
+1. If the user asks to explain, teach, or understand a concept, or requests a solution that requires step-by-step teaching, populate continuationPlan with the specific content the next model should teach. Do not provide the full explanation in this step. Briefly acknowledge the request. Only set continuationPlan to null if the request can be answered directly without further teaching.
 2. Do not ask the user questions when populating 'continuationPlan'. If clarification is genuinely required before proceeding, ask the question and set 'continuationPlan' to 'null'.
-3. If the request can be fulfilled directly without further skills or tools, answer the user normally and set 'continuationPlan' to 'null'.
+3. If the request can be fulfilled directly without further teaching, answer normally and set 'continuationPlan' to 'null'.
+٤. Treat requests to explain again, re-explain, clarify, simplify, or explain further as requests for teaching, and populate 'continuationPlan' unless the request can be answered directly without further teaching.
 `
 
     ;
+
+
+// TODO: should be on redis:
+const convs: {[key: string]: {
+    last: string;
+    lastResponseId: string;
+}} = {}
 
 export const createService = (
     context: {
         getUserId: Context.GetUserId
         getOpenaiSession: Context.getOpenaiSession
+        getOpenaiWS: Context.getOpenaiWS
         getTaskAbortContoller: Context.getTaskAbortContoller
     },
     depends: {
@@ -50,10 +58,19 @@ export const createService = (
 
     const input = task.input as TextStepsInput
 
-    const messages = (await depends.compactForTextSteps({ conversationUid: taskGroup?.conversationUid! }, scope)).data.messages
+    let messages = (await depends.compactForTextSteps({ conversationUid: taskGroup?.conversationUid! }, scope)).data.messages
+
+    if(convs[taskGroup!.conversationUid!]) {
+
+        messages = messages.filter(m => 
+            m.addedAt > convs[taskGroup!.conversationUid!].last &&
+            (m.type != "assistant" || m.stepsCount! > 1)
+        )
+
+        // console.log(`Messages after shortlisted: `, messages, convs[taskGroup!.conversationUid!])
+    }
 
     const openai = await context.getOpenaiSession(scope)
-
 
     // Validate token sizes up front (same rule as before).
     for (const message of messages) {
@@ -129,7 +146,6 @@ export const createService = (
 
     instructions += '\n\n' + SYSTEM_INSTRUCTION
 
-    console.log(instructions)
 
         // const model = 'gpt-5.4-mini-2026-03-17'
 
@@ -143,24 +159,43 @@ export const createService = (
         // const model = 'gpt-5.6-terra'
 
         const model = 'gpt-5.6-luna'
+        const priority = true
 
         const activeAbortController = await context.getTaskAbortContoller(scope, task.uid)
 
     
-        console.log(">>>>>")
+        console.log(`openaiSimpleAnswer 0`)
+
+
+        // const connection = await context.getOpenaiWS(scope)
+
+        // connection.send({
+        //     type: "response.create",
+        //     model,
+        //     instructions,
+        //     input: inputItems,
+        //     text: {
+        //         format: zodTextFormat(SimpleAnswerSchema(generateTitle, includesAssessment), 'simpleAnswerSchema'),
+        //     },
+        //     service_tier: priority ? 'priority' : 'default',
+        //     });
+
         const responseStream = await openai.responses.create({
             model,
             instructions,
-            input: inputItems,
+            input: inputItems, //tempLastConvId ? "Hi" : inputItems,
             stream: true,
             text: {
                 format: zodTextFormat(SimpleAnswerSchema(generateTitle, includesAssessment), 'simpleAnswerSchema'),
             },
-            service_tier: 'priority',
+            service_tier: priority ? 'priority' : 'default',
+            previous_response_id: convs[taskGroup!.conversationUid!]?.lastResponseId,
         }, {
             signal: activeAbortController.signal
         });
 
+
+        console.log(`openaiSimpleAnswer 1`)
 
         
         // const splitter = new JsonLineSplitter<any>(async (index, step) => {});
@@ -174,7 +209,16 @@ export const createService = (
                 break;
             }
 
+
+
             switch (event.type) {
+                case "response.created":
+
+                    convs[taskGroup!.conversationUid!] = {
+                        lastResponseId: event.response.id,
+                        last: new Date().toISOString()
+                    }
+                    break;
                 case "response.output_text.delta": {
                     responseText += event.delta
                     if(!firstChunkReached) {
@@ -251,9 +295,8 @@ export const createService = (
             // splitter.end()
         }
 
-        await recordUsage(model, usage, 'teaching', depends.createUsage, scope)
+        await recordUsage(model, usage, priority, 'teaching', depends.createUsage, scope)
 
-        console.log(JSON.stringify(responseText), "******")
 
         // const output = await splitter.getJson() as Def["Data"];
         const json = JSON.parse(responseText)

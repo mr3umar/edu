@@ -1,5 +1,6 @@
 import { ItemPK, MetaData } from '@dija/taj-data-services';
 import { DATA_SCHEMA, UID_SCHEMA } from '../config.js';
+import { DateTime } from '../types.js';
 
 export type UserE = {
     pk: ItemPK;
@@ -11,6 +12,9 @@ export type UserE = {
          */
         birthdYear?: string;
         preferedLang?: 'ar' | 'en';
+
+
+        usageAnchorAt?: DateTime;
     };
     meta: MetaData
     links: {
@@ -37,6 +41,7 @@ export type UserM = UserE['data'] & UserE['meta'] & {
     email?: string;
     mainUser?: string;
     additionalProfileUids?: string[];
+    usageAnchorAt: string;
 };
 
 export const mapUser = (item: UserE) => {
@@ -50,6 +55,7 @@ export const mapUser = (item: UserE) => {
         additionalProfileUids: Object.values(item.links)
             .filter(link => (link as ItemPK).cid == DATA_SCHEMA.collections.users && (link as ItemPK).id != item.links?.mainUser?.id)
             .map(link => UID_SCHEMA.users.toUid(link as ItemPK)),
+        usageAnchorAt: item.data.usageAnchorAt ?? item.meta.createdAt!
     };
 
     return map;

@@ -8,4 +8,6 @@ export * from './match-knowledge/index.js';
 export * from './simple-answer/index.js';
 export * from './analyze-question/index.js';
 export * from './upload-file/index.js';
+export * from './generate-flashcards/index.js';
+export * from './generate-quiz/index.js';
 

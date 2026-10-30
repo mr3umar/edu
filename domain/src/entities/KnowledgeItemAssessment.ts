@@ -22,6 +22,7 @@ export enum KnowledgeItemAssessmentChildsKeys {
 export type KnowledgeItemAssessmentM = KnowledgeItemAssessmentE['data'] & KnowledgeItemAssessmentE['meta'] & {
     uid: string;
     knowledgeUid: string;
+    score: number;
     // pageUids: [];
 };
 
@@ -33,7 +34,13 @@ export const mapKnowledgeItemAssessment = (item: KnowledgeItemAssessmentE) => {
         ...item.meta,
         uid: UID_SCHEMA.assessmentItems.toUid(item.pk),
         knowledgeUid,
+        score: calculateLevelToScore(item.data.level),
     };
 
     return map;
 };
+
+export const calculateLevelToScore = (level: KnowledgeItemAssessmentE["data"]["level"]) => {
+    return level == "high" ? 3 : level == "medium" ? 2 : level == "low" ? 1 : 0
+}
+   

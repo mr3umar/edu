@@ -112,7 +112,7 @@ export const STT_PRICING = {
 }
 
 
-export const calculateCost = (model: keyof typeof MODEL_PRICING, count: {input: number, output: number, cachedInput: number}) => {
+export const calculateCost = (model: keyof typeof MODEL_PRICING, count: {input: number, output: number, cachedInput: number}, priority?: boolean) => {
 
         const price = MODEL_PRICING[model]
 
@@ -132,6 +132,12 @@ export const calculateCost = (model: keyof typeof MODEL_PRICING, count: {input: 
                 inputRate = 4;
                 cachedInputRate = 0.40;
                 outputRate = 18;
+        }
+
+        if(priority) {
+                count.input *= 2
+                count.cachedInput *= 2
+                count.output *= 2
         }
         
         const input = inputRate / 1_000_000 * count.input;

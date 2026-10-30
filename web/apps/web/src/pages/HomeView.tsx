@@ -1,0 +1,490 @@
+import { useEffect, useRef, useState } from 'react';
+import { COMPANION_WORDS } from '@edu-ai/core/lib/companionWords';
+import { Link } from 'react-router-dom';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import * as Dialog from '@radix-ui/react-dialog';
+import { BookOpen, Sparkles, Plus, Upload, CheckCircle2, AlertCircle, MoreVertical, Trash2, Loader2 } from 'lucide-react';
+import type { ListMyBooks } from '@edu-ai/core/domain';
+import { Button } from '../components/ui/button';
+import { cn } from '../lib/utils';
+import { LangToggle } from '../components/LangToggle';
+import { useBookRemoval, useBookUpload } from '@edu-ai/core/hooks/useLibraryActions';
+import { errorMessage } from '@edu-ai/core/api/rest/apiError';
+import { BOOK_STATUS_LABELS, bookProcessingInfo } from '@edu-ai/core/lib/bookStatus';
+import { getAppLang, setAppLang, type AppLang } from '../lib/appLanguage';
+import { ProfileMenu } from '../components/ProfileMenu';
+import { useProfiles } from '@edu-ai/core/api/profiles';
+import { useLoadedImage } from '../lib/useLoadedImage';
+import { LearningSummary } from '../components/learning/LearningSummary';
+import { useLearningProgress, useMyBooks } from '@edu-ai/core/api/learning';
+
+
+type BookItem = ListMyBooks['Data']['items'][number];
+
+
+const COPY = {
+  ar: {
+    brand: 'المعلّم الذكي',
+    welcome: 'مرحباً بعودتك',
+    guest: 'زائر',
+    library: 'مكتبتي',
+    subtitleProfile: COMPANION_WORDS.ar.journey,
+    booksCount: (n: number) => `${n} كتاب متاح`,
+    loadError: 'تعذّر تحميل الكتب',
+    empty: 'لا توجد كتب بعد',
+    pages: 'صفحة',
+    learned: (n: number) => `تعلّمت ${n}`,
+    footerTagline: 'منصّة تعليمية مدعومة بالذكاء الاصطناعي',
+    footerRights: `© ${new Date().getFullYear()} جميع الحقوق محفوظة`,
+    addBook: 'إضافة كتاب',
+    uploading: 'جارٍ الرفع…',
+    uploadDone: 'تم الرفع بنجاح',
+    uploadError: 'تعذّر رفع الملف',
+    bookOptions: 'خيارات الكتاب',
+    removeBook: 'حذف الكتاب',
+    removeTitle: 'حذف هذا الكتاب؟',
+    removeDescription: (title: string) => `سيتم حذف «${title}» من مكتبتك نهائياً.`,
+    removeConfirm: 'حذف',
+    removing: 'جارٍ الحذف…',
+    cancel: 'إلغاء',
+    removeError: 'تعذّر حذف الكتاب',
+    status: BOOK_STATUS_LABELS.ar,
+  },
+  en: {
+    brand: 'AI Tutor',
+    welcome: 'Welcome back',
+    guest: 'Guest',
+    library: 'My Library',
+    subtitleProfile: COMPANION_WORDS.en.journey,
+    booksCount: (n: number) => `${n} books available`,
+    loadError: 'Could not load books',
+    empty: 'No books yet',
+    pages: 'pages',
+    learned: (n: number) => `${n} learned`,
+    footerTagline: 'An AI-powered learning platform',
+    footerRights: `© ${new Date().getFullYear()} All rights reserved`,
+    addBook: 'Add book',
+    uploading: 'Uploading…',
+    uploadDone: 'Uploaded successfully',
+    uploadError: 'Could not upload the file',
+    bookOptions: 'Book options',
+    removeBook: 'Remove book',
+    removeTitle: 'Remove this book?',
+    removeDescription: (title: string) => `"${title}" will be permanently removed from your library.`,
+    removeConfirm: 'Remove',
+    removing: 'Removing…',
+    cancel: 'Cancel',
+    removeError: 'Could not remove the book',
+    status: BOOK_STATUS_LABELS.en,
+  },
+} as const;
+
+export default function HomeView() {
+  // The session language: saved, so it carries across pages and reloads.
+  const [lang, setLang] = useState<AppLang>(getAppLang);
+  // The active profile's books (core's, shared with the mobile app: loaded
+  // again on a profile switch, and quietly while one is being processed).
+  const library = useMyBooks(true, { whileProcessing: true });
+  const books: BookItem[] = library.data ?? [];
+  const loading = library.loading && !library.data;
+  const error = library.error ? errorMessage(library.error, lang) : undefined;
+  const loadBooks = library.reload;
+
+  // Adding and removing a book: core's (shared with the mobile app).
+  const upload = useBookUpload({ lang, onChanged: () => loadBooks() });
+  const uploadState = upload.state;
+  const progress = upload.progress;
+  const uploadErrorMessage = upload.error;
+  const selectedFile = upload.fileName ? { name: upload.fileName } : null;
+  const setUploadState = (state: 'idle') => state === 'idle' && upload.dismiss();
+
+  const [bookToRemove, setBookToRemove] = useState<BookItem | null>(null);
+  const removal = useBookRemoval({ lang, onChanged: () => library.refresh() });
+  const removing = removal.removing;
+  const removeErrorMessage = removal.error;
+
+  const deviceInputRef = useRef<HTMLInputElement>(null);
+
+  const t = COPY[lang];
+  // The active profile, whose name greets (its books follow it: core's useMyBooks).
+  const { active } = useProfiles();
+  const displayName = active?.user?.name || t.guest;
+  // What the learner has learned in each book, for the cards (shared with
+  // the "My learning" section: one request).
+  const learnedByBook = new Map((useLearningProgress().data?.resources ?? []).map(r => [r.resourceUid, r.learned]));
+
+  useEffect(() => {
+    setAppLang(lang);
+  }, [lang]);
+
+
+
+  const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    upload.upload(file);
+  };
+
+  const closeRemoveDialog = () => {
+    if (removing) return;
+    setBookToRemove(null);
+    removal.setError(undefined);
+  };
+
+  const handleRemoveBook = () => {
+    if (!bookToRemove) return;
+    void removal.remove(bookToRemove.uid).then(failed => !failed && setBookToRemove(null));
+  };
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-bg">
+      {/* The bar full width; its contents in the body's column (72rem, as
+          <main>), lined up with "My Library" and the book grid. */}
+      <header className="flex h-16 shrink-0 items-center border-b border-border bg-surface">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 sm:px-10">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-600 text-accent-foreground ai-mark">
+            <Sparkles className="h-4 w-4" strokeWidth={2.25} />
+          </div>
+          <span className="text-[15px] font-semibold text-text">{t.brand}</span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <LangToggle lang={lang} onChange={setLang} />
+
+          <ProfileMenu lang={lang} />
+        </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10 sm:px-10">
+        {/* The greeting alone: the header's avatar already shows whose
+            library this is. */}
+        <Link to="/profile" className="mb-6 flex w-fit items-center">
+          <div>
+            <p className="text-[15px] font-semibold text-text">
+              {t.welcome}{lang === 'ar' ? '، ' : ', '}{displayName}
+            </p>
+            <p className="text-xs text-text-muted">{t.subtitleProfile}</p>
+          </div>
+        </Link>
+
+        <LearningSummary lang={lang} books={books} />
+
+        <div className="mb-8 flex items-end justify-between gap-4">
+          <div>
+            <h1 className="text-[26px] font-bold text-text">{t.library}</h1>
+            {!loading && !error && (
+              <p className="mt-1 text-[13px] text-text-muted">{t.booksCount(books.length)}</p>
+            )}
+          </div>
+
+          {/* Straight to choosing a PDF: books are added as PDFs. */}
+          <Button variant="primary" size="sm" onClick={() => deviceInputRef.current?.click()}>
+            <Plus className="h-4 w-4" strokeWidth={2.25} />
+            {t.addBook}
+          </Button>
+
+          <input
+            ref={deviceInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            className="hidden"
+            onChange={handleFileSelected}
+          />
+        </div>
+
+        {loading && (
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="flex animate-pulse flex-col overflow-hidden rounded-md bg-surface-2">
+                <div className="aspect-[10/9]" />
+                <div className="h-[92px] border-t border-surface" />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {error && (
+          <div className="rounded-lg bg-surface px-5 py-4 text-[14.5px] text-text-muted shadow-card">
+            {t.loadError}: {error}
+          </div>
+        )}
+
+        {!loading && !error && books.length === 0 && (
+          <div className="rounded-xl border border-dashed border-border-strong bg-surface px-6 py-16 text-center text-[15px] text-text-muted">
+            {t.empty}
+          </div>
+        )}
+
+        {!loading && !error && books.length > 0 && (
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+            {books.map(book => {
+              const { status, processing, percent } = bookProcessingInfo(book);
+
+              return (
+                <div key={book.uid} className="group relative">
+                  <Link
+                    to={`/book/${book.uid}`}
+                    className="flex h-full flex-col overflow-hidden rounded-md bg-surface shadow-card transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover"
+                  >
+                    <BookCover url={book.thumbnailUrl} />
+                    <div className="flex flex-1 flex-col gap-2.5 p-4">
+                      <p className="line-clamp-2 text-[14.5px] font-semibold leading-snug text-text">
+                        {book.title}
+                      </p>
+
+                      <div className="mt-auto flex h-6 items-center justify-between gap-3 text-xs">
+                        {processing ? (
+                          <>
+                            <span className="flex min-w-0 items-center gap-1.5 text-text-muted">
+                              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent-600" strokeWidth={2.25} />
+                              <span className="truncate">{t.status[status!]}</span>
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <div
+                                role="progressbar"
+                                aria-label={t.status[status!]}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-valuenow={percent}
+                                className="h-1.5 w-12 overflow-hidden rounded-full bg-surface-2"
+                              >
+                                <div
+                                  className="h-full rounded-full bg-accent-600 transition-[width] duration-500 ease-out"
+                                  style={{ width: `${percent}%` }}
+                                />
+                              </div>
+                              <span className="tabular-nums text-text-faint">{percent}%</span>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            {book.pages && (
+                              <span className="min-w-0 truncate text-text-faint">
+                                {book.pages.length} {t.pages}
+                              </span>
+                            )}
+                            {!!learnedByBook.get(book.uid) && (
+                              <span className="shrink-0 whitespace-nowrap rounded-full bg-accent-50 px-2 py-0.5 font-semibold text-accent-700">
+                                {t.learned(learnedByBook.get(book.uid)!)}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
+
+                  <BookMenu
+                    t={t}
+                    onRemove={() => {
+                      removal.setError(undefined);
+                      setBookToRemove(book);
+                    }}
+                    className="absolute end-2 top-2 bg-surface/90 shadow-e1 hover:bg-surface data-[state=open]:bg-surface"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      {/* No line above it; the contents in the body's column (its padding
+          inside the 72rem, as <main>'s). Its lines one under the other at the
+          start, leaving the end side to the tutor's icon (see
+          .panel.collapsed). */}
+      <footer className="shrink-0 py-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-start gap-1 px-6 text-start sm:px-10">
+          <p className="text-xs font-medium text-text-muted">{t.brand} · {t.footerTagline}</p>
+          <p className="text-xs text-text-faint">{t.footerRights}</p>
+        </div>
+      </footer>
+
+      <Dialog.Root open={bookToRemove !== null} onOpenChange={open => !open && closeRemoveDialog()}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+          <Dialog.Content
+            onEscapeKeyDown={e => {
+              if (removing) e.preventDefault();
+            }}
+            onPointerDownOutside={e => {
+              if (removing) e.preventDefault();
+            }}
+            className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-32px)] max-w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface p-6 shadow-e3 focus:outline-none"
+          >
+            <div className="flex flex-col items-center gap-4 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-danger-bg text-danger">
+                <Trash2 className="h-6 w-6" strokeWidth={2} />
+              </div>
+
+              <div className="min-w-0">
+                <Dialog.Title className="text-[15px] font-semibold text-text">{t.removeTitle}</Dialog.Title>
+                <Dialog.Description className="mt-1 text-[13px] leading-relaxed text-text-muted">
+                  {bookToRemove && t.removeDescription(bookToRemove.title)}
+                </Dialog.Description>
+              </div>
+
+              {removeErrorMessage && (
+                <div role="alert" className="flex w-full items-start gap-2 rounded-md bg-danger-bg px-3 py-2.5 text-start text-xs text-danger">
+                  <AlertCircle className="mt-px h-4 w-4 shrink-0" strokeWidth={2} />
+                  <span>{t.removeError}: {removeErrorMessage}</span>
+                </div>
+              )}
+
+              <div className="mt-1 flex w-full gap-2">
+                <Button variant="secondary" className="flex-1" onClick={closeRemoveDialog} disabled={removing}>
+                  {t.cancel}
+                </Button>
+                <Button
+                  variant="primary"
+                  className="flex-1 bg-danger text-white hover:bg-danger/90 active:bg-danger/90"
+                  onClick={handleRemoveBook}
+                  disabled={removing}
+                >
+                  {removing && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />}
+                  {removing ? t.removing : t.removeConfirm}
+                </Button>
+              </div>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root
+        open={uploadState !== 'idle'}
+        onOpenChange={open => {
+          if (!open && uploadState !== 'uploading') setUploadState('idle');
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+          <Dialog.Content
+            onEscapeKeyDown={e => {
+              if (uploadState === 'uploading') e.preventDefault();
+            }}
+            onPointerDownOutside={e => {
+              if (uploadState === 'uploading') e.preventDefault();
+            }}
+            className="fixed left-1/2 top-1/2 z-50 w-[340px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface p-6 shadow-e3 focus:outline-none"
+          >
+            <div className="flex flex-col items-center gap-4 text-center">
+              <div
+                className={cn(
+                  'flex h-12 w-12 items-center justify-center rounded-full',
+                  uploadState === 'done' && 'bg-success-bg text-success',
+                  uploadState === 'error' && 'bg-danger-bg text-danger',
+                  uploadState === 'uploading' && 'bg-accent-50 text-accent-600'
+                )}
+              >
+                {uploadState === 'done' && <CheckCircle2 className="h-6 w-6" strokeWidth={2} />}
+                {uploadState === 'error' && <AlertCircle className="h-6 w-6" strokeWidth={2} />}
+                {uploadState === 'uploading' && <Upload className="h-6 w-6" strokeWidth={2} />}
+              </div>
+
+              <div className="min-w-0">
+                <Dialog.Title className="text-[15px] font-semibold text-text">
+                  {uploadState === 'done' && t.uploadDone}
+                  {uploadState === 'error' && t.uploadError}
+                  {uploadState === 'uploading' && t.uploading}
+                </Dialog.Title>
+                <Dialog.Description className="mt-1 max-w-[260px] truncate text-xs text-text-muted">
+                  {uploadState === 'error' ? uploadErrorMessage : selectedFile?.name}
+                </Dialog.Description>
+              </div>
+
+              {uploadState === 'uploading' && (
+                <div className="w-full">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                    <div
+                      className="h-full rounded-full bg-accent-600 transition-[width] duration-150 ease-out"
+                      style={{ width: `${Math.min(progress, 100)}%` }}
+                    />
+                  </div>
+                  <p className="mt-2 text-xs tabular-nums text-text-faint">
+                    {Math.round(Math.min(progress, 100))}%
+                  </p>
+                </div>
+              )}
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </div>
+  );
+}
+
+// Book thumbnail (top of the page, cropped to a near-square, and a little
+// past its edges, where scans tend to have a white margin), falling back to the book icon when there's no thumbnail yet
+// (e.g. while the book is still processing) or the image fails to load.
+function BookCover({ url }: { url?: string }) {
+  const [failed, setFailed] = useState(false);
+  // Shown whole once loaded, faded in, rather than strip by strip; the tinted
+  // box pulses gently until then.
+  const loadedUrl = useLoadedImage(url);
+
+  useEffect(() => setFailed(false), [url]);
+
+  return (
+    <div className={cn(
+      'relative flex aspect-[10/9] items-center justify-center overflow-hidden bg-accent-50',
+      url && !failed && !loadedUrl && 'motion-safe:animate-pulse',
+    )}>
+      {url && !failed ? (
+        loadedUrl && <img
+          src={loadedUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="h-full w-full scale-[1.05] object-cover object-top transition-transform duration-300 group-hover:scale-[1.08] motion-safe:animate-[cover-in_220ms_ease_both]"
+        />
+      ) : (
+        <BookOpen
+          className="h-8 w-8 text-accent-500 transition-transform group-hover:scale-105"
+          strokeWidth={1.75}
+        />
+      )}
+    </div>
+  );
+}
+
+type Copy = (typeof COPY)[AppLang];
+
+
+// A book's options (removing it), behind a ⋯ button.
+function BookMenu({ t, onRemove, className }: { t: Copy; onRemove: () => void; className?: string }) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button
+          aria-label={t.bookOptions}
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:text-text focus-visible:outline-none data-[state=open]:text-text',
+            className,
+          )}
+        >
+          <MoreVertical className="h-4 w-4" strokeWidth={2} />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={6}
+          className="z-50 w-48 rounded-lg border border-border bg-surface p-1 shadow-e2"
+        >
+          <DropdownMenu.Item
+            onSelect={onRemove}
+            className="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2.5 text-[13.5px] text-danger outline-none transition-colors data-[highlighted]:bg-danger-bg"
+          >
+            <Trash2 className="h-4 w-4" strokeWidth={1.9} />
+            {t.removeBook}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}

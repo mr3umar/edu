@@ -11,6 +11,7 @@ import { StartTask } from '../../start/index.js';
 import { UpdateTask } from '../../update/index.js';
 import { Def, serviceName } from './def.js';
 import { CheckCompletion } from '../../helpers/index.js';
+import { decimalToArabicSpeech } from '../../pre-tts/impl.js';
 
 export const wordRegexWithPrefixAndXmlTag = /(?:\[word\s*|<word\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/word\]|<\/word>|\[\/word>|<\/word\])/g;
 export const labelRegexWithPrefixAndXmlTag = /(?:\[label\s*|<label\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/label\]|<\/label>|\[\/label>|<\/label\])/g;
@@ -44,6 +45,9 @@ export const createService = (
 ) =>
     createBaseService<Def>(serviceName, ["taskUid"], async (params, scope, errorout, warn) => {
         
+
+        console.log(`executeProcessTextStep`)
+
         const {task, taskGroup} = (await depends.getTask({uid: params.taskUid, include: ["taskGroup"]}, scope)).data
 
         const input = task.input as TextStepInput
@@ -189,6 +193,9 @@ export const createService = (
 
                 if(textToSay) {
 
+
+                        textToSay = decimalToArabicSpeech(textToSay); // should be here before tts-preparse convert ٠،٩٩٤٢ to فاصلة ٩٩٣٢
+                        
                         // const needNormalization = input.stepIndex !== 0 || lineI > 0
                         // const needNormalization = needsTextNormalization2(textToSay)
                         const needNormalization = input.stepIndex !== 0 || lineI > 0 && needsTextNormalization2(textToSay)

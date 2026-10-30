@@ -11,7 +11,8 @@ import { UpdateTask } from '../../update/index.js';
 import { Def, serviceName } from './def.js';
 import { TextStepInput, TextStepsInput, TextStepsOutput, ValidatePagePartAnalysisInput } from '../../../entities/Task.js';
 import { CheckCompletion } from '../../helpers/check-completion/index.js';
-import { CreateAssessment, ExecuteValidatePartAnalysis, GeminiSendText, GetConversation, GetPageAnalysis, UpdateConversation } from '../../../index.js';
+import { CreateAssessment, GeminiSendText, GetConversation, GetPageAnalysis, UpdateConversation } from '../../../index.js';
+import { ExecuteValidatePartAnalysis } from '../validate-page-part-analysis/index.js';
 // import { CreateConceptAssessment, CreateTermAssessment } from '../../../assessments/index.js';
 
 export const createService = (
@@ -77,6 +78,8 @@ export const createService = (
                 //                 partId: ""
                 //         }
                 // }
+
+                console.log(`continuationPlan: `, simpleAnswer.continuationPlan)
                     
                 const stepInput: TextStepInput = {
                         stepIndex: 0, 
@@ -128,11 +131,10 @@ export const createService = (
                                 let analysis = task?.output
                                 let part = analysis?.parts?.find((p: any) => p.id == simpleAnswer.continuationPlan!.partId)
                                 if (!part) {
-                                        throw new Error(`part ID ${simpleAnswer.continuationPlan.partId} not exist`)
+                                        console.warn(`part ID ${simpleAnswer.continuationPlan.partId} not exist`)
                                 }
 
-                                console.log(part.id, part.checked, `page-analysis-${pageUid}`)
-                                if(part.checked === false) {
+                                if(part?.checked === false) {
 
                                         const input: ValidatePagePartAnalysisInput = {
                                                 pageUid: pageUid!,
@@ -158,6 +160,7 @@ export const createService = (
                                 lang: simpleAnswer.lang as 'ar' | 'en',
                                 continuationPlan: {
                                         textToSay: simpleAnswer.textToSay,
+                                        strategy: simpleAnswer?.continuationPlan.strategy,
                                         visualType: simpleAnswer?.continuationPlan?.visiual
                                 }
                             }, scope)).data

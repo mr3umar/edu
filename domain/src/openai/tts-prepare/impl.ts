@@ -1,7 +1,7 @@
 import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
 import { Context } from '../../context.js';
 import { TextStepOutput, TextStepsInput, TTSPrepareInput } from '../../entities/Task.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { GetTask } from '../../tasks/get/index.js';
 import { Def, serviceName } from './def.js';
 import { PROMPT_NORMALIZE_TEXT } from '../../prompts/normalize-text.js';

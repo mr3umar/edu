@@ -7,6 +7,7 @@ export type Def = {
         status?: TaskE["data"]["status"], 
         input?: TaskE["data"]["input"], 
         output?: TaskE["data"]["output"], 
+        error?: TaskE["data"]["error"], 
     };
     Data: {
         succeed: boolean;

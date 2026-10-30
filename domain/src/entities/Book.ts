@@ -1,5 +1,5 @@
 import { ItemPK, MetaData } from '@dija/taj-data-services';
-import { HOST, UID_SCHEMA } from '../config.js';
+import { UID_SCHEMA } from '../config.js';
 import { mapPage, PageE, PageM } from './Page.js';
 import { mapSection, SectionE, SectionM } from './Section.js';
 
@@ -57,10 +57,10 @@ export const STATUS_PORTION = {
     extracting: 50,
     analyzing: 10,
 }
-export const mapBook = (item: BookE) => {
+export const mapBook = (item: BookE, host: string) => {
 
     const sections = (item.childs?.sections ?? []).map(mapSection)
-    const pages = (item.childs?.pages ?? []).map(mapPage).sort((a, b) => a.index - b.index)
+    const pages = (item.childs?.pages ?? []).map(p => mapPage(p, host)).sort((a, b) => a.index - b.index)
 
     let statusProgress = STATUS_PORTION.uploading
     let status: BookM["status"] = 'parsing'
@@ -97,7 +97,7 @@ export const mapBook = (item: BookE) => {
         userUid: UID_SCHEMA.users.toUid(item.links.user),
         sections,
         pages,
-        thumbnailUrl: `${HOST}/book/${uid}/thumbnail/md`,
+        thumbnailUrl: `${host}/book/${uid}/thumbnail/md`,
         pdfUploadUid: item.links?.pdf ? item.links?.pdf.id : undefined,
 
         status,

@@ -7,6 +7,8 @@ import { Def, serviceName } from './def.js';
 import { ListUserKnowledgeAssessments } from '../../assessments/index.js';
 import { GetKnowledge } from '../get/index.js';
 import { notEmpty } from '../../functions/not-empty.js';
+import { isServiceError } from '../../types.js';
+import { ListBooks } from '../../books/index.js';
 
 export const createService = (
     context: {
@@ -19,6 +21,7 @@ export const createService = (
         };
         listUserKnowledgeAssessments: Service<ListUserKnowledgeAssessments>;
                 getKnowledge: Service<GetKnowledge>;
+                        listBooks: Service<ListBooks>;
     },
 ) =>
     createBaseService<Def>(serviceName, ["userUid"], async (params, scope, errorout, warn) => {
@@ -43,13 +46,27 @@ export const createService = (
           ];
         
 
-        const knowledgeUids = [...new Set(learnedUnique.map(l => l.knowledgeUid))]
+        const books = (await depends.listBooks({
+            userUid: params.userUid
+        }, scope)).data.items;
+        
+        const knowledgeUids = books.map(b => b.uid)
 
-        const knowledges = await Promise.all(
+        const knowledges = (await Promise.all(
             knowledgeUids.map(async uid => {
-                return (await depends.getKnowledge({uid}, scope)).data.item
+                try {
+                    return (await depends.getKnowledge({uid}, scope)).data.item
+                }
+                catch(err: any) {
+                    if(isServiceError<GetKnowledge>(err) && err.result.error?.code == "NotFound") {
+                        return
+                    }
+                    throw err
+                }
             })
-        )
+        )).filter(notEmpty)
+        
+        
         const topics = knowledges.map(k => k.topics).flat()
 
 
@@ -109,11 +126,11 @@ export const createService = (
 
         const groups = params.groupBy === "topic"
             ? Object.values(
-                itemsWithDates.reduce<Record<string, {
+                items.reduce<Record<string, {
                     subjectKey: string;
                     topicUid?: string;
                     count: number;
-                }>>((acc, { item }) => {
+                }>>((acc, item) => {
                     const key = `${item.subjectKey}:${item.topicId ?? ""}`;
 
                     if (!acc[key]) {

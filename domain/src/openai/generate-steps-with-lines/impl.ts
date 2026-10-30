@@ -8,12 +8,12 @@ import { JsonLineSplitter } from '../../functions/json-splitter.js';
 import { calculateEstimatedToken } from '../../functions/others.js';
 import { calculateCost } from '../../functions/pricing.js';
 import { CompactForTextSteps } from '../../conversations/compact-for-text-steps/index.js';
-import { BOARD_INSTRUCTIONS, PROMPT_LONG_DIV, PROMPT_USER_INFO, TEACH_PLAN_KNOWLEDGE, TEACH_PLAN_SOURCE_OF_TRUTH, TEACHING_PLAN } from '../../prompts/teaching-plan-4 - lines.js';
+import { BOARD_INSTRUCTIONS, PROMPT_LONG_DIV, PROMPT_USER_INFO, TEACH_PLAN_KNOWLEDGE, TEACH_PLAN_SOURCE_OF_TRUTH, TEACHING_PLAN, TEACHING_STRATEGIES } from '../../prompts/teaching-plan-4 - lines.js';
 import { AgentLines } from '../../server/types.js';
 import { GetTask } from '../../tasks/get/index.js';
 import { OnTextStepChunk } from '../../tasks/index.js';
 import { CallTool } from '../../tools/call/index.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { DocumentOptionsSchema, DocumentTeachingWithLinesSchema } from '../schemas.js';
 import { Def, serviceName } from './def.js';
 
@@ -27,6 +27,13 @@ interface PendingToolCall {
     name: string;
     argsBuffer: string;
 }
+
+
+// TODO: should be on redis:
+const convs: {[key: string]: {
+    last: string;
+    lastResponseId: string;
+}} = {}
 
 export const createService = (
     context: {
@@ -52,7 +59,19 @@ export const createService = (
 
     const input = task.input as TextStepsInput
 
-    const messages = (await depends.compactForTextSteps({ conversationUid: taskGroup?.conversationUid! }, scope)).data.messages
+    let messages = (await depends.compactForTextSteps({ conversationUid: taskGroup?.conversationUid! }, scope)).data.messages
+
+    if(convs[taskGroup!.conversationUid!]) {
+
+        messages = messages.filter(m => 
+            m.addedAt > convs[taskGroup!.conversationUid!].last &&
+            (
+                m.type != "assistant" //|| m.stepsCount! > 1
+            )
+        )
+
+        // console.log(`Messages after shortlisted: `, messages, convs[taskGroup!.conversationUid!])
+    }
 
     const openai = await context.getOpenaiSession(scope)
 
@@ -153,6 +172,16 @@ export const createService = (
         })
     }
 
+    if(params.continuationPlan?.strategy) {
+
+        inputItems.push({
+            role: 'developer',
+            content: TEACHING_STRATEGIES[params.continuationPlan?.strategy]
+        })
+
+        console.log(`strategy prompt:`, TEACHING_STRATEGIES[params.continuationPlan?.strategy])
+    }
+
     // const pageViewed = messages.find(m => m.type == "page-image") !== undefined
     // 🔧 Executes a fully-assembled tool call via depends.callTool and
     // returns the string result that gets fed back as a `function_call_output`.
@@ -221,6 +250,7 @@ export const createService = (
 
     try {
         const model = "gpt-5.6-luna"
+        const priority = true
 
         const responseStream = await openai.responses.create({
             model,
@@ -232,7 +262,8 @@ export const createService = (
                     ? zodTextFormat(DocumentOptionsSchema, 'options_payload')
                     : zodTextFormat(DocumentTeachingWithLinesSchema(generateTitle, includesAssessment, dir, params.continuationPlan?.visualType ?? 'general'), 'teaching_payload'),
             },
-            // service_tier: 'priority',
+            service_tier: priority ? 'priority' : 'default',
+            previous_response_id: convs[taskGroup!.conversationUid!]?.lastResponseId,
         }, {
             signal: activeAbortController.signal
         });
@@ -251,6 +282,13 @@ export const createService = (
             }
 
             switch (event.type) {
+                case "response.created":
+
+                    convs[taskGroup!.conversationUid!] = {
+                        lastResponseId: event.response.id,
+                        last: new Date().toISOString()
+                    }
+                    break;
                 case "response.output_text.delta": {
                     fullAssistantResponse += event.delta;
                     splitter.push(event.delta);
@@ -306,7 +344,7 @@ export const createService = (
             splitter.end()
         }
 
-        await recordUsage(model, usage, 'teaching', depends.createUsage, scope)
+        await recordUsage(model, usage, true, 'teaching', depends.createUsage, scope)
 
         // If the model requested tool calls, execute them and continue.
         if (pendingToolCalls.size > 0) {
@@ -372,7 +410,7 @@ export const createService = (
             }
 
             const tokensCount = toTokensCount(toolUsage)
-            const cost = calculateCost(toolModel, tokensCount)
+            const cost = calculateCost(toolModel, tokensCount, priority)
             console.log(`[tool cost] Input tokens: ${tokensCount.input} costs: ${cost.input}, Cached Input tokens: ${tokensCount.cachedInput} costs: ${cost.cachedInput}, output: ${tokensCount.output} includes reasoning tokens (${toolUsage?.output_tokens_details?.reasoning_tokens ?? 0}) costs: ${cost.output}. model: ${toolModel}. Details: ${JSON.stringify(toolUsage)}`)
 
             if (followUpText) {
@@ -527,17 +565,20 @@ export function extensionFor(mime: string): string {
     // ── usage helpers ────────────────────────────────────────────────────────
 
     function toTokensCount(u: OpenAI.Responses.ResponseUsage | undefined) {
+        const cachedInput = u?.input_tokens_details?.cached_tokens ?? 0;
+        const totalInput = u?.input_tokens ?? 0;
+    
         return {
-            input: u?.input_tokens ?? 0,
-            cachedInput: u?.input_tokens_details?.cached_tokens ?? 0,
+            input: totalInput - cachedInput, // uncached input only
+            cachedInput,
             output: u?.output_tokens ?? 0,
-        }
+        };
     }
 
-    export async function recordUsage(model: string, u: OpenAI.Responses.ResponseUsage | undefined, taskName: string, createUsage: Service<CreateUsage>, scope: any) {
+    export async function recordUsage(model: string, u: OpenAI.Responses.ResponseUsage | undefined, priority: boolean, taskName: string, createUsage: Service<CreateUsage>, scope: any) {
         const tokensCount = toTokensCount(u)
         const reasoningTokens = u?.output_tokens_details?.reasoning_tokens ?? 0
-        const cost = calculateCost(model, tokensCount)
+        const cost = calculateCost(model, tokensCount, priority)
 
         await createUsage({
             task: "teaching",

@@ -40,6 +40,7 @@
     "jsonwebtoken": "^9.0.3",
     "mupdf": "^1.28.1",
     "ocr-space-api-wrapper": "^2.4.9",
+    "onnxruntime-common": "1.23.2",
     "openai": "^6.42.0",
     "pdf-lib": "^1.17.1",
     "pdf2json": "^4.0.3",
@@ -56,8 +57,8 @@
     "taj-data-server": "*",
     "taj-data-services": "*",
     "to-words": "^7.1.0",
+    "undici": "^8.12.3",
     "wav": "^1.0.2",
-    "ws": "^8.21.0",
-    "onnxruntime-common": "1.23.2"
+    "ws": "^8.21.0"
   }
 }

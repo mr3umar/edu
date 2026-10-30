@@ -46,11 +46,11 @@ export const createService = (
 
         const parentPk  = UID_SCHEMA.knowledgeAssessments.generate().pk
         parentPk.pid    = params.userUid
-        parentPk.id     = concept.subjectKey
+        parentPk.id     = knowldgeUid
+        // parentPk.id     = concept.subjectKey
 
         const {pk, uid} = UID_SCHEMA.assessmentItems.generate(parentPk)
 
-        console.log(pk, ">>>>")
         console.log(`creating a new assessment item uid: ${uid}`)
         
         await depends.tajData.createItem(

@@ -2,7 +2,7 @@ import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { Context } from '../../context.js';
 import { TTSPrepareInput, ValidateBoardInput } from '../../entities/Task.js';
 import { calculateCost } from '../../functions/pricing.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { GetTask } from '../../tasks/get/index.js';
 import { Def, serviceName } from './def.js';
 import { z } from 'zod';
@@ -102,7 +102,6 @@ export const createService = (
             throw new Error('OpenAI successfully evaluated the step but returned an empty content string.');
         }
 
-        console.log(`>>>>>`, jsonText)
         // Parse string text output back into a true JavaScript data block
         const data = JSON.parse(jsonText);
 

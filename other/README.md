@@ -10,7 +10,6 @@ cd ./web
 docker run -it \
   --name claude-dev \
   --network=bridge \
-  --cap-drop=ALL \
   --security-opt=no-new-privileges \
   -v "$PWD:/workspace" \
   -v claude-config:/root/.claude \
@@ -19,6 +18,21 @@ docker run -it \
 
 
 docker start -ai claude-dev
+
+
+docker run -it \
+  --name claude-dev-v2 \
+  --network=bridge \
+  --security-opt=no-new-privileges \
+  -v "$PWD:/workspace" \
+  -v claude-config:/home/claude/.claude \
+  -w /workspace \
+  --user claude \
+  claude-dev
+
+npm ci
+npm run android -w @edu-ai/mobile
+npm run android -w @edu-ai/mobile -- --variant release
 
 
 ##  Cost optimization:

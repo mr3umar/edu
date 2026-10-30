@@ -13,3 +13,4 @@ export * from './update/index.js';
 export * from './update-my-info/index.js';
 export * from './list/index.js';
 export * from './create-profile/index.js';
+export * from './get-balance/index.js';

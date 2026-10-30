@@ -3,7 +3,7 @@ import { zodResponseFormat } from 'openai/helpers/zod.js';
 import { Context } from '../../context.js';
 import { calculateCost } from '../../functions/pricing.js';
 import { GetTask } from '../../tasks/get/index.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { Def, serviceName } from './def.js';
 import { MatchKnowledgeSchema } from './schema.js';
 
@@ -109,8 +109,6 @@ export const createService = (
             throw new Error('OpenAI successfully evaluated the step but returned an empty content string.');
         }
 
-        console.log(params.existingKnowledge, ">>>>1")
-        console.log(jsonText, ">>>>")
         // Parse string text output back into a true JavaScript data block
         const data = JSON.parse(jsonText);
 

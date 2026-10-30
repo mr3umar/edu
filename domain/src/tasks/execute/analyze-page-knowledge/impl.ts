@@ -158,6 +158,7 @@ export const createService = (
                             id: term.id,
                             name: term.name,
                             description: term.description,
+                            importance: term.importance,
                             pageIndexes: [pageIndex],
                         }, scope)
                     }

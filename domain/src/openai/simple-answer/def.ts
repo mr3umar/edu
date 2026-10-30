@@ -12,6 +12,7 @@ export type Def = {
         lang: string;
         partId?: string;
         continuationPlan?: {
+            strategy: 'quick-discovery' | 'teach-and-test' | 'step-by-step';
             partId?: string;
             visiual?: 'general' | 'math.longDivision';
         },

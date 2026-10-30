@@ -17,23 +17,24 @@ const KnowledgeItemSchema = z.object({
 
   subjectKey: z.enum(SUBJECTS.map(s => s.key)).describe("The main subject of this knowledge item."),
   topicId: z.string().describe("The id of topic where this item belong to."),
-
-//   category: z.enum([
-//         "grammar",
-//         "communication_skill",
-//         "reading_comprehension",
-//         "subject_knowledge",
-//       ]).describe("The type of learning objective represented by this concept."),
-
-  type: z.enum([
-        "term",
-        "concept",
-        "formula",
-        "rule",
-        "skill",
-      ]).describe("The type of knowledge item."),
-
-//   dependsOn: z.array(z.string()).describe(
+  
+  //   category: z.enum([
+    //         "grammar",
+    //         "communication_skill",
+    //         "reading_comprehension",
+    //         "subject_knowledge",
+    //       ]).describe("The type of learning objective represented by this concept."),
+    
+    type: z.enum([
+      "term",
+      "concept",
+      "formula",
+      "rule",
+      "skill",
+    ]).describe("The type of knowledge item."),
+    
+    importance: z.enum(["core", 'important', 'supporting', 'incidental']).describe("evaluate its importance in the context of the entire lesson, not merely its type, mention count, or general importance in the real world."),
+    //   dependsOn: z.array(z.string()).describe(
 //     "Keys of other concepts in this response that are genuine prerequisites " +
 //     "for understanding this concept. Include only essential prerequisites " +
 //     "represented in the concepts array. Do not include merely related concepts " +

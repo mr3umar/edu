@@ -4,9 +4,12 @@ import { DATA_SCHEMA, UID_SCHEMA } from '../../config.js';
 import { Def, serviceName } from './def.js';
 import { BookE, mapBook } from '../../entities/Book.js';
 import { mapUpload, UploadE } from '../../entities/Upload.js';
+import { Context } from '../../context.js';
 
 export const createService = (
-    context: {},
+    context: {
+        getHost: Context.getHost
+    },
     depends: {
         tajData: {
             getItem: Service<GetItem>;
@@ -26,7 +29,10 @@ export const createService = (
 
         const item = getRes.data!.item as unknown as UploadE;
                 
+
+        const host = await context.getHost(scope)
+
         return {
-            item: mapUpload(item),
+            item: mapUpload(item, host),
         };
     });

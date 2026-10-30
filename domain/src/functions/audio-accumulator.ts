@@ -4,8 +4,8 @@ export class AudioStreamAccumulator {
       
         private chunks: Buffer[] = [];
         private accumulatedBytes = 0;
-        private dataHandler?: (buffer: Buffer) => void;
-        private endHandler?: () => void;
+        private dataHandler?: (buffer: Buffer) => Promise<void>;
+        private endHandler?: () => Promise<void>;
       
         constructor(
           private readonly sampleRate: number,
@@ -25,14 +25,14 @@ export class AudioStreamAccumulator {
           }
         }
       
-        onData(handler: (buffer: Buffer) => void): void {
+        onData(handler: (buffer: Buffer) => Promise<void>): void {
           this.dataHandler = handler;
         }
-        onEnd(handler: () => void): void {
+        onEnd(handler: () => Promise<void>): void {
           this.endHandler = handler;
         }
       
-        write(chunk: Buffer): void {
+        async write(chunk: Buffer): Promise<void> {
           if (chunk.length === 0) return;
       
           this.chunks.push(chunk);
@@ -40,17 +40,17 @@ export class AudioStreamAccumulator {
       
           while (this.accumulatedBytes >= this.accumulationBytes) {
             const buffer = this.takeBytes(this.accumulationBytes);
-            this.dataHandler?.(buffer);
+            await this.dataHandler?.(buffer);
           }
         }
       
-        end(): void {
+        async end(): Promise<void> {
           if (this.accumulatedBytes > 0) {
             const buffer = this.takeBytes(this.accumulatedBytes);
-            this.dataHandler?.(buffer);
+            await this.dataHandler?.(buffer);
           }
 
-          this.endHandler?.()
+          await this.endHandler?.()
       
           this.chunks = [];
           this.accumulatedBytes = 0;

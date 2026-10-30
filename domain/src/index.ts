@@ -10,10 +10,16 @@ import * as conversations from './conversations/index.js';
 import * as messages from './messages/index.js';
 import * as taskGroups from './task-groups/index.js';
 import * as tasks from './tasks/index.js';
-import * as usage from './usage/index.js';
+import * as usageEntries from './usage-entries/index.js';
+import * as usageDailySummaries from './usage-daily-summaries/index.js';
 import * as knowldge from './knowledge/index.js';
 import * as assessments from './assessments/index.js';
 import * as targets from './targets/index.js';
+import * as subjects from './subjects/index.js';
+import * as practices from './practices/index.js';
+import * as flashcards from './flashcards/index.js';
+import * as quizzes from './quizzes/index.js';
+import * as subscriptions from './subscriptions/index.js';
 import * as openai from './openai/index.js';
 import * as grok from './grok/index.js';
 import * as gemini from './gemini/index.js';
@@ -29,11 +35,17 @@ export * from './sections/index.js'
 export * from './conversations/index.js'
 export * from './messages/index.js'
 export * from './task-groups/index.js'
-export * from './tasks/index.js'
-export * from './usage/index.js'
+export * from './usage-entries/index.js'
+export * from './usage-entries/index.js'
+export * from './usage-daily-summaries/index.js'
 export * from './knowledge/index.js'
 export * from './assessments/index.js'
 export * from './targets/index.js'
+export * from './subjects/index.js'
+export * from './practices/index.js'
+export * from './flashcards/index.js'
+export * from './quizzes/index.js'
+export * from './subscriptions/index.js'
 export * from './openai/index.js'
 export * from './grok/index.js'
 export * from './gemini/index.js'
@@ -58,11 +70,17 @@ export const servicesLib = {
         ...messages,
         ...taskGroups,
         ...tasks,
-        ...usage,
+        ...usageEntries,
+        ...usageDailySummaries,
         ...knowldge,
         ...assessments,
         ...targets,
+        ...subjects,
         ...openai,
         ...grok,
         ...gemini,
+        ...practices,
+        ...flashcards,
+        ...quizzes,
+        ...subscriptions,
 }

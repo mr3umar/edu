@@ -8,6 +8,7 @@ export type Def = {
         lang?: 'ar' | 'en'
         continuationPlan?: {
             textToSay: string;
+            strategy: 'quick-discovery' | 'teach-and-test' | 'step-by-step';
             visualType?: 'general' | 'math.longDivision';
         }
         // instructions?: string, 

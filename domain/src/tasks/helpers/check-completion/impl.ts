@@ -35,6 +35,9 @@ export const createService = (
 ) =>
     createBaseService<Def>(serviceName, ["taskUid"], async (params, scope, errorout, warn) => {
         
+
+        console.log(`checkCompletion`)
+
         const {task, taskGroup} = (await depends.getTask({uid: params.taskUid, include: ["taskGroup"]}, scope)).data
         const paths = findTaskPath(task, taskGroup?.tasks!)
         const pendingTasks = taskGroup!.tasks.filter(t => t.status != "completed" && t.status != "canceled")

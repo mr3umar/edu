@@ -1,5 +1,5 @@
 import { ItemPK, MetaData } from '@dija/taj-data-services';
-import { HOST, UID_SCHEMA } from '../config.js';
+import { UID_SCHEMA } from '../config.js';
 
 export type SectionE = {
     pk: ItemPK;

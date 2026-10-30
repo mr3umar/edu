@@ -1,11 +1,12 @@
 import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
-import { CreateItem, GetItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
+import { CreateItem, GetItem, GetLinkedItems, GetLinks, Lock } from '@dija/taj-data-services';
 import { Context } from '../../context.js';
 import { extensionFor, loadImageBytes } from '../generate-steps-with-lines/impl.js';
 import { Def, serviceName } from './def.js';
 import { toFile } from 'openai';
 import { DATA_SCHEMA } from '../../config.js';
 import { isServiceError } from '../../types.js';
+import { Deferred } from '../../common/functions/deferred.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Image upload helpers (Files API)
@@ -22,10 +23,13 @@ The in-memory cache could outlive the file. If a server process runs longer than
 
 const IMAGE_FILE_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
+const defers: {[key: string]: Deferred<{fileId: string}>} = {}
+
 export const createService = (
     context: {
 
                 getOpenaiSession: Context.getOpenaiSession
+                cacheRepo: Context.CacheRepo
     },
     depends: {
         tajData: {
@@ -36,50 +40,81 @@ export const createService = (
 ) =>
     createBaseService<Def>(serviceName, ["cacheKey", "base64"], async (params, scope, errorout, warn) => {
         
-        const cache = await depends.tajData.getItem({
-            pk: {
-                cid: DATA_SCHEMA.collections.openaiUploads,
-                id: params.cacheKey
-            }
-        }, scope)
-        .then(res => res.data.item)
-        .catch(err => {
-            if(isServiceError<GetItem>(err) && err.result.error?.code == "NotFound") {
-                return
-            }
-            throw err
-        })
+        const getCacheKey = `openai-upload-${params.cacheKey}`
 
-        const expirseAt = new Date()
-        expirseAt.setTime(expirseAt.getTime() + IMAGE_FILE_TTL_SECONDS)
-
-        if(cache?.meta.createdAt && cache?.meta.createdAt < expirseAt.toISOString()) {
-            return {
-                fileId: cache?.data.fileId
-            }
+        if(defers[params.cacheKey]) {
+            return defers[params.cacheKey].promise
         }
+
+        defers[params.cacheKey] = new Deferred()
+
+        try {
+            const cache = await depends.tajData.getItem({
+                pk: {
+                    cid: DATA_SCHEMA.collections.openaiUploads,
+                    id: params.cacheKey
+                }
+            }, {
+                ...scope,
+                cache: {
+                        key: getCacheKey,
+                        ttl: 1000 * 60 * 10,
+                },
+            })
+            .then(res => res.data.item)
+            .catch(err => {
+                if(isServiceError<GetItem>(err) && err.result.error?.code == "NotFound") {
+                    return
+                }
+                throw err
+            })
     
-        console.log(`Uploading image to openai ${params.cacheKey}`)
+            const expirseAt = new Date(cache?.meta.createdAt!)
+            expirseAt.setTime(expirseAt.getTime() + IMAGE_FILE_TTL_SECONDS)
     
-        const { bytes, mime } = await loadImageBytes(params.base64);
-        const openai = await context.getOpenaiSession(scope)
-        const file = await openai.files.create({
-            file: await toFile(bytes, `${params.cacheKey}.${extensionFor(mime)}`, { type: mime }),
-            purpose: "vision",
-            expires_after: { anchor: "created_at", seconds: IMAGE_FILE_TTL_SECONDS },
-        });
-    
-        await depends.tajData.createItem({
-            pk: {
-                cid: DATA_SCHEMA.collections.openaiUploads,
-                id: params.cacheKey
-            },
-            data: {
-                fileId: file.id
+            if(expirseAt > new Date()) {
+
+                const data = {
+                    fileId: cache?.data.fileId
+                    
+                }
+                defers[params.cacheKey].resolve(data)
+                return data
             }
-        }, scope)
         
-        return {
-            fileId: file.id,
-        };
+            console.log(`Uploading image to openai ${params.cacheKey}`)
+        
+            const { bytes, mime } = await loadImageBytes(params.base64);
+            const openai = await context.getOpenaiSession(scope)
+            const file = await openai.files.create({
+                file: await toFile(bytes, `${params.cacheKey}.${extensionFor(mime)}`, { type: mime }),
+                purpose: "vision",
+                expires_after: { anchor: "created_at", seconds: IMAGE_FILE_TTL_SECONDS },
+            });
+        
+            await depends.tajData.createItem({
+                pk: {
+                    cid: DATA_SCHEMA.collections.openaiUploads,
+                    id: params.cacheKey
+                },
+                data: {
+                    fileId: file.id
+                }
+            }, scope)
+    
+            await context.cacheRepo.delete(scope, getCacheKey)
+    
+            const data = {
+                fileId: file.id,
+                
+            }
+            defers[params.cacheKey].resolve(data)
+            
+            return data;
+        }
+        catch(err: any) {
+            defers[params.cacheKey].reject(err)
+
+            throw err
+        }
     });

@@ -2,7 +2,7 @@ import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { Context } from '../../context.js';
 import { TTSPrepareInput, ValidateBoardInput } from '../../entities/Task.js';
 import { calculateCost } from '../../functions/pricing.js';
-import { CreateUsage } from '../../usage/create/index.js';
+import { CreateUsage } from '../../usage-entries/create/index.js';
 import { GetTask } from '../../tasks/get/index.js';
 import { Def, serviceName } from './def.js';
 import { z } from 'zod';
@@ -45,6 +45,12 @@ Analyze the current textbook page and extract its explicitly taught learning con
 - Use unique keys, preserve the meaning intended by the textbook, distinguish concepts from terms, and avoid duplicating explanations across them.
 - Do not invent information or make unsupported grammatical claims. Prefer omitting uncertain or incidental items over extracting content that is not a meaningful learning target.
 - Do not create a concept merely to group related terms or describe their shared use. A collection of vocabulary items or expressions is not itself a concept. Extract a concept only when the textbook explicitly explains or teaches a distinct rule, principle, or idea beyond the meanings and uses of the individual terms.
+- Classify each knowledge item's importance as:
+core: a primary learning target or central subject of the lesson.
+important: necessary for understanding a core topic or an explicitly taught supporting idea.
+supporting: useful context but not a learning target.
+incidental: a passing mention without meaningful instructional value.
+
 `
 
     ;

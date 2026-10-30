@@ -9,6 +9,7 @@ export type KnowledgeItemE = {
         type: KnowledgeItemType;
         name: string;
         description: string;
+        importance: 'core' | 'important' | 'supporting' | 'incidental';
         translated?: {
             [key: string]: {
                 name: string;

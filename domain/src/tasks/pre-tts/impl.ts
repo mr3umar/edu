@@ -65,8 +65,6 @@ export const createService = (
                 let cc = text
                 cc = removeTashkeel(cc)
 
-                text = decimalToArabicSpeech(text);
-
                 if (localeCode) {
                         const toWords = new ToWords({
                                 localeCode
@@ -108,6 +106,7 @@ export const createService = (
                 }
 
                 text = replaceStandaloneArabicLetters(text)
+                text = normalizeMathSymbols(text)
 
                 const output: PreTTSOutput = {
                         text,
@@ -151,6 +150,7 @@ export const createService = (
                 // و: "واو", // used normal as stonelone letter
                 ي: "ياء",
                 '÷': "مقسوم على",
+                '±': "موجب سالب",
               };
               
               export function replaceStandaloneArabicLetters(text: string): string {
@@ -158,6 +158,18 @@ export const createService = (
                   /(^|[^\p{L}\p{M}])([\u0621-\u064A])(?=$|[^\p{L}\p{M}])/gu,
                   (match, prefix: string, letter: string) =>
                     prefix + (arabicLetterNames[letter] ?? letter),
+                );
+              }
+
+              const mathSymbolReplacements: [string, string][] = [
+                ['÷', "مقسوم على"],
+                ['±', "موجب سالب"],
+              ]
+              export function normalizeMathSymbols(text: string): string {
+                return mathSymbolReplacements.reduce(
+                  (result, [symbol, replacement]) =>
+                    result.replaceAll(symbol, replacement),
+                  text
                 );
               }
 
@@ -175,7 +187,7 @@ export const createService = (
                 "٩": "تسعة",
               };
 
-              function decimalToArabicSpeech(text: string): string {
+              export function decimalToArabicSpeech(text: string): string {
                 return text.replace(
                   /([٠-٩]+)[.,،٫]([٠-٩]+)/g,
                   (_, integer: string, fraction: string) =>
