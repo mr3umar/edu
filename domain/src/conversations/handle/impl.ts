@@ -1,4 +1,4 @@
-import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
+import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
 import { GetBook } from '../../books/index.js';
 import { Deferred } from '../../common/functions/deferred.js';
@@ -6,24 +6,24 @@ import { Context } from '../../context.js';
 import { MessageE } from '../../entities/Message.js';
 import { PageAnalysisM } from '../../entities/PageAnalysis.js';
 import { TextStepsInput, ValidatePagePartAnalysisInput } from '../../entities/Task.js';
-import { streamAudioToOpenAI, STTMessage } from '../../functions/openai/stt-openai.js';
+import { streamAudioToOpenAI } from '../../functions/openai/stt-openai.js';
 import { hasLettersOrNumbers } from '../../functions/others.js';
 // import { CreateMessage } from '../../messages/index.js';
-import { GetPageAnalysis } from '../../pages/index.js';
-import { AnalyzePage } from '../../pages/index.js';
+import { OpenaiSendText, OpenaiUploadFile } from '../../openai/index.js';
+import { AnalyzePage, GetPageAnalysis } from '../../pages/index.js';
 import { CancelCoversationTaskGroups, CreateTaskGroup, ListCoversationTaskGroups, PauseCoversationTaskGroups, ResumeCoversationTaskGroups } from '../../task-groups/index.js';
 import { CreateTask } from '../../tasks/create/index.js';
-import { OpenaiSendText, openaiUploadFile, OpenaiUploadFile } from '../../openai/index.js';
 import { StartTask } from '../../tasks/start/index.js';
 import { CreateConversation } from '../create/index.js';
 import { UpdateConversation } from '../update/index.js';
 import { Def, serviceName } from './def.js';
 // import { SpeakerVerifier } from '../../functions/speaker-verify.js';
-import { SpeakerVerifier } from '../../functions/speaker-verify-2.js';
-import { AudioStreamAccumulator } from '../../functions/audio-accumulator.js';
-import { appendPcmToWav, readWavToPcm } from '../../functions/save-audio.js';
-import { removeSilence } from '../../functions/remove-silence.js';
 import { STT_MODE } from '../../config.js';
+import { AudioStreamAccumulator } from '../../functions/audio-accumulator.js';
+import { detectLanguage } from '../../functions/detect-lang.js';
+import { removeSilence } from '../../functions/remove-silence.js';
+import { appendPcmToWav, readWavToPcm } from '../../functions/save-audio.js';
+import { SpeakerVerifier } from '../../functions/speaker-verify-2.js';
 import { ExecuteValidatePartAnalysis } from '../../tasks/execute/validate-page-part-analysis/index.js';
 
 const endedNotRecivedTimeoutByConvUid: { [key: string]: any } = {}
@@ -49,6 +49,9 @@ let loadedPages: {
                 analysisNotFoundSince?: string
         }
 } = {}
+
+
+const ACCUMULATOR_ENABLED = false
 
 export const createService = (
         context: {
@@ -191,13 +194,19 @@ export const createService = (
                                         //         userText: msg.data.content,
                                         //         instructions,
                                         // }, scope)
+
+                                        const userText = (prevTaskInput?.userText ?? '') + ' ' + text
                                         const input: TextStepsInput = {
+                                                lang: detectLanguage(userText) ?? params.language,
                                                 bookUid: ps.bookUid,
                                                 pageIndex: ps.pageIndex,
                                                 stepUid: ps.stepId,
                                                 userReqType: 'audio',
-                                                userText: (prevTaskInput?.userText ?? '') + ' ' + text,
+                                                userText,
                                                 instructions,
+                                                knowledgeItemUid: params.knowledgeItemUid,
+                                                flashcardUid: params.flashcardUid,
+                                                quizQuestionUid: params.quizQuestionUid,
                                         }
                                         const taskRes = (await depends.createTask({
                                                 taskGroupUid,
@@ -209,7 +218,8 @@ export const createService = (
                                                 taskUid: taskRes.uid
                                         }, scope)
                                 }
-                                const stt = await streamAudioToOpenAI(true, {
+                                const commitMode = params.recordingType == 'record' ? 'none' : 'first-chunk'
+                                const stt = await streamAudioToOpenAI(commitMode, {
                                         onMessage: async (msg) => {
 
                                                 const audioObj = sttConvUid[params.conversationUid]
@@ -356,6 +366,9 @@ export const createService = (
                                                         userText: "",
                                                         userAudioChunks: audioObj.bufferForRef.map(buf => buf.toString('base64')),
                                                         instructions,
+                                                        knowledgeItemUid: params.knowledgeItemUid,
+                                                        flashcardUid: params.flashcardUid,
+                                                        quizQuestionUid: params.quizQuestionUid,
                                                 }
                                                 const taskRes = (await depends.createTask({
                                                         taskGroupUid,
@@ -391,8 +404,13 @@ export const createService = (
                                 audioObj.bufferForRef = []
                         }
 
-                        await stt.write(Buffer.from(params.data!, 'base64'))
-                        // accumulator.write(Buffer.from(params.data!, 'base64'))
+                        if(ACCUMULATOR_ENABLED) {
+                                if(sttConvUid[params.conversationUid].params.recordingType != "record")
+                                     accumulator.write(Buffer.from(params.data!, 'base64'))
+                        }
+                        else {
+                                await stt.write(Buffer.from(params.data!, 'base64'))
+                        }
 
 
                         console.log(`avgIsSpeech: ${params.avgIsSpeech}, loudnessDbfs: ${params.loudnessDbfs}`)
@@ -401,34 +419,51 @@ export const createService = (
                                 //         clearTimeout(endedNotRecivedTimeoutByConvUid[params.conversationUid])
                                 //         endedNotRecivedTimeoutByConvUid[params.conversationUid] = undefined
                                 // }
-                                stt.end()
+
+                                if(ACCUMULATOR_ENABLED) {
+                                        void accumulator.end()
+                                        .catch(err => {
+                                                console.error(`Cannot ends accumulator. error: ${err.message}. Stack: ${err.stack}`)
+                                        })
+                                }
+                                else {
+                                        stt.end()
+                                }
 
                                 console.log(`[onEnd] called, ${params.ended}`)
-                                // void accumulator.end()
-                                // .catch(err => {
-                                //         console.error(`Cannot ends accumulator. error: ${err.message}. Stack: ${err.stack}`)
-                                // })
                         }
 
-                        clearTimeout(endedNotRecivedTimeoutByConvUid[params.conversationUid])
+                        if(endedNotRecivedTimeoutByConvUid[params.conversationUid])
+                                clearTimeout(endedNotRecivedTimeoutByConvUid[params.conversationUid])
+                        // this should be reviewed, accumulator should push each chunk, not wait.
+                        // if(ACCUMULATOR_ENABLED) {
+                        //         if(audioObj.accumulateTimeout) {
+                        //                 clearTimeout(audioObj.accumulateTimeout)
+                        //         }
+                        // }
+
                         if (params.ended) {
                                 // I would not run verify() independently on every tiny buffer. Accumulate around 2–3 seconds of speech, verify that window, and then use overlapping windows if you need continuous detection.
                                 end()
                         }
                         else {
-                                endedNotRecivedTimeoutByConvUid[params.conversationUid] = setTimeout(() => {
-                                        console.log(`voiced ending timeout defined`)
-                                        end()
-                                }, 2000)
+                                if(ACCUMULATOR_ENABLED) {
+                                        audioObj.accumulateTimeout = setTimeout(() => {
+                                                console.log(`voiced ending timeout defined (accumulateTimeout)`)
+                                                end()
+                                        }, 800)
+                                }
+                                else {
+                                        if(sttConvUid[params.conversationUid].params.recordingType != "record") {
+                                                endedNotRecivedTimeoutByConvUid[params.conversationUid] = setTimeout(() => {
+                                                        console.log(`voiced ending timeout defined`)
+                                                        end()
+                                                }, 2000)
+                                        }
+                                }
+
                         }
 
-                        if(audioObj.accumulateTimeout) {
-                                clearTimeout(audioObj.accumulateTimeout)
-                        }
-                        audioObj.accumulateTimeout = setTimeout(() => {
-                                console.log(`voiced ending timeout defined (accumulateTimeout)`)
-                                end()
-                        }, 800)
                 }
                 // if(packet.event === "audio-ended") {
                 //     chirp.end()
@@ -440,14 +475,14 @@ export const createService = (
                                 await depends.cancelCoversationTaskGroups({ conversationUid: params.conversationUid }, scope)
 
                                 let instructions = undefined
-                                if (params.language == "ar")
-                                        instructions = `عندما يكون المطلوب شرح استخدم boardContent لكتابة ورسم محتوى منسق بشكل جميل`
-                                else
-                                        instructions = `When it is requirment to explain, use boardContent to visualize with rich html/svg content`
+                                // if (params.language == "ar")
+                                //         instructions = `عندما يكون المطلوب شرح استخدم boardContent لكتابة ورسم محتوى منسق بشكل جميل`
+                                // else
+                                //         instructions = `When it is requirment to explain, use boardContent to visualize with rich html/svg content`
 
-                                if (stepUid) {
-                                        instructions += `\n current user stepId: ${stepUid}`
-                                }
+                                // if (stepUid) {
+                                //         instructions += `\n current user stepId: ${stepUid}`
+                                // }
                                 // textStream.write('user-text', data.text, true)
                                 // textStream.send(instructions)
                                 // await depends.createMessage({
@@ -466,11 +501,15 @@ export const createService = (
                                 }, scope)).data.uid
 
                                 const input: TextStepsInput = {
+                                        lang: detectLanguage(data.text) ?? params.language,
                                         bookUid,
                                         pageIndex,
                                         stepUid,
                                         userText: data.text,
                                         instructions,
+                                        knowledgeItemUid: params.knowledgeItemUid,
+                                        flashcardUid: params.flashcardUid,
+                                        quizQuestionUid: params.quizQuestionUid,
                                 }
                                 const taskRes = (await depends.createTask({
                                         taskGroupUid,
@@ -572,7 +611,7 @@ export const createService = (
                                                 else
                                                         userText = `Explain this concept`
                                                         // userText = `explain this concept with more details and examples and use boardContent to visualize with rich html/svg content`
-                                                instructions = `explain this concept with more details and examples and use boardContent to visualize with rich html/svg content`
+                                                instructions = `explain this concept with more details and examples and use proper visual with rich content`
                                         }
                                         else if (part.type?.includes("example")) {
                                                 userReqType = 'clarify-concept'
@@ -581,7 +620,7 @@ export const createService = (
                                                         userText = `اشرح هذا المثال`
                                                 else
                                                         userText = `Explain this example`
-                                                instructions = `explain this example with more details and use boardContent to visualize with rich html/svg content`
+                                                instructions = `explain this example with more details and use proper visual with rich content`
                                         }
                                         else {
 
@@ -592,7 +631,7 @@ export const createService = (
                                                 else
                                                         // userText = `read this question then explain without mentioning the answer and ask me to predict an answer for each step, and use boardContent to visualize with rich html/svg content, then write 3 options and use tag option`
                                                         userText = `Explain this question`
-                                                instructions = `read this question then explain without mentioning the answer and ask me to predict an answer for each step, and use boardContent to visualize with rich html/svg content, then write 3 options and use tag option`
+                                                instructions = `read this question then explain without mentioning the answer and ask me to predict an answer for each step, and use proper visual with rich content, then write 3 options and use tag option`
                                         }
                                         // textStream.send(`Current page part meta data: {partId: ${data.partId}, content: ${part.content}, parentContent: ${parentContent}}`)
 
@@ -608,11 +647,13 @@ export const createService = (
 
 
                                         const input: TextStepsInput = {
+                                                lang: params.language,
                                                 bookUid,
                                                 pageIndex,
                                                 stepUid,
                                                 userReqType,
                                                 userText,
+                                                partId: part.id,
                                                 instructions: `${instructions}. Current page part meta data: {partId: ${data.partId}, content: ${part.content}, parentContent: ${parentContent}}`,
                                         }
                                         const taskRes = (await depends.createTask({
@@ -655,11 +696,13 @@ export const createService = (
                                         // }, scope)
 
                                         const input: TextStepsInput = {
+                                                lang: params.language,
                                                 bookUid,
                                                 pageIndex,
                                                 stepUid,
                                                 userReqType: 'clarify-question',
                                                 userText,
+                                                partId: part.id,
                                                 instructions: `${instructions}. Current page part meta data: {partId: ${data.partId}, content: ${part.content}, parentContent: ${parentPart?.content}}`,
                                         }
                                         const taskRes = (await depends.createTask({
@@ -697,10 +740,12 @@ export const createService = (
 
 
                                         const input: TextStepsInput = {
+                                                lang: params.language,
                                                 bookUid,
                                                 pageIndex,
                                                 stepUid,
                                                 userReqType: 'options',
+                                                partId: part.id,
                                                 instructions: `Write 3 possible answers to the question: exactly one correct answer and 2 plausible but wrong answers based on common student mistakes or misconceptions. Keep all options similar in length, style, and wording so the correct one doesn't stand out, avoid options like "all of the above" or "none of the above", and place the correct answer in a random position.
 Don't write anything else: no introduction, explanation, comments, numbering, or indication of which answer is correct. Only the three options, each on its own line. Current page part meta data: {partId: ${data.partId}, content: ${part.content}, parentContent: ${parentPart?.content}}`,
                                                 mode: 'options',
@@ -727,23 +772,65 @@ Don't write anything else: no introduction, explanation, comments, numbering, or
                                         clientRequestId: params.requestId,
                                 }, scope)).data.uid
 
+                                let userText
+                                if (params.language == "ar")
+                                        userText = `اشرح هذا..`
+                                else
+                                        userText = `Explain this..`
+
+                                const input: TextStepsInput = {
+                                        lang: params.language,
+                                        bookUid,
+                                        pageIndex,
+                                        stepUid,
+                                        userReqType: data.action,
+                                        userText,
+                                        instructions: `explain knowledge item ${data.knowledgeItemUid} with more details and examples and use boardContent to visualize with rich html/svg content`,
+                                        knowledgeItemUid: data.knowledgeItemUid,
+                                }
+
+                                const taskRes = (await depends.createTask({
+                                        taskGroupUid,
+                                        type: 'text-steps',
+                                        when: "immediate",
+                                        input,
+                                }, scope)).data
+                        
+
+                                context.sendToClient(scope, {
+                                        event: "ai-agent-status",
+                                        status: 'thinking',
+                                });
+
+                                await depends.startTask({
+                                        taskUid: taskRes.uid
+                                }, scope)
+
+                        }
+                        else if(data.action == "explain-knowledge-topic") {
+
+                                await depends.cancelCoversationTaskGroups({ conversationUid: params.conversationUid }, scope)
+
+                                const taskGroupUid = (await depends.createTaskGroup({
+                                        conversationUid: params.conversationUid,
+                                        clientRequestId: params.requestId,
+                                }, scope)).data.uid
 
                                 let userText
                                 if (params.language == "ar")
                                         userText = `اشرح هذا..`
                                 else
                                         userText = `Explain this..`
-                                
-
-
 
                                 const input: TextStepsInput = {
+                                        lang: params.language,
                                         bookUid,
                                         pageIndex,
                                         stepUid,
                                         userReqType: data.action,
                                         userText,
-                                        instructions: `explain term ${data.knowldgeItemUid} with more details and examples and use boardContent to visualize with rich html/svg content`,
+                                        instructions: `explain knowledge topic ${data.knowledgeTopicUid} with more details and examples and use boardContent to visualize with rich html/svg content`,
+                                        knowledgeTopicUid: data.knowledgeTopicUid,
                                 }
 
                                 const taskRes = (await depends.createTask({
@@ -776,6 +863,49 @@ Don't write anything else: no introduction, explanation, comments, numbering, or
                 }
                 else if (params.event == "resume") {
                         await depends.resumeCoversationTaskGroups({ conversationUid: params.conversationUid }, scope)
+                }
+                else if (params.event == "board-element-clicked") {
+                        await depends.cancelCoversationTaskGroups({ conversationUid: params.conversationUid }, scope)
+
+
+                        const taskGroupUid = (await depends.createTaskGroup({
+                                conversationUid: params.conversationUid,
+                                clientRequestId: params.requestId,
+                        }, scope)).data.uid
+
+
+                        let userText
+                        if (params.language == "ar")
+                                userText = `تم اختيار عنصر في السبورة..`
+                        else
+                                userText = `Element in board selected..`
+
+
+                        const input: TextStepsInput = {
+                                lang: params.language,
+                                bookUid,
+                                pageIndex,
+                                stepUid,
+                                userText,
+                                instructions: `User clicked on board html element ID ${params.boardElementId}`,
+                        }
+
+                        const taskRes = (await depends.createTask({
+                                taskGroupUid,
+                                type: 'text-steps',
+                                when: "immediate",
+                                input,
+                        }, scope)).data
+                
+
+                        context.sendToClient(scope, {
+                                event: "ai-agent-status",
+                                status: 'thinking',
+                        });
+
+                        await depends.startTask({
+                                taskUid: taskRes.uid
+                        }, scope)
                 }
 
                 return {

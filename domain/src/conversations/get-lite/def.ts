@@ -13,6 +13,7 @@ export type Def = {
             uid: string;
             type: "user-text" | "assistant" | 'user-audio' | 'user-uploaded-image'
             userText?: string;
+            taskUid: string;
             assistant?: {
                 bookUid?: string;
                 pageIndex?: number;

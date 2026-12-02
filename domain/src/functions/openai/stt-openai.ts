@@ -1,5 +1,6 @@
 import WebSocket from 'ws';
 import { calculateCost, calculateSTTCost } from '../pricing.js';
+import { Deferred } from '../../common/functions/deferred.js';
 
 const apiKey = process.env.OPENAI_API_KEY;
 
@@ -47,10 +48,19 @@ export type STTMessage = {
   };
 }
 
-
-export async function streamAudioToOpenAI(commitFirstOnly: boolean, delegate: {
+/**
+ * 
+ * @param mode 
+ *    first-chunk: it help detect user speak start, then commit using end function
+ *    by-chunk: when buffer reach specific size 
+ *    none: no commit, until end called
+ * @param delegate 
+ * @returns 
+ */
+export async function streamAudioToOpenAI(commitMode: 'first-chunk' | 'by-chunk' | 'none', delegate: {
   onMessage: (msg: STTMessage) => void;
   onDelta: (delta: string) => void;
+  onDisconnected: () => void;
 
   // Optional: receive the usage/cost when the stream ends
   onUsage?: (usage: TranscriptionUsage) => void;
@@ -59,15 +69,249 @@ export async function streamAudioToOpenAI(commitFirstOnly: boolean, delegate: {
 
 
   let items: TranscriptionItem[] = [];
+  let ws: WebSocket | undefined
+  const connect = () => {
 
-  const url =
-    'wss://api.openai.com/v1/realtime?intent=transcription';
+    const deffer = new Deferred<WebSocket>
 
-  const ws = new WebSocket(url, {
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-    },
-  });
+    const url =
+      'wss://api.openai.com/v1/realtime?intent=transcription';
+
+    ws = new WebSocket(url, {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
+    });
+
+
+    /*
+     * ---------------------------------------------------------
+     * WebSocket errors
+     * ---------------------------------------------------------
+     */
+
+    ws.on('error', (err) => {
+      console.error('OpenAI STT WS Error:', err);
+      close()
+      deffer.reject(err)
+    });
+
+    ws.on('close', () => {
+      console.info('OpenAI STT WS Closed.');
+      close()
+    });
+
+    /*
+     * ---------------------------------------------------------
+     * WebSocket connected
+     * ---------------------------------------------------------
+     */
+
+    ws.on('open', () => {
+
+      console.log(
+        `OpenAI Realtime STT connection established using ${TRANSCRIPTION_MODEL}`
+      );
+
+      const sessionUpdate =
+        buildSessionPayload();
+
+      ws?.send(
+        JSON.stringify(sessionUpdate)
+      );
+
+      deffer.resolve(ws!)
+    });
+
+    /*
+     * ---------------------------------------------------------
+     * WebSocket messages
+     * ---------------------------------------------------------
+     */
+
+    ws.on('message', (data) => {
+
+      const response =
+        JSON.parse(data.toString());
+
+
+      if (
+        response.type ===
+        'input_audio_buffer.committed'
+      ) {
+        console.log(`[STT] input_audio_buffer.committed ${response.item_id}`)
+        items.push({
+          status: "pending",
+          itemId: response.item_id,
+          previousItemId: response.previous_item_id ?? null,
+        });
+      }
+      /*
+       * Transcription delta
+       */
+      if (
+        response.type ===
+        'conversation.item.input_audio_transcription.delta'
+      ) {
+
+        console.log(
+          `[Interim]: ${response.delta}\r`
+        );
+
+        delegate.onDelta(response.transcript);
+      }
+
+      /*
+       * Final transcription
+       */
+      if (
+        response.type ===
+        'conversation.item.input_audio_transcription.completed'
+      ) {
+
+
+        const item = items.find(it => it.itemId == response.item_id);
+        item!.status = "completed"
+        item!.transcript = response.transcript
+
+        // console.log("####4", JSON.stringify(response))
+        // {"type":"conversation.item.input_audio_transcription.completed","event_id":"event_EOq1IVvFwdOjDnydAj4ID","item_id":"item_EOq1H0trOapbGYZiWnnVH","content_index":0,"transcript":"cough","usage":{"type":"tokens","total_tokens":12,"input_tokens":8,"input_token_details":{"text_tokens":1,"audio_tokens":7},"output_tokens":4}}
+
+        console.log(
+          `\n[FINAL TRANSCRIPT]: ${response.transcript}\n`
+        );
+
+        const sortedItems = sortTranscriptions(items);
+        delegate.onMessage({
+          data: {
+            content: response.transcript,
+            ended,
+            items: sortedItems,
+            hasUncommittedAudio,
+          },
+        });
+      }
+      // if (response.type === "conversation.item.input_audio_buffer.committed") {
+      //   console.log("SERVER COMMITTED");
+      // }
+
+      if (
+        response.type ===
+        "conversation.item.input_audio_transcription.failed"
+      ) {
+        const item = items.find(it => it.itemId == response.item_id);
+
+        item!.status = "failed"
+
+        console.error("Transcription failed:", response.item_id);
+      }
+
+      if (response.type === "input_audio_buffer.speech_started") { // only with turn_detection enabled
+        console.log("Speech detected", response.audio_start_ms, response.item_id);
+      }
+
+      if (response.type === "input_audio_buffer.speech_stopped") { // only with turn_detection enabled
+        console.log("Server VAD detected speech stopped");
+      }
+
+      /*
+       * Usage information
+       *
+       * Depending on the transcription model/API event,
+       * usage may be included in the response.
+       */
+      if (response.usage) {
+
+        const usage = response.usage;
+
+        /*
+         * Handle common usage field names.
+         *
+         * Keep these defensive because usage structures can
+         * differ between API event types/model versions.
+         */
+        if (
+          typeof usage.input_tokens === 'number'
+        ) {
+          inputTokens =
+            usage.input_tokens;
+        }
+        if (
+          typeof usage.cached_tokens === 'number'
+        ) {
+          inputTokens =
+            usage.cached_tokens;
+        }
+
+        if (
+          typeof usage.output_tokens === 'number'
+        ) {
+          outputTokens =
+            usage.output_tokens;
+        }
+
+        /*
+         * Some responses can expose token details.
+         */
+        if (
+          usage.input_token_details
+        ) {
+
+          const details =
+            usage.input_token_details;
+
+          if (
+            typeof details.audio_tokens === 'number'
+          ) {
+            inputTokens =
+              details.audio_tokens;
+          }
+        }
+
+        if (
+          usage.output_token_details
+        ) {
+
+          const details =
+            usage.output_token_details;
+
+          if (
+            typeof details.audio_tokens === 'number'
+          ) {
+            outputTokens =
+              details.audio_tokens;
+          }
+        }
+      }
+
+      /*
+       * Error event
+       */
+      if (response.type === 'error') {
+
+        console.error(
+          'Realtime API error event:',
+          response.error
+        );
+        if (response.error.code == "input_audio_buffer_commit_empty") {
+
+          const sortedItems = sortTranscriptions(items);
+          delegate.onMessage({
+            data: {
+              ended,
+              items: sortedItems,
+              hasUncommittedAudio,
+            },
+          });
+        }
+        if (response.error.code == "session_expired") {
+          close()
+        }
+      }
+    });
+
+    return deffer.promise
+  }
 
   /*
    * ---------------------------------------------------------
@@ -194,219 +438,6 @@ export async function streamAudioToOpenAI(commitFirstOnly: boolean, delegate: {
     };
   }
 
-  /*
-   * ---------------------------------------------------------
-   * WebSocket errors
-   * ---------------------------------------------------------
-   */
-
-  ws.on('error', (err) => {
-    console.error('OpenAI API Error:', err);
-  });
-
-  /*
-   * ---------------------------------------------------------
-   * WebSocket connected
-   * ---------------------------------------------------------
-   */
-
-  ws.on('open', () => {
-
-    console.log(
-      `OpenAI Realtime STT connection established using ${TRANSCRIPTION_MODEL}`
-    );
-
-    const sessionUpdate =
-      buildSessionPayload();
-
-    ws.send(
-      JSON.stringify(sessionUpdate)
-    );
-  });
-
-  /*
-   * ---------------------------------------------------------
-   * WebSocket messages
-   * ---------------------------------------------------------
-   */
-
-  ws.on('message', (data) => {
-
-    const response =
-      JSON.parse(data.toString());
-
-
-      if (
-        response.type ===
-        'input_audio_buffer.committed'
-      ) {
-        console.log(`[STT] input_audio_buffer.committed ${response.item_id}`)
-        items.push({
-          status: "pending",
-          itemId: response.item_id,
-          previousItemId: response.previous_item_id ?? null,
-        });
-    }
-    /*
-     * Transcription delta
-     */
-    if (
-      response.type ===
-      'conversation.item.input_audio_transcription.delta'
-    ) {
-
-      console.log(
-        `[Interim]: ${response.delta}\r`
-      );
-
-      delegate.onDelta(response.transcript);
-    }
-
-    /*
-     * Final transcription
-     */
-    if (
-      response.type ===
-      'conversation.item.input_audio_transcription.completed'
-    ) {
-
-
-      const item = items.find(it => it.itemId == response.item_id);
-      item!.status = "completed"
-      item!.transcript = response.transcript
-
-      // console.log("####4", JSON.stringify(response))
-      // {"type":"conversation.item.input_audio_transcription.completed","event_id":"event_EOq1IVvFwdOjDnydAj4ID","item_id":"item_EOq1H0trOapbGYZiWnnVH","content_index":0,"transcript":"cough","usage":{"type":"tokens","total_tokens":12,"input_tokens":8,"input_token_details":{"text_tokens":1,"audio_tokens":7},"output_tokens":4}}
-
-      console.log(
-        `\n[FINAL TRANSCRIPT]: ${response.transcript}\n`
-      );
-
-      const sortedItems = sortTranscriptions(items);
-      delegate.onMessage({
-        data: {
-          content: response.transcript,
-          ended,
-          items: sortedItems,
-          hasUncommittedAudio,
-        },
-      });
-    }
-    // if (response.type === "conversation.item.input_audio_buffer.committed") {
-    //   console.log("SERVER COMMITTED");
-    // }
-    
-    if (
-      response.type ===
-      "conversation.item.input_audio_transcription.failed"
-    ) {
-      const item = items.find(it => it.itemId == response.item_id);
-
-      item!.status = "failed"
-
-      console.error("Transcription failed:", response.item_id);
-    }
-
-    if (response.type === "input_audio_buffer.speech_started") { // only with turn_detection enabled
-      console.log("Speech detected", response.audio_start_ms, response.item_id);
-    }
-    
-    if(response.type === "input_audio_buffer.speech_stopped") { // only with turn_detection enabled
-      console.log("Server VAD detected speech stopped");
-    }
-
-    /*
-     * Usage information
-     *
-     * Depending on the transcription model/API event,
-     * usage may be included in the response.
-     */
-    if (response.usage) {
-
-      const usage = response.usage;
-
-      /*
-       * Handle common usage field names.
-       *
-       * Keep these defensive because usage structures can
-       * differ between API event types/model versions.
-       */
-      if (
-        typeof usage.input_tokens === 'number'
-      ) {
-        inputTokens =
-          usage.input_tokens;
-      }
-      if (
-        typeof usage.cached_tokens === 'number'
-      ) {
-        inputTokens =
-          usage.cached_tokens;
-      }
-
-      if (
-        typeof usage.output_tokens === 'number'
-      ) {
-        outputTokens =
-          usage.output_tokens;
-      }
-
-      /*
-       * Some responses can expose token details.
-       */
-      if (
-        usage.input_token_details
-      ) {
-
-        const details =
-          usage.input_token_details;
-
-        if (
-          typeof details.audio_tokens === 'number'
-        ) {
-          inputTokens =
-            details.audio_tokens;
-        }
-      }
-
-      if (
-        usage.output_token_details
-      ) {
-
-        const details =
-          usage.output_token_details;
-
-        if (
-          typeof details.audio_tokens === 'number'
-        ) {
-          outputTokens =
-            details.audio_tokens;
-        }
-      }
-    }
-
-    /*
-     * Error event
-     */
-    if (response.type === 'error') {
-
-      console.error(
-        'Realtime API error event:',
-        response.error
-      );
-      if(response.error.code == "input_audio_buffer_commit_empty") {
-        
-        const sortedItems = sortTranscriptions(items);
-        delegate.onMessage({
-          data: {
-            ended,
-            items: sortedItems,
-            hasUncommittedAudio,
-          },
-        });
-      }
-    }
-  });
 
   /*
    * ---------------------------------------------------------
@@ -432,15 +463,15 @@ export async function streamAudioToOpenAI(commitFirstOnly: boolean, delegate: {
    */
   const COMMIT_THRESHOLD_BYTES =
     BYTES_PER_SECOND * 2;
-    // const MIN_COMMIT_BYTES = SAMPLE_RATE * BYTES_PER_SAMPLE * 0.1; // 100 ms
-    const MIN_COMMIT_BYTES = BYTES_PER_SECOND * 0.1; // 100 ms
-    
+  // const MIN_COMMIT_BYTES = SAMPLE_RATE * BYTES_PER_SAMPLE * 0.1; // 100 ms
+  const MIN_COMMIT_BYTES = BYTES_PER_SECOND * 0.1; // 100 ms
+
   function commitIfReady(
     force = false
   ) {
 
     if (
-      ws.readyState !== WebSocket.OPEN ||
+      ws?.readyState !== WebSocket.OPEN ||
       !hasUncommittedAudio
     ) {
       return;
@@ -488,6 +519,33 @@ export async function streamAudioToOpenAI(commitFirstOnly: boolean, delegate: {
 
   let commitsCount = 0
 
+
+  /*
+   * Close the connection and return
+   * final usage/cost.
+   */
+  const close = () => {
+
+    ended = true;
+    closed = true;
+    commitsCount = 0;
+
+    const usage =
+      calculateUsage();
+
+    if (
+      ws?.readyState ===
+      WebSocket.OPEN
+    ) {
+
+      ws.close();
+    }
+
+    delegate.onDisconnected()
+
+    return usage;
+  }
+
   return {
 
     /*
@@ -498,7 +556,7 @@ export async function streamAudioToOpenAI(commitFirstOnly: boolean, delegate: {
     ) => {
 
       if (
-        ws.readyState ===
+        ws?.readyState ===
         WebSocket.OPEN
       ) {
 
@@ -527,7 +585,7 @@ export async function streamAudioToOpenAI(commitFirstOnly: boolean, delegate: {
 
       if (
         closed ||
-        ws.readyState !==
+        ws?.readyState !==
         WebSocket.OPEN
       ) {
         return;
@@ -578,14 +636,14 @@ export async function streamAudioToOpenAI(commitFirstOnly: boolean, delegate: {
       bytesSinceCommit +=
         chunk.length;
 
-        console.log(`[STT] write`)
+      console.log(`[STT] write`)
       hasUncommittedAudio = true;
 
       /*
        * Enable this if you want automatic
        * commits every 5 seconds.
        */
-      if(!commitFirstOnly || commitsCount == 0){
+      if ((commitMode == 'first-chunk' && commitsCount == 0) || commitMode == 'by-chunk') {
         // diable when configuring turn_detection make it auto commit
         commitIfReady();
       }
@@ -636,48 +694,15 @@ export async function streamAudioToOpenAI(commitFirstOnly: boolean, delegate: {
 
       return usage;
     },
-
-    /*
-     * Close the connection and return
-     * final usage/cost.
-     */
-    close: (): TranscriptionUsage => {
-
-      ended = true;
-      closed = true;
-      commitsCount = 0;
-
-      /*
-       * Flush remaining audio.
-       */
-      commitIfReady(true);
-
-      const usage =
-        calculateUsage();
-
-      console.log(
-        '[STT Usage]',
-        usage
-      );
-
-      delegate.onUsage?.(
-        usage
-      );
-
-      if (
-        ws.readyState ===
-        WebSocket.OPEN
-      ) {
-
-        ws.close();
-      }
-
-      return usage;
-    },
+    close,
     clear: () => {
 
       items = []
     },
+    connect,
+    isConnected: () => {
+      return ws?.readyState == WebSocket.OPEN
+    }
   };
 }
 
@@ -703,26 +728,26 @@ function sortTranscriptions(
   const visited = new Set<string>();
 
   let current = items.find(item =>
-      item.previousItemId === null ||
-      !byId.has(item.previousItemId)
+    item.previousItemId === null ||
+    !byId.has(item.previousItemId)
   );
 
   while (current && !visited.has(current.itemId)) {
-      visited.add(current.itemId);
+    visited.add(current.itemId);
 
-      ordered.push({
-          id: current.itemId,
-          text: current.status === "failed"
-              ? "[voice not clear]"
-              : current.status === "completed"
-                  ? current.transcript
-                  : undefined,
-          status: current.status,
-      });
+    ordered.push({
+      id: current.itemId,
+      text: current.status === "failed"
+        ? "[voice not clear]"
+        : current.status === "completed"
+          ? current.transcript
+          : undefined,
+      status: current.status,
+    });
 
-      current = items.find(
-          item => item.previousItemId === ordered.at(-1)!.id
-      );
+    current = items.find(
+      item => item.previousItemId === ordered.at(-1)!.id
+    );
   }
 
   return ordered;

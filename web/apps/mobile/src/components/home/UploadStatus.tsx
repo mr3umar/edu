@@ -1,4 +1,5 @@
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '../ui/text';
 import type { UploadState } from '@edu-ai/core/hooks/useLibraryActions';
 import type { AppLang } from '@edu-ai/core/lang';
 import { LIBRARY_WORDS } from '@edu-ai/core/lib/libraryWords';
@@ -6,6 +7,7 @@ import { textDirection } from '@edu-ai/core/lib/textDirection';
 import { useThemeColors } from '../../lib/theme';
 import { AlertIcon, CheckIcon } from '../companion/icons';
 import { ProgressBar } from '../ui/progress-bar';
+import { textDirStyle } from '../../lib/textDir';
 
 // A book being added (the web's upload dialog, as a card over the library):
 // its name, uploading with its progress, then done or why it failed, a moment
@@ -30,7 +32,7 @@ export function UploadStatus({ state, fileName, progress, error, lang }: { state
           <Text className={`font-body-semibold text-[14px] ${state === 'error' ? 'text-danger-ink' : 'text-text'}`}>
             {state === 'uploading' ? t.uploading : state === 'done' ? t.uploadDone : t.uploadError}
           </Text>
-          <Text numberOfLines={1} className="font-body text-xs text-text-muted" style={{ writingDirection: textDirection((state === 'error' ? error : fileName) ?? '') }}>
+          <Text numberOfLines={1} className="font-body text-xs text-text-muted" style={textDirStyle(textDirection((state === 'error' ? error : fileName) ?? ''))}>
             {state === 'error' ? error : fileName}
           </Text>
         </View>

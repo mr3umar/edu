@@ -1,0 +1,66 @@
+# syntax=docker/dockerfile:1
+# GPU dev image for an NVIDIA instance (e.g. AWS g6.xlarge). Same as the
+# CPU Dockerfile, but with paddlepaddle-gpu. The CUDA runtime comes with
+# that wheel; the host needs only the NVIDIA driver and container toolkit
+# (AWS Deep Learning AMIs have both).
+FROM python:3.11-slim-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        tesseract-ocr \
+        tesseract-ocr-ara tesseract-ocr-eng tesseract-ocr-chi-sim \
+        tesseract-ocr-hin tesseract-ocr-spa tesseract-ocr-fra \
+        tesseract-ocr-ben tesseract-ocr-por tesseract-ocr-rus \
+        tesseract-ocr-urd \
+        libgl1 libglib2.0-0 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# CPU-only torch, as in the CPU Dockerfile: torch only runs the
+# diacritization models, on CPU (config.DEVICE). The default torch wheel
+# adds several GB of CUDA libraries to download, which could also clash
+# with paddlepaddle-gpu's.
+ENV PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
+
+# Stable packages without the CPU paddlepaddle.
+COPY requirements-stable.txt .
+RUN --mount=type=cache,target=/root/.cache/pip \
+    grep -v '^paddlepaddle' requirements-stable.txt > /tmp/stable-gpu.txt \
+    && pip install -r /tmp/stable-gpu.txt
+
+# Then the GPU build of the same paddlepaddle version. It's only on
+# Paddle's own server (not PyPI), a 1.9 GB wheel that can download slowly
+# and get cut off, so curl fetches it, resuming where it stopped; the
+# partial file is kept in a cache mount, so a failed build resumes too.
+# Its dependencies come from PyPI. PADDLE_CUDA picks the CUDA build: cu126
+# for L4/A10G (AWS), cu129 for Blackwell GPUs (RTX 50xx), which need CUDA
+# 12.8 or newer.
+ARG PADDLE_CUDA=cu126
+ARG PADDLE_VERSION=3.2.2
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/root/.cache/pip \
+    --mount=type=cache,target=/root/.cache/paddle-wheel \
+    wheel=paddlepaddle_gpu-${PADDLE_VERSION}-cp311-cp311-linux_x86_64.whl \
+    && mkdir -p /root/.cache/paddle-wheel/${PADDLE_CUDA} \
+    && file=/root/.cache/paddle-wheel/${PADDLE_CUDA}/$wheel \
+    && url=https://paddle-whl.cdn.bcebos.com/stable/${PADDLE_CUDA}/paddlepaddle-gpu/$wheel \
+    && for attempt in $(seq 1 100); do \
+        python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1])" "$file" 2>/dev/null && break; \
+        echo "paddlepaddle-gpu download, attempt $attempt"; \
+        curl -fL -C - --connect-timeout 30 --speed-limit 1000 --speed-time 60 \
+            -o "$file" "$url" || sleep 5; \
+    done \
+    && pip install "$file"
+
+# The rest, without re-including the stable file (it would pull the CPU
+# paddlepaddle back in).
+COPY requirements.txt .
+RUN --mount=type=cache,target=/root/.cache/pip \
+    grep -v '^-r requirements-stable.txt' requirements.txt > /tmp/rest.txt \
+    && pip install -r /tmp/rest.txt
+
+COPY . .
+
+EXPOSE 8000
+CMD ["python", "main.py"]

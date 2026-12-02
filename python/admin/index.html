@@ -1,0 +1,1139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Panel</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --text: #1b1f24; --muted: #6a7280; --line: #e3e6eb;
+  --accent: #2f6feb; --ok: #1f9d55; --warn: #c58a00; --bad: #d1435b; --chip: #eef1f5; --code: #0f1419; --code-text: #d6dde6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1216; --panel: #171b21; --text: #e6e9ee; --muted: #8b94a3; --line: #262c35;
+    --accent: #5b8cff; --ok: #3ccf7f; --warn: #e3b341; --bad: #ff6b81; --chip: #222833; --code: #0a0d10; --code-text: #c9d1d9; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav button { background: none; border: 0; color: var(--muted); padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; }
+nav button.on { background: var(--chip); color: var(--text); font-weight: 600; }
+.spacer { flex: 1; }
+#updated { color: var(--muted); font-size: 12px; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 80px; }
+section { display: none; } section.on { display: block; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.card h3 { margin: 0 0 2px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.actions { margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+button.btn, label.btn { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 5px 11px; cursor: pointer; font: inherit; font-size: 13px; }
+button.btn:hover, label.btn:hover { border-color: var(--accent); }
+button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+button.btn:disabled { opacity: .5; cursor: default; }
+.chip { background: var(--chip); border-radius: 999px; padding: 1px 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.models { margin-top: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
+.bar { height: 10px; background: var(--chip); border-radius: 5px; overflow: hidden; margin: 8px 0 4px; }
+.bar > div { height: 100%; background: var(--accent); }
+.gpu { margin-bottom: 16px; }
+h2 { font-size: 15px; margin: 24px 0 10px; } h2:first-child { margin-top: 0; }
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--chip); }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+input[type=text], select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 13px; }
+input.changed { border-color: var(--warn); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+pre.log { background: var(--code); color: var(--code-text); border-radius: 10px; padding: 12px 14px; overflow: auto; max-height: 70vh; font-size: 12px; line-height: 1.4; margin: 0; white-space: pre-wrap; word-break: break-word; }
+.chart { display: flex; align-items: flex-end; gap: 2px; height: 120px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.chart div { flex: 1; background: var(--accent); border-radius: 2px 2px 0 0; min-height: 1px; position: relative; }
+.chart div .err { position: absolute; bottom: 0; left: 0; right: 0; background: var(--bad); border-radius: 2px 2px 0 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+#jobs { position: fixed; right: 16px; bottom: 16px; width: min(520px, calc(100vw - 32px)); z-index: 5; display: flex; flex-direction: column; gap: 8px; }
+.job { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 10px 12px; }
+.job pre { max-height: 180px; margin-top: 8px; }
+.note { background: var(--chip); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; color: var(--muted); }
+.try-layout { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+.try-nav { display: flex; flex-direction: column; gap: 4px; }
+.try-nav button { text-align: left; background: none; border: 1px solid transparent; color: var(--text); padding: 7px 10px; border-radius: 6px; cursor: pointer; font: inherit; }
+.try-nav button.on { background: var(--panel); border-color: var(--line); font-weight: 600; }
+.try-nav button:disabled { color: var(--muted); cursor: default; }
+textarea { width: 100%; min-height: 110px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 15px; resize: vertical; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.fields label.check { flex-direction: row; align-items: center; gap: 6px; padding-top: 18px; }
+input[type=number] { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 13px; }
+.pieces { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 10px; }
+.pieces span { background: var(--chip); border-radius: 4px; padding: 2px 6px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.pieces span.playing { background: var(--accent); color: #fff; }
+audio { width: 100%; margin-top: 10px; }
+.grid.full { grid-template-columns: 1fr; }
+.pc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; }
+@media (max-width: 800px) { .pc-cols { grid-template-columns: 1fr; } }
+.tested { background: color-mix(in srgb, var(--accent) 15%, var(--chip)); color: var(--accent); border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 600; margin-right: 4px; }
+ul.pc { margin: 6px 0 0; padding-left: 18px; font-size: 13px; } ul.pc li { margin: 2px 0; }
+ul.pc.pros li::marker { content: "+  "; color: var(--ok); font-weight: 700; } ul.pc.cons li::marker { content: "−  "; color: var(--bad); font-weight: 700; }
+.star { background: none; border: 0; cursor: pointer; font-size: 18px; line-height: 1; color: var(--muted); padding: 0; }
+.star.on { color: var(--warn); }
+.facts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+textarea.notes { min-height: 54px; font-size: 13px; margin-top: 8px; }
+.card + .card { margin-top: 14px; }
+.hit { border-top: 1px solid var(--line); padding: 10px 0; } .hit:first-child { border-top: 0; }
+.hit .content { margin-top: 4px; white-space: pre-wrap; max-height: 6.5em; overflow: hidden; }
+.scorebar { height: 6px; background: var(--chip); border-radius: 3px; width: 120px; overflow: hidden; display: inline-block; vertical-align: middle; }
+.scorebar > div { height: 100%; background: var(--accent); }
+.kw { display: inline-block; background: var(--chip); border-radius: 4px; padding: 1px 6px; margin: 2px 2px 0 0; font-size: 12px; }
+.kw b { color: var(--accent); font-weight: 600; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.kw.hitkw { background: color-mix(in srgb, var(--accent) 18%, var(--chip)); }
+.link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+.an-view { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; margin-top: 12px; }
+.an-page { position: relative; align-self: start; }
+.an-page img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.an-box { position: absolute; border: 1.5px solid var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); cursor: pointer; }
+.an-box.sel { background: color-mix(in srgb, var(--c) 30%, transparent); outline: 2px solid var(--c); z-index: 1; }
+.an-box span { position: absolute; top: -15px; left: -1px; background: var(--c); color: #fff; font-size: 9px; line-height: 13px; padding: 0 3px; border-radius: 2px; white-space: nowrap; display: none; }
+.an-page.labels .an-box span, .an-box.sel span { display: block; }
+.an-parts { max-height: 85vh; overflow: auto; }
+.an-part { border-left: 3px solid var(--c); padding: 6px 8px; margin-bottom: 6px; cursor: pointer; border-radius: 0 6px 6px 0; }
+.an-part:hover, .an-part.sel { background: var(--chip); }
+.an-part .content { white-space: pre-wrap; margin-top: 3px; font-size: 13px; }
+.chat { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; max-height: 65vh; overflow: auto; }
+.msg { border-radius: 10px; padding: 8px 12px; max-width: 88%; white-space: pre-wrap; word-break: break-word; }
+.msg.user { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); align-self: flex-end; }
+.msg.assistant { background: var(--chip); align-self: flex-start; }
+.msg img { max-width: 220px; max-height: 160px; display: block; margin-top: 6px; border-radius: 6px; }
+.msg details { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.msg .meta { color: var(--muted); font-size: 11px; margin-top: 4px; }
+.dia-text { font-size: 20px; line-height: 1.9; margin-top: 8px; white-space: pre-wrap; }
+.dia-text mark { background: color-mix(in srgb, var(--warn) 35%, transparent); color: inherit; border-radius: 3px; }
+@media (max-width: 900px) { .an-view { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .try-layout { grid-template-columns: 1fr; } .try-nav { flex-direction: row; flex-wrap: wrap; } }
+@media (max-width: 600px) { header { padding: 10px 16px; } .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Admin</h1>
+  <nav id="tabs">
+    <button data-tab="overview" class="on">Services</button>
+    <button data-tab="settings">Settings</button>
+    <button data-tab="usage">Usage</button>
+    <button data-tab="models">Models</button>
+    <button data-tab="logs">Logs</button>
+    <button data-tab="try">Try</button>
+  </nav>
+  <div class="spacer"></div>
+  <span id="updated"></span>
+</header>
+<main>
+  <section id="overview" class="on">
+    <div class="card gpu" id="gpu"><span class="muted">GPU: loading…</span></div>
+    <div class="grid" id="services"></div>
+  </section>
+
+  <section id="settings">
+    <div class="note">Changes are saved to <span class="mono" id="admin-env">admin.env</span> on the server and win over
+      <span class="mono">deploy/dev.sh</span> and the target file. A service uses new values after it is recreated.
+      “Reset” removes the override.</div>
+    <div id="settings-body"></div>
+    <div class="actions"><button class="btn primary" id="save">Save</button><span class="muted small" id="save-note"></span></div>
+  </section>
+
+  <section id="usage">
+    <div class="row" style="margin-bottom:12px">
+      <span class="muted">Period</span>
+      <select id="hours" style="width:auto">
+        <option value="1">1 hour</option><option value="6">6 hours</option>
+        <option value="24" selected>24 hours</option><option value="168">7 days</option><option value="720">30 days</option>
+      </select>
+    </div>
+    <div class="stats" id="usage-stats"></div>
+    <div class="chart" id="usage-chart"></div>
+    <div class="muted small" id="usage-chart-note" style="margin:4px 0 16px"></div>
+    <div class="table-wrap"><table id="usage-table"></table></div>
+  </section>
+
+  <section id="models">
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin:0">Add a model</h3>
+      <div class="muted small" style="margin:4px 0 10px">Any Hugging Face repo: it is downloaded to the server's cache and listed below under its kind.
+        Embedding ones load with sentence-transformers; gated repos need HF_TOKEN (Settings → embed).</div>
+      <div class="row">
+        <input type="text" id="add-repo" placeholder="org/model-name" style="flex:1;width:auto">
+        <select id="add-kind" style="width:auto"><option value="embedding">Embeddings</option><option value="llm">LLM (text)</option>
+          <option value="vlm">VLM (vision)</option><option value="tts">Text to speech</option><option value="other">Other</option></select>
+        <button class="btn primary" id="add-go">Install</button>
+      </div>
+    </div>
+    <div class="note" id="models-note"></div>
+    <div class="row" style="margin-bottom:4px">
+      <span class="muted">Show</span>
+      <select id="filter-kind" style="width:auto"><option value="">All kinds</option><option value="embedding">Embeddings</option><option value="llm">LLM (text)</option>
+        <option value="vlm">VLM (vision)</option><option value="tts">Text to speech</option><option value="other">Other</option></select>
+      <input type="text" id="filter-text" placeholder="Filter by name…" style="width:220px">
+      <label class="row small muted"><input type="checkbox" id="filter-installed"> installed only</label>
+    </div>
+    <div id="models-body"></div>
+  </section>
+
+  <section id="logs">
+    <div class="row" style="margin-bottom:12px">
+      <select id="log-service" style="width:auto"></select>
+      <select id="log-tail" style="width:auto"><option>100</option><option selected>300</option><option>1000</option><option>5000</option></select>
+      <label class="row small muted"><input type="checkbox" id="log-follow" checked> refresh every 3 s</label>
+      <button class="btn" id="log-refresh">Refresh</button>
+    </div>
+    <pre class="log" id="log-out">…</pre>
+  </section>
+
+  <section id="try">
+    <div class="try-layout">
+      <div class="try-nav">
+        <button data-try="tts">TTS</button>
+        <button data-try="embed">Embeddings</button>
+        <button data-try="analyze">Analyze pages</button>
+        <button data-try="chat">LLM chat</button>
+        <button data-try="diacritize">Diacritize</button>
+      </div>
+      <div class="try-panel" id="try-tts">
+        <div class="card">
+          <div class="row"><h3 style="margin:0">Text to speech</h3><span class="spacer"></span><span class="muted small" id="tts-model"></span></div>
+          <div class="muted small" style="margin:4px 0 12px">Calls the api's <span class="mono">/tts</span>, as a client would. With streaming, each piece plays as soon as it arrives.</div>
+          <textarea id="tts-text" dir="auto">مَرْحَبًا، كَيْفَ الحَالُ؟ هَذِهِ تَجْرِبَةٌ لِتَحْوِيلِ النَّصِّ إِلَى كَلَامٍ. نَقْرَأُ الجُمْلَةَ الأُولَى ثُمَّ الثَّانِيَةَ.</textarea>
+          <div class="fields">
+            <label>Voice <select id="tts-voice"><option value="">(default)</option></select></label>
+            <label>Language <input type="text" id="tts-language" placeholder="nano/pico/mini: ar"></label>
+            <label>Preset <select id="tts-preset"><option value="">(default)</option><option>stable</option><option>expressive</option></select></label>
+            <label>Speed <input type="number" id="tts-speed" step="0.1" min="0.5" max="2" placeholder="nano/pico/mini"></label>
+            <label>Piece size (chars) <input type="number" id="tts-chunk" min="20" max="1000" step="10" placeholder="kitten-tts-2"></label>
+            <label class="check"><input type="checkbox" id="tts-normalize"> normalize</label>
+            <label class="check"><input type="checkbox" id="tts-stream" checked> stream</label>
+          </div>
+          <div class="row">
+            <button class="btn primary" id="tts-go">Speak</button>
+            <button class="btn" id="tts-stop" disabled>Stop</button>
+            <span class="muted small" id="tts-status"></span>
+          </div>
+          <div class="stats" style="margin:14px 0 0" id="tts-stats"></div>
+          <div class="pieces" id="tts-pieces"></div>
+          <audio id="tts-audio" controls hidden></audio>
+          <div class="muted small mono" id="tts-saved"></div>
+        </div>
+      </div>
+      <div class="try-panel" id="try-analyze" hidden>
+        <div class="card">
+          <div class="row"><h3 style="margin:0">Analyze pages</h3><span class="spacer"></span><span class="muted small" id="an-state"></span></div>
+          <div class="muted small" style="margin:4px 0 0">Calls the api's <span class="mono">/analyze-pages</span> with <span class="mono">coordinates_dpi: 96</span> and draws the boxes on the page. Pages count from 0.</div>
+          <div class="fields">
+            <label style="grid-column: 1 / -1">PDF (path on the api server) <input type="text" id="an-path" list="an-files" placeholder="/server/files/pdf/…"><datalist id="an-files"></datalist></label>
+            <label>Pages <input type="text" id="an-pages" value="0" placeholder="0, 2-4"></label>
+            <label>Model <select id="an-model"><option>tesseract</option><option selected>paddle</option><option>hybrid</option></select></label>
+            <label>Language <input type="text" id="an-lang" placeholder="auto, or ar,en"></label>
+            <label>OCR dpi <input type="number" id="an-dpi" value="300" min="72" max="600"></label>
+            <label class="check" title="paddle only: PaddleOCR-VL"><input type="checkbox" id="an-vl"> vl</label>
+            <label class="check" title="paddle / hybrid"><input type="checkbox" id="an-fast"> fast</label>
+            <label class="check" title="paddle / hybrid: question markers"><input type="checkbox" id="an-markers"> markers</label>
+            <label class="check"><input type="checkbox" id="an-rtl"> rtl_order</label>
+            <label class="check"><input type="checkbox" id="an-printed" checked> printed_page</label>
+            <label class="check"><input type="checkbox" id="an-group" checked> group_lines</label>
+          </div>
+          <div class="row"><button class="btn primary" id="an-go">Analyze</button><span class="muted small" id="an-status"></span></div>
+        </div>
+        <div class="card" id="an-out" hidden>
+          <div class="row" id="an-tabs"></div>
+          <div class="row small" style="margin-top:8px">
+            <label class="row"><input type="radio" name="an-show" value="parts" checked> parts</label>
+            <label class="row"><input type="radio" name="an-show" value="lines"> lines</label>
+            <label class="row"><input type="checkbox" id="an-labels"> labels on the page</label>
+            <span class="spacer"></span><span class="muted" id="an-info"></span>
+          </div>
+          <div class="an-view"><div class="an-page" id="an-page"></div><div class="an-parts" id="an-parts"></div></div>
+          <details style="margin-top:12px"><summary class="muted small">Response JSON</summary><pre class="log" id="an-json"></pre></details>
+        </div>
+      </div>
+      <div class="try-panel" id="try-chat" hidden>
+        <div class="card">
+          <div class="row"><h3 style="margin:0">Chat</h3>
+            <select id="ch-svc" style="width:auto"><option value="llm">llm service</option><option value="vlm">vlm service</option></select>
+            <span class="spacer"></span><span class="muted small mono" id="ch-model"></span></div>
+          <div class="muted small" style="margin:4px 0 0">The service's OpenAI-compatible <span class="mono">/v1/chat/completions</span> (vLLM). Images: vlm, or a model that reads them (Gemma 3).</div>
+          <div class="fields">
+            <label style="grid-column: 1 / -1">System prompt <input type="text" id="ch-system" placeholder="(none)"></label>
+            <label>Temperature <input type="number" id="ch-temp" value="0.7" step="0.1" min="0" max="2"></label>
+            <label>Max tokens <input type="number" id="ch-max" value="1024" min="1"></label>
+            <label class="check" title="Qwen3 hybrid models (1.7B, 8B): enable_thinking"><input type="checkbox" id="ch-think"> thinking</label>
+            <label class="check" title="JSON object answers"><input type="checkbox" id="ch-json"> JSON</label>
+          </div>
+          <div class="chat" id="ch-log"></div>
+          <textarea id="ch-input" dir="auto" style="min-height:70px" placeholder="Message… (Ctrl+Enter sends)"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button class="btn primary" id="ch-send">Send</button><button class="btn" id="ch-stop" disabled>Stop</button>
+            <label class="btn" style="display:inline-block">Image… <input type="file" id="ch-image" accept="image/*" hidden></label>
+            <span class="muted small" id="ch-image-name"></span>
+            <span class="spacer"></span><span class="muted small" id="ch-stats"></span>
+            <button class="btn" id="ch-clear">Clear</button>
+          </div>
+        </div>
+      </div>
+      <div class="try-panel" id="try-diacritize" hidden>
+        <div class="card">
+          <div class="row"><h3 style="margin:0">Diacritize</h3><span class="spacer"></span><span class="muted small" id="di-state"></span></div>
+          <div class="muted small" style="margin:4px 0 12px">Calls the api's <span class="mono">/diacritize</span>: every enabled model, side by side.</div>
+          <textarea id="di-text" dir="rtl" lang="ar" style="font-size:18px">ذهب الطالب الى المدرسة صباحا وقرأ الكتاب</textarea>
+          <div class="row" style="margin-top:8px"><button class="btn primary" id="di-go">Diacritize</button>
+            <label class="row small"><input type="checkbox" id="di-diff" checked> mark words the models disagree on</label>
+            <span class="muted small" id="di-status"></span></div>
+          <div class="grid" id="di-out" style="margin-top:14px"></div>
+        </div>
+      </div>
+      <div class="try-panel" id="try-embed" hidden>
+        <div class="card">
+          <div class="row"><h3 style="margin:0">Search</h3><span class="spacer"></span><span class="muted small" id="em-state"></span></div>
+          <div class="muted small" style="margin:4px 0 0">Meaning: cosine of the vectors (finds paraphrases and other languages). Keywords: shared tokens weighted by BGE-M3 (exact names, numbers). Hybrid: both.</div>
+          <div class="fields">
+            <label style="grid-column: span 2">Space (model @ dimensions) <select id="em-space"></select></label>
+            <label>Mode <select id="em-mode"><option value="dense">Meaning (dense)</option><option value="keyword">Keywords (sparse)</option><option value="hybrid">Hybrid</option></select></label>
+            <label>Results <input type="number" id="em-k" value="5" min="1" max="50"></label>
+            <label class="em-hybrid">Meaning weight <input type="number" id="em-dw" value="1" step="0.1" min="0"></label>
+            <label class="em-hybrid">Keyword weight <input type="number" id="em-sw" value="0.3" step="0.1" min="0"></label>
+          </div>
+          <div class="row"><input type="text" id="em-query" dir="auto" placeholder="Search…" style="flex:1;width:auto;font-size:15px;padding:7px 10px">
+            <button class="btn primary" id="em-search">Search</button><button class="btn" id="em-compare" title="The same query in every space, side by side (meaning)">Compare spaces</button></div>
+          <div class="row small" style="margin-top:6px" id="em-suggest"></div>
+          <div id="em-qkw" style="margin-top:10px"></div>
+          <div class="muted small" id="em-timing" style="margin-top:6px"></div>
+          <div id="em-results" style="margin-top:6px"></div>
+        </div>
+        <div class="card">
+          <div class="row"><h3 style="margin:0">Content</h3><span class="spacer"></span><span class="muted small mono" id="em-db"></span></div>
+          <div class="fields" style="grid-template-columns: 1fr 1fr 140px">
+            <label>Title (optional) <input type="text" id="em-title" dir="auto"></label>
+            <label>Embed with <select id="em-model"></select></label>
+            <label>Dimensions <select id="em-dims"></select></label>
+          </div>
+          <textarea id="em-content" dir="auto" placeholder="Text to store and search…"></textarea>
+          <div class="row" style="margin-top:8px">
+            <label class="row small"><input type="checkbox" id="em-split" checked> one text per paragraph (blank line between)</label>
+            <span class="spacer"></span>
+            <button class="link small" id="em-sample">Add sample texts</button>
+            <button class="btn primary" id="em-add">Add</button>
+          </div>
+          <h2>Spaces</h2>
+          <div class="muted small" style="margin-bottom:8px">Each model (and size) keeps its own vectors of the same texts. Embed the texts into another model to move to it, then compare.</div>
+          <div class="table-wrap"><table id="em-spaces"></table></div>
+          <div class="row" style="margin-top:10px">
+            <span class="muted small">Embed all texts into</span>
+            <select id="em-fill-model" style="width:auto"></select><select id="em-fill-dims" style="width:auto"></select>
+            <button class="btn" id="em-fill">Embed</button>
+          </div>
+          <h2 id="em-docs-title">Texts</h2>
+          <div class="table-wrap"><table id="em-docs"></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="jobs"></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const api = async (path, opts) => {
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+};
+const post = (path, body) => api(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+const gib = mib => (mib / 1024).toFixed(1);
+const bytes = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(0) + " MB" : (b / 1e3).toFixed(0) + " kB";
+const ago = t => { const s = Date.now() / 1000 - t; return s < 60 ? Math.round(s) + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : s < 86400 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; };
+
+// ---------------------------------------------------------------- tabs
+let tab = "overview";
+try { tab = localStorage.getItem("admin-tab") || tab; } catch (e) {}
+function show(name) {
+  tab = name;
+  try { localStorage.setItem("admin-tab", name); } catch (e) {}
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === name));
+  refresh();
+}
+$("#tabs").addEventListener("click", e => e.target.dataset.tab && show(e.target.dataset.tab));
+
+// ---------------------------------------------------------------- services
+let services = [];
+async function loadStatus() {
+  const s = await api("/api/status");
+  services = s.services;
+  const g = s.gpu;
+  $("#gpu").innerHTML = g
+    ? `<div class="row"><b>${esc(g.name)}</b><span class="spacer"></span><span class="muted">${gib(g.used_mib)} / ${gib(g.total_mib)} GiB used${g.util != null ? ` · ${g.util}% busy` : ""}</span></div>
+       <div class="bar"><div style="width:${(100 * g.used_mib / g.total_mib).toFixed(1)}%"></div></div>
+       <div class="muted small">${gib(g.total_mib - g.used_mib)} GiB free. vLLM services need their whole GPU share free when they start.</div>`
+    : `<span class="muted">GPU: no running GPU container to ask.</span>`;
+  $("#services").innerHTML = services.map(svc => {
+    const running = svc.state === "running";
+    const h = svc.health;
+    const cls = !running ? "" : h == null ? "ok" : h.ok ? "ok" : "warn";
+    const healthText = !running ? "" : h == null ? "" : h.ok ? `healthy${h.ms != null ? ` · ${h.ms} ms` : ""}` : `not ready${h.detail ? ` (${esc(h.detail)})` : ""}`;
+    const models = h && h.models ? `<div class="models">${h.models.map(esc).join("<br>")}</div>` : "";
+    const buttons = svc.name === "admin" ? "" : running
+      ? `<button class="btn" data-act="restart">Restart</button><button class="btn" data-act="recreate" title="Apply changed settings">Recreate</button><button class="btn danger" data-act="stop">Stop</button>`
+      : `<button class="btn primary" data-act="start">Start</button>`;
+    return `<div class="card" data-svc="${svc.name}">
+      <h3><span class="dot ${cls}"></span>${esc(svc.title)}${svc.optional ? `<span class="chip">optional</span>` : ""}
+        ${svc.at_startup ? `<span class="chip" style="color:var(--accent)" title="Started when the machine starts (Start / Stop change this)">at startup</span>` : ""}</h3>
+      <div class="muted small">${esc(svc.about)}</div>
+      <div class="row small" style="margin-top:8px"><span class="chip">${esc(svc.state)}</span><span class="muted">${esc(svc.status)}</span></div>
+      ${healthText ? `<div class="small" style="margin-top:6px">${healthText}</div>` : ""}
+      ${models}
+      <div class="actions">${buttons}<button class="btn" data-act="logs">Logs</button></div>
+    </div>`;
+  }).join("");
+  $("#updated").textContent = "updated " + new Date().toLocaleTimeString();
+  fillLogServices();
+}
+$("#services").addEventListener("click", async e => {
+  const act = e.target.dataset.act; if (!act) return;
+  const name = e.target.closest("[data-svc]").dataset.svc;
+  if (act === "logs") { $("#log-service").value = name; return show("logs"); }
+  if (act === "stop" && !confirm(`Stop ${name}?`)) return;
+  e.target.disabled = true;
+  try { watchJob((await post(`/api/services/${name}/${act}`)).job); } catch (err) { alert(err.message); e.target.disabled = false; }
+});
+
+// ---------------------------------------------------------------- jobs
+function watchJob(id, onDone) {
+  const el = document.createElement("div");
+  el.className = "job";
+  $("#jobs").prepend(el);
+  const tick = async () => {
+    const j = await api(`/api/jobs/${id}`).catch(() => null);
+    if (!j) return;
+    const state = !j.done ? `<span class="dot warn"></span> running` : j.code === 0 ? `<span class="dot ok"></span> done` : `<span class="dot bad"></span> failed (${j.code})`;
+    el.innerHTML = `<div class="row"><b>${esc(j.title)}</b><span class="small row">${state}</span><span class="spacer"></span><button class="btn" data-close>×</button></div>
+      <div class="mono muted small">docker compose ${esc(j.cmd)}</div>${j.output ? `<pre class="log">${esc(j.output)}</pre>` : ""}`;
+    const pre = $("pre", el); if (pre) pre.scrollTop = pre.scrollHeight;
+    $("[data-close]", el).onclick = () => el.remove();
+    if (!j.done) setTimeout(tick, 1000);
+    else { loadStatus(); if (onDone) onDone(j); if (j.code === 0) setTimeout(() => el.remove(), 8000); }
+  };
+  tick();
+}
+
+// ---------------------------------------------------------------- settings
+let settingRows = [];
+async function loadSettings() {
+  const s = await api("/api/settings");
+  settingRows = s.settings;
+  const groups = {};
+  for (const r of settingRows) (groups[r.service] ||= []).push(r);
+  $("#admin-env").textContent = s.config_dir + "/admin.env";
+  $("#settings-body").innerHTML = (s.deploy_env_found ? "" : `<div class="note">${esc(s.config_dir)}/deploy.env not found: run any deploy/dev.sh command once so the panel knows the target's values.</div>`) +
+    Object.entries(groups).map(([svc, rows]) => `
+    <h2>${esc(svc)}</h2>
+    <div class="table-wrap"><table>
+      <tr><th>Setting</th><th style="width:42%">Value</th><th class="hide-sm">From</th><th></th></tr>
+      ${rows.map(r => `<tr>
+        <td><b>${esc(r.label)}</b><div class="mono muted">${esc(r.key)}</div>${r.help ? `<div class="muted small">${esc(r.help)}</div>` : ""}</td>
+        <td><input type="text" data-key="${r.key}" value="${esc(r.value)}" data-orig="${esc(r.value)}" ${r.choices ? `list="dl-${r.key}"` : ""} placeholder="(empty)">
+          ${r.choices ? `<datalist id="dl-${r.key}">${r.choices.map(c => `<option value="${esc(c)}">`).join("")}</datalist>` : ""}</td>
+        <td class="hide-sm"><span class="chip">${r.source === "admin" ? "this panel" : r.source === "deploy" ? "dev.sh" : "default"}</span>
+          ${r.source === "admin" && r.deploy_value != null ? `<div class="muted small">dev.sh: ${esc(r.deploy_value)}</div>` : ""}</td>
+        <td>${r.source === "admin" ? `<button class="btn" data-reset="${r.key}">Reset</button>` : ""}</td>
+      </tr>`).join("")}
+    </table></div>`).join("");
+}
+$("#settings-body").addEventListener("input", e => {
+  if (e.target.dataset.key) e.target.classList.toggle("changed", e.target.value !== e.target.dataset.orig);
+});
+$("#settings-body").addEventListener("click", async e => {
+  const key = e.target.dataset.reset; if (!key) return;
+  const r = await post("/api/settings", {changes: {[key]: null}});
+  afterSave(r);
+});
+$("#save").onclick = async () => {
+  const changes = {};
+  document.querySelectorAll("#settings-body input.changed").forEach(i => changes[i.dataset.key] = i.value.trim());
+  if (!Object.keys(changes).length) return ($("#save-note").textContent = "Nothing changed.");
+  try { afterSave(await post("/api/settings", {changes})); } catch (err) { alert(err.message); }
+};
+async function afterSave(r) {
+  if (!r.ok) return alert(Object.entries(r.errors).map(([k, v]) => `${k}: ${v}`).join("\n"));
+  await loadSettings();
+  if (!r.affected.length) return ($("#save-note").textContent = "Saved.");
+  await loadStatus();
+  const running = r.affected.filter(n => (services.find(s => s.name === n) || {}).state === "running");
+  $("#save-note").textContent = `Saved. Affects: ${r.affected.join(", ")}.`;
+  if (running.length && confirm(`Recreate ${running.join(", ")} now to apply the change?`))
+    for (const n of running) watchJob((await post(`/api/services/${n}/recreate`)).job);
+}
+
+// ---------------------------------------------------------------- usage
+async function loadUsage() {
+  const u = await api(`/api/usage?hours=${$("#hours").value}`);
+  $("#usage-stats").innerHTML = [
+    ["Requests", u.total], ["Errors", u.errors], ["Endpoints", u.endpoints.length],
+    ["TTS files saved", `${u.tts_files} <span class="small muted">${bytes(u.tts_bytes)}</span>`],
+  ].map(([k, v]) => `<div class="card stat"><div class="muted small">${k}</div><div class="v">${v}</div></div>`).join("");
+  const max = Math.max(1, ...u.series.map(p => p.count));
+  $("#usage-chart").innerHTML = u.series.map(p =>
+    `<div style="height:${100 * p.count / max}%" title="${new Date(p.t * 1000).toLocaleString()}: ${p.count} requests, ${p.errors} errors">${p.errors ? `<span class="err" style="height:${100 * p.errors / Math.max(1, p.count)}%"></span>` : ""}</div>`).join("");
+  $("#usage-chart-note").textContent = `Requests per ${u.bucket_s >= 3600 ? "hour" : "5 minutes"}; errors in red.` + (u.log_found ? "" : " No usage log yet (tmp/usage.jsonl): the api writes it from its next restart.");
+  $("#usage-table").innerHTML = `<tr><th>Endpoint</th><th class="num">Requests</th><th class="num">Errors</th><th class="num">Avg</th><th class="num">p50</th><th class="num">p95</th><th class="hide-sm">Last</th></tr>` +
+    (u.endpoints.map(r => `<tr><td class="mono">${esc(r.endpoint)}</td><td class="num">${r.count}</td><td class="num">${r.errors || ""}</td>
+      <td class="num">${fmtMs(r.avg_ms)}</td><td class="num">${fmtMs(r.p50_ms)}</td><td class="num">${fmtMs(r.p95_ms)}</td><td class="hide-sm muted">${ago(r.last)}</td></tr>`).join("")
+      || `<tr><td colspan="7" class="muted">No requests in this period.</td></tr>`);
+}
+const fmtMs = ms => ms == null ? "" : ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : ms + " ms";
+$("#hours").onchange = loadUsage;
+
+// ---------------------------------------------------------------- models
+let allModels = [], embedModels = [];
+async function loadEmbedModels() {  // the Try page
+  const r = await api("/api/embed/models");
+  embedModels = r.models;
+  return r;
+}
+function modelFacts(m) {
+  if (m.kind !== "embedding" || m.custom) return m.facts || [];
+  return [`${m.dims} dims${m.dims_options.length > 1 ? ` (→ ${m.dims_options[m.dims_options.length - 1]})` : ""}`, `${m.params} params`,
+    `${(m.max_tokens / 1024).toFixed(0)}k tokens`, `~${m.vram_gb} GB GPU`, `MMTEB ${m.mmteb}`, m.license];
+}
+// "Our test: ..." items: what we measured ourselves.
+const pcItem = x => x.startsWith("Our test: ") ? `<li><span class="tested">our test</span>${esc(x.slice(10))}</li>` : `<li>${esc(x)}</li>`;
+function modelCard(m, r) {
+  const emb = m.kind === "embedding", usable = m.kind in {llm: 1, vlm: 1, tts: 1} && m.use !== false;
+  const state = m.started || m.in_use ? `<span class="dot ok"></span>` : m.loading || m.incomplete ? `<span class="dot warn"></span>` : m.installed ? `<span class="dot"></span>` : "";
+  const label = m.started ? "started" : m.loading ? "loading" : m.incomplete ? `downloading (${m.incomplete} files)` : m.installed ? "installed" : "not installed";
+  const off = emb && r.embed_service !== "running" ? `disabled title="Start the embed service first"` : "";
+  let buttons = "";
+  if (!m.installed && !m.incomplete) buttons = `<button class="btn primary" data-act="install">Install${m.download_gb ? ` · ${m.download_gb} GB` : ""}</button>`;
+  else if (m.installed && emb) buttons = m.started ? `<button class="btn danger" data-act="stop">Stop</button><button class="btn" data-act="try">Try</button>`
+    : `<button class="btn primary" data-act="start" ${off}>Start</button><button class="btn danger" data-act="remove">Remove</button>`;
+  else if (m.installed && usable) buttons = m.in_use ? "" : `<button class="btn primary" data-act="use">Use</button><button class="btn danger" data-act="remove">Remove</button>`;
+  else if (m.installed) buttons = `<button class="btn danger" data-act="remove">Remove</button>`;
+  if (m.custom) buttons += `<button class="btn" data-act="forget" title="Off this list (Remove deletes the files)">Forget</button>`;
+  const facts = modelFacts(m).filter(Boolean);
+  return `<div class="card" data-model="${esc(m.model)}">
+    <h3><button class="star ${m.starred ? "on" : ""}" data-star title="Favourite">${m.starred ? "★" : "☆"}</button>${state}${esc(m.name)}
+      ${m.recommended ? `<span class="chip" style="color:var(--accent)">recommended</span>` : ""}
+      ${m.sparse ? `<span class="chip" style="color:var(--ok)">keywords</span>` : ""}${m.gated ? `<span class="chip" style="color:var(--warn)">gated</span>` : ""}
+      ${m.custom ? `<span class="chip">added</span>` : ""}</h3>
+    <div class="mono"><a href="https://huggingface.co/${esc(m.model)}" target="_blank" rel="noopener" style="color:var(--muted)">${esc(m.model)} ↗</a></div>
+    ${m.description ? `<div class="small" style="margin-top:6px">${esc(m.description)}</div>` : m.unlisted ? `<div class="small muted" style="margin-top:6px">In the cache, not in the panel's list.</div>` : ""}
+    ${facts.length ? `<div class="facts">${facts.map(f => `<span class="chip">${esc(f)}</span>`).join("")}</div>` : ""}
+    ${m.pros.length || m.cons.length ? `<div class="pc-cols"><ul class="pc pros">${m.pros.map(pcItem).join("")}</ul><ul class="pc cons">${m.cons.map(pcItem).join("")}</ul></div>` : ""}
+    <textarea class="notes" data-notes placeholder="Your notes…" dir="auto">${esc(m.notes)}</textarea>
+    <div class="row small" style="margin-top:8px"><span class="chip">${label}</span>${m.bytes ? `<span class="muted">${bytes(m.bytes)}</span>` : ""}
+      ${m.in_use ? `<span class="chip" style="color:var(--accent)">in use · ${esc(m.kind)} ${esc(m.service_state)}</span>` : ""}
+      ${m.at_startup ? `<span class="chip" style="color:var(--accent)" title="Loaded when the embed service starts">at startup</span>` : ""}
+      ${m.load_seconds ? `<span class="muted">loaded in ${m.load_seconds}s</span>` : ""}</div>
+    ${m.error ? `<div class="small" style="color:var(--bad);margin-top:6px">${esc(m.error)}</div>` : ""}
+    ${buttons ? `<div class="actions">${buttons}</div>` : ""}
+  </div>`;
+}
+async function loadModels() {
+  if (document.activeElement && document.activeElement.dataset.notes) return;  // don't overwrite notes being typed
+  let r;
+  try {
+    r = await api("/api/models");
+    if (!r.kinds) throw new Error("the admin server is older than this page: run deploy/dev.sh restart admin");
+  } catch (err) { $("#models-body").innerHTML = `<div class="note" style="color:var(--bad)">Models: ${esc(err.message)}</div>`; return; }
+  allModels = r.models;
+  embedModels = r.models.filter(m => m.kind === "embedding");
+  $("#models-note").innerHTML = `Install downloads to the server's Hugging Face cache. ★ marks favourites; notes are saved on the server.` +
+    (r.embed_service !== "running" ? ` <b style="color:var(--warn)">The embed service is ${esc(r.embed_service)}: start it to start embedding models (Services → Embeddings).</b>` : "") +
+    (r.gpu ? ` GPU: ${gib(r.gpu.free_mib)} GiB free of ${gib(r.gpu.total_mib)}; embedding models use ${gib(r.gpu.allocated_mib)} GiB.` : "");
+  const fKind = $("#filter-kind").value, fText = $("#filter-text").value.trim().toLowerCase(), fInst = $("#filter-installed").checked;
+  const visible = m => (!fKind || m.kind === fKind) && (!fInst || m.installed || m.incomplete) &&
+    (!fText || `${m.model} ${m.name} ${m.description || ""}`.toLowerCase().includes(fText));
+  const sort = (a, b) => (b.starred - a.starred) || (b.installed - a.installed) || (!!b.recommended - !!a.recommended);
+  $("#models-body").innerHTML = r.kinds.map(k => {
+    const all = r.models.filter(m => m.kind === k.kind), list = all.filter(visible).sort(sort);
+    if (!list.length) return "";
+    return `<h2>${esc(k.title)} <span class="muted small" style="font-weight:400">· ${all.filter(m => m.installed).length} of ${all.length} installed</span></h2>
+      <div class="muted small" style="margin:-4px 0 10px">${esc(k.about)}</div>
+      <div class="grid full">${list.map(m => modelCard(m, r)).join("")}</div>`;
+  }).join("") || `<div class="muted" style="margin-top:12px">No model matches the filter.</div>`;
+}
+// The filter is kept per browser.
+try { const f = JSON.parse(localStorage.getItem("admin-models-filter") || "{}");
+  $("#filter-kind").value = f.kind || ""; $("#filter-text").value = f.text || ""; $("#filter-installed").checked = !!f.installed; } catch (e) {}
+function onFilter() {
+  try { localStorage.setItem("admin-models-filter", JSON.stringify({kind: $("#filter-kind").value, text: $("#filter-text").value, installed: $("#filter-installed").checked})); } catch (e) {}
+  loadModels();
+}
+$("#filter-kind").onchange = onFilter; $("#filter-installed").onchange = onFilter; $("#filter-text").oninput = onFilter;
+const modelsBusy = () => allModels.some(m => m.loading || m.incomplete) || !!document.querySelector("#jobs .dot.warn");
+$("#models-body").addEventListener("click", async e => {
+  const card = e.target.closest("[data-model]"); if (!card) return;
+  const model = card.dataset.model, m = allModels.find(x => x.model === model);
+  if (e.target.closest("[data-star]")) { await post("/api/models/notes", {model, starred: !m.starred}); return loadModels(); }
+  const act = e.target.dataset.act; if (!act) return;
+  if (act === "try") { show("try"); await showTry("embed"); $("#em-model").value = model; fillDims("#em-model", "#em-dims"); return; }
+  if (act === "remove" && !confirm(`Delete ${model}'s files (${bytes(m.bytes)})?`)) return;
+  e.target.disabled = true;
+  try {
+    const r = await post(`/api/models/${act}`, {model});
+    if (r.job) return watchJob(r.job, loadModels);
+    if (act === "use") {
+      await loadStatus();
+      const running = (r.affected || []).filter(n => (services.find(s => s.name === n) || {}).state === "running");
+      if (running.length && confirm(`${model} is now the ${m.kind} model. Recreate ${running.join(", ")} now to load it?`))
+        for (const n of running) watchJob((await post(`/api/services/${n}/recreate`)).job, loadModels);
+    }
+    loadModels();
+  } catch (err) { alert(err.message); e.target.disabled = false; }
+});
+$("#models-body").addEventListener("change", async e => {
+  if (!e.target.dataset.notes) return;
+  await post("/api/models/notes", {model: e.target.closest("[data-model]").dataset.model, notes: e.target.value});
+});
+$("#add-go").onclick = async () => {
+  const model = $("#add-repo").value.trim(); if (!model) return;
+  try { watchJob((await post("/api/models/add", {model, kind: $("#add-kind").value})).job, loadModels); $("#add-repo").value = ""; loadModels(); }
+  catch (err) { alert(err.message); }
+};
+
+// ---------------------------------------------------------------- logs
+function fillLogServices() {
+  const sel = $("#log-service");
+  if (sel.options.length) return;
+  sel.innerHTML = services.map(s => `<option value="${s.name}">${esc(s.title)}</option>`).join("");
+}
+async function loadLogs() {
+  const name = $("#log-service").value || "api";
+  const out = $("#log-out");
+  const atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
+  const r = await api(`/api/logs/${name}?tail=${$("#log-tail").value}`);
+  out.textContent = r.output || "(no output)";
+  if (atBottom) out.scrollTop = out.scrollHeight;
+}
+$("#log-service").onchange = loadLogs; $("#log-tail").onchange = loadLogs; $("#log-refresh").onclick = loadLogs;
+
+// ---------------------------------------------------------------- try: tts
+let ttsRun = null;
+async function loadTts() {
+  const st = await api("/api/status").catch(() => null);
+  const tts = st && st.services.find(s => s.name === "tts");
+  const running = tts && tts.state === "running";
+  $("#tts-model").textContent = !running ? "tts service is not running (Services → TTS → Start)"
+    : (tts.health && tts.health.models ? tts.health.models.join(", ") : "") + (tts.health && !tts.health.ok ? " · loading" : "");
+  if (!running || $("#tts-voice").options.length > 1) return;
+  const v = await fetch("/api/try/tts/voices").then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!v) return;
+  const voices = Array.isArray(v.voices) ? {"": v.voices} : v.voices;  // nano/pico/mini: {language: [names]}
+  $("#tts-voice").innerHTML = `<option value="">(default)</option>` + Object.entries(voices).map(([lang, names]) =>
+    (lang ? `<optgroup label="${esc(lang)}">` : "") + names.map(n => `<option value="${esc(n)}" data-lang="${esc(lang)}">${esc(n)}</option>`).join("") + (lang ? `</optgroup>` : "")).join("");
+  const arabic = [...$("#tts-voice").options].find(o => /arab/i.test(o.value) || o.dataset.lang === "ar");
+  if (arabic) { $("#tts-voice").value = arabic.value; if (arabic.dataset.lang) $("#tts-language").value = arabic.dataset.lang; }
+}
+$("#tts-voice").onchange = e => { const o = e.target.selectedOptions[0]; if (o && o.dataset.lang) $("#tts-language").value = o.dataset.lang; };
+
+function ttsBody() {
+  const b = {text: $("#tts-text").value.trim(), stream: $("#tts-stream").checked};
+  const set = (k, v) => { if (v !== "" && v != null) b[k] = v; };
+  set("voice", $("#tts-voice").value);
+  set("language", $("#tts-language").value.trim());
+  set("preset", $("#tts-preset").value);
+  set("speed", $("#tts-speed").value && Number($("#tts-speed").value));
+  set("chunk_chars", $("#tts-chunk").value && Number($("#tts-chunk").value));
+  if ($("#tts-normalize").checked) b.normalize = true; else b.normalize = false;
+  return b;
+}
+function ttsStats(items) {
+  $("#tts-stats").innerHTML = items.map(([k, v]) => `<div class="card stat"><div class="muted small">${k}</div><div class="v">${v}</div></div>`).join("");
+}
+const secs = s => s == null ? "–" : s.toFixed(1) + " s";
+
+function wavBlob(chunks, rate) {  // Float32Array pieces -> 16-bit WAV
+  const n = chunks.reduce((a, c) => a + c.length, 0);
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+  let o = 44;
+  for (const c of chunks) for (let i = 0; i < c.length; i++, o += 2) v.setInt16(o, Math.max(-1, Math.min(1, c[i])) * 0x7fff, true);
+  return new Blob([buf], {type: "audio/wav"});
+}
+
+async function ttsSpeak() {
+  const body = ttsBody();
+  if (!body.text) return;
+  ttsStop();
+  const run = ttsRun = {abort: new AbortController(), ctx: new (window.AudioContext || window.webkitAudioContext)(), sources: []};
+  const t0 = performance.now(), since = () => (performance.now() - t0) / 1000;
+  $("#tts-go").disabled = true; $("#tts-stop").disabled = false;
+  $("#tts-status").textContent = "waiting for the first audio…";
+  $("#tts-pieces").innerHTML = ""; $("#tts-saved").textContent = ""; $("#tts-audio").hidden = true;
+  let first = null, audioSecs = 0;
+  const pcm = [];
+  const show = (extra = []) => ttsStats([["First audio", secs(first)], ["Total time", secs(since())], ["Audio", secs(audioSecs)], ...extra]);
+  try {
+    const r = await fetch("/api/try/tts", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body), signal: run.abort.signal});
+    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail ? (typeof e.detail === "string" ? e.detail : JSON.stringify(e.detail)) : "HTTP " + r.status); }
+    if (!body.stream) {
+      const blob = await r.blob();
+      first = since();
+      const buf = await run.ctx.decodeAudioData(await blob.arrayBuffer());
+      audioSecs = buf.duration;
+      $("#tts-audio").src = URL.createObjectURL(blob); $("#tts-audio").hidden = false; $("#tts-audio").play();
+      $("#tts-saved").textContent = r.headers.get("X-Saved-Path") ? "saved: " + r.headers.get("X-Saved-Path") : "";
+      show(); $("#tts-status").textContent = "done";
+      return;
+    }
+    let next = 0, rate = 24000, pending = "";
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      pending += dec.decode(value, {stream: true});
+      let nl;
+      while ((nl = pending.indexOf("\n")) >= 0) {
+        const line = pending.slice(0, nl).trim(); pending = pending.slice(nl + 1);
+        if (!line) continue;
+        const item = JSON.parse(line);
+        if (item.error) throw new Error(item.error);
+        if (item.done) { $("#tts-saved").textContent = item.saved ? "saved: " + item.saved : ""; continue; }
+        if (first == null) first = since();
+        const bytes = Uint8Array.from(atob(item.audio), c => c.charCodeAt(0));
+        const buf = await run.ctx.decodeAudioData(bytes.buffer);
+        rate = buf.sampleRate; pcm.push(buf.getChannelData(0).slice());
+        audioSecs += buf.duration;
+        const src = run.ctx.createBufferSource(); src.buffer = buf; src.connect(run.ctx.destination);
+        const at = Math.max(run.ctx.currentTime + 0.05, next); src.start(at); next = at + buf.duration;
+        run.sources.push(src);
+        const chip = document.createElement("span");
+        chip.textContent = `#${item.index + 1} ${buf.duration.toFixed(1)}s @ ${since().toFixed(1)}s`;
+        $("#tts-pieces").append(chip);
+        setTimeout(() => chip.classList.add("playing"), (at - run.ctx.currentTime) * 1000);
+        setTimeout(() => chip.classList.remove("playing"), (at + buf.duration - run.ctx.currentTime) * 1000);
+        // Ahead of playback (generation faster than speech) or behind it (gaps)?
+        const ahead = next - run.ctx.currentTime - buf.duration;
+        $("#tts-status").textContent = `piece ${item.index + 1} arrived` + (item.index ? (ahead > 0.1 ? ` · ${ahead.toFixed(1)}s ahead of playback` : " · playback waited for it") : "");
+        show();
+      }
+    }
+    show([["Pieces", pcm.length]]);
+    $("#tts-status").textContent = `done · ${pcm.length} pieces`;
+    if (pcm.length) { $("#tts-audio").src = URL.createObjectURL(wavBlob(pcm, rate)); $("#tts-audio").hidden = false; }
+  } catch (err) {
+    if (err.name !== "AbortError") $("#tts-status").textContent = "error: " + err.message;
+  } finally {
+    if (ttsRun === run) { $("#tts-go").disabled = false; $("#tts-stop").disabled = true; }
+  }
+}
+function ttsStop() {
+  if (!ttsRun) return;
+  ttsRun.abort.abort(); ttsRun.ctx.close().catch(() => {});
+  ttsRun = null; $("#tts-go").disabled = false; $("#tts-stop").disabled = true;
+}
+$("#tts-go").onclick = ttsSpeak;
+$("#tts-stop").onclick = () => { ttsStop(); $("#tts-status").textContent = "stopped"; };
+
+// ---------------------------------------------------------------- try: embeddings
+let tryPanel = "tts";
+try { tryPanel = localStorage.getItem("admin-try") || tryPanel; } catch (e) {}
+function showTry(name) {
+  tryPanel = name;
+  try { localStorage.setItem("admin-try", name); } catch (e) {}
+  document.querySelectorAll(".try-nav [data-try]").forEach(b => b.classList.toggle("on", b.dataset.try === name));
+  document.querySelectorAll(".try-panel").forEach(p => p.hidden = p.id !== "try-" + name);
+  return ({tts: loadTts, embed: loadEmbedTry, analyze: loadAnalyze, chat: loadChat, diacritize: loadDiacritize}[name] || loadTts)();
+}
+document.querySelector(".try-nav").addEventListener("click", e => e.target.dataset.try && showTry(e.target.dataset.try));
+
+const SAMPLES = [
+  ["Invoice", "Invoice INV-2024-0457 for 12 office chairs was paid on 3 March by bank transfer."],
+  ["Password help", "To reset your account password, open Settings, choose Security, then press “Forgot password”."],
+  ["كلمة المرور", "للحصول على كلمة مرور جديدة، افتح الإعدادات ثم اختر الأمان واضغط «نسيت كلمة المرور»."],
+  ["القاهرة", "تُعدّ القاهرة أكبر مدن العالم العربي من حيث عدد السكان، ويعبرها نهر النيل."],
+  ["Photosynthesis", "Plants turn sunlight, water and carbon dioxide into sugar and oxygen: photosynthesis."],
+  ["البناء الضوئي", "تصنع النباتات غذاءها من ضوء الشمس والماء وثاني أكسيد الكربون، وتطلق الأكسجين."],
+  ["زيت الزيتون", "يُستخدم زيت الزيتون في المطبخ المتوسطي منذ آلاف السنين، وتشتهر به فلسطين وتونس."],
+  ["Budget", "The 2026 school budget raises funding for teachers by 4% and adds 30 new libraries."],
+];
+const SUGGEST = ["forgot my password", "INV-2024-0457", "أكبر مدينة عربية", "how do plants make food", "olive oil", "مكتبات المدارس"];
+
+function startedModels() { return embedModels.filter(m => m.started); }
+function fillModelSelect(sel, keep) {
+  const el = $(sel), old = keep || el.value;
+  const list = startedModels();
+  el.innerHTML = list.length ? list.map(m => `<option value="${esc(m.model)}">${esc(m.name)}</option>`).join("") : `<option value="">(no model started)</option>`;
+  if (list.some(m => m.model === old)) el.value = old;
+}
+function fillDims(modelSel, dimsSel) {
+  const m = embedModels.find(x => x.model === $(modelSel).value);
+  const el = $(dimsSel), old = Number(el.value);
+  el.innerHTML = m ? m.dims_options.map(d => `<option value="${d}">${d}</option>`).join("") : "";
+  if (m && m.dims_options.includes(old)) el.value = old;
+}
+$("#em-model").onchange = () => fillDims("#em-model", "#em-dims");
+$("#em-fill-model").onchange = () => fillDims("#em-fill-model", "#em-fill-dims");
+
+let emSpaces = [];
+const spaceKey = s => `${s.model}@${s.dims}`;
+const modelName = repo => (embedModels.find(m => m.model === repo) || {}).name || repo;
+async function loadEmbedTry() {
+  const r = await loadEmbedModels().catch(err => ({error: err.message, models: []}));
+  const started = startedModels();
+  $("#em-state").textContent = r.error ? "error: " + r.error : r.service !== "running" ? "embed service is not running (Services → Embeddings → Start)"
+    : started.length ? "started: " + started.map(m => m.name).join(", ") : "no model started (Models → Embedding models → Start)";
+  fillModelSelect("#em-model"); fillDims("#em-model", "#em-dims");
+  fillModelSelect("#em-fill-model"); fillDims("#em-fill-model", "#em-fill-dims");
+  await Promise.all([loadSpaces(), loadDocs()]);
+}
+async function loadSpaces() {
+  const r = await api("/api/try/embed/spaces");
+  emSpaces = r.spaces;
+  const startedSet = new Set(startedModels().map(m => m.model));
+  const sel = $("#em-space"), old = sel.value;
+  sel.innerHTML = emSpaces.length ? emSpaces.map(s => `<option value="${esc(spaceKey(s))}">${esc(modelName(s.model))} @ ${s.dims}${startedSet.has(s.model) ? "" : " (model not started)"}</option>`).join("")
+    : `<option value="">(no texts embedded yet: add some below)</option>`;
+  if (emSpaces.some(s => spaceKey(s) === old)) sel.value = old;
+  syncMode();
+  $("#em-spaces").innerHTML = `<tr><th>Model</th><th class="num">Dims</th><th class="num">Texts</th><th>Keywords</th><th></th></tr>` +
+    (emSpaces.map(s => `<tr data-space="${esc(spaceKey(s))}"><td>${esc(modelName(s.model))}<div class="mono muted">${esc(s.model)}</div></td><td class="num">${s.dims}</td>
+      <td class="num">${s.docs} / ${r.total_docs}</td><td>${s.sparse ? "yes" : ""}</td>
+      <td><div class="row">${s.docs < r.total_docs ? `<button class="btn" data-sp="fill">Embed ${r.total_docs - s.docs} missing</button>` : ""}
+        <button class="btn" data-sp="search">Search</button><button class="btn danger" data-sp="delete">Delete</button></div></td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">None yet.</td></tr>`);
+}
+async function loadDocs() {
+  const r = await api("/api/try/embed/docs");
+  $("#em-db").textContent = r.db;
+  $("#em-docs-title").textContent = `Texts (${r.docs.length})`;
+  $("#em-docs").innerHTML = `<tr><th class="num">#</th><th>Text</th><th class="hide-sm">Spaces</th><th></th></tr>` +
+    (r.docs.map(d => `<tr><td class="num muted">${d.id}</td><td dir="auto">${d.title ? `<b>${esc(d.title)}</b><br>` : ""}<span class="small">${esc(d.content.length > 220 ? d.content.slice(0, 220) + "…" : d.content)}</span></td>
+      <td class="hide-sm small muted">${d.spaces.map(k => esc(modelName(k.split("@")[0]) + " @ " + k.split("@")[1])).join("<br>")}</td>
+      <td><button class="btn danger" data-del="${d.id}" title="Delete">×</button></td></tr>`).join("")
+      || `<tr><td colspan="4" class="muted">No texts yet. Add some above, or “Add sample texts”.</td></tr>`);
+}
+function currentSpace() {
+  const [model, dims] = ($("#em-space").value || "").split(/@(?=\d+$)/);
+  return model ? {model, dims: Number(dims), info: embedModels.find(m => m.model === model)} : null;
+}
+function syncMode() {
+  const sp = currentSpace(), sparse = !!(sp && sp.info && sp.info.sparse);
+  [...$("#em-mode").options].forEach(o => o.disabled = o.value !== "dense" && !sparse);
+  if (!sparse) $("#em-mode").value = "dense";
+  document.querySelectorAll(".em-hybrid").forEach(l => l.hidden = $("#em-mode").value !== "hybrid");
+}
+$("#em-space").onchange = syncMode; $("#em-mode").onchange = syncMode;
+$("#em-suggest").innerHTML = `<span class="muted">Try:</span>` + SUGGEST.map(q => `<button class="link" data-q="${esc(q)}" dir="auto">${esc(q)}</button>`).join(" · ");
+$("#em-suggest").onclick = e => { if (e.target.dataset.q) { $("#em-query").value = e.target.dataset.q; emSearch(); } };
+
+function afterEmbedJob() { loadSpaces(); loadDocs(); }
+async function addTexts(items) {
+  const model = $("#em-model").value;
+  if (!model && !confirm("No model started: store the texts without vectors?")) return;
+  const r = await post("/api/try/embed/docs", {items, model, dims: Number($("#em-dims").value) || 0});
+  await loadDocs();
+  if (r.job) watchJob(r.job, j => { afterEmbedJob(); if (j.code === 0 && model) { $("#em-space").value = `${model}@${$("#em-dims").value}`; syncMode(); } });
+}
+$("#em-add").onclick = async () => {
+  const text = $("#em-content").value.trim(); if (!text) return;
+  const parts = $("#em-split").checked ? text.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean) : [text];
+  const title = $("#em-title").value.trim();
+  try {
+    await addTexts(parts.map((content, i) => ({title: title && parts.length > 1 ? `${title} (${i + 1})` : title, content})));
+    $("#em-content").value = ""; $("#em-title").value = "";
+  } catch (err) { alert(err.message); }
+};
+$("#em-sample").onclick = () => addTexts(SAMPLES.map(([title, content]) => ({title, content}))).catch(err => alert(err.message));
+$("#em-fill").onclick = async () => {
+  const model = $("#em-fill-model").value; if (!model) return alert("Start a model first (Models page).");
+  try { watchJob((await post("/api/try/embed/fill", {model, dims: Number($("#em-fill-dims").value)})).job, afterEmbedJob); } catch (err) { alert(err.message); }
+};
+$("#em-spaces").addEventListener("click", async e => {
+  const act = e.target.dataset.sp; if (!act) return;
+  const key = e.target.closest("[data-space]").dataset.space, [model, dims] = key.split(/@(?=\d+$)/);
+  if (act === "search") { $("#em-space").value = key; syncMode(); $("#em-query").focus(); return; }
+  if (act === "delete") { if (!confirm(`Delete the vectors of ${modelName(model)} @ ${dims}? (The texts stay.)`)) return;
+    await post("/api/try/embed/spaces/delete", {model, dims: Number(dims)}); return loadSpaces(); }
+  try { watchJob((await post("/api/try/embed/fill", {model, dims: Number(dims)})).job, afterEmbedJob); } catch (err) { alert(err.message); }
+});
+$("#em-docs").addEventListener("click", async e => {
+  const id = e.target.dataset.del; if (!id) return;
+  await post("/api/try/embed/docs/delete", {id: Number(id)}); loadDocs(); loadSpaces();
+});
+
+function hitHtml(h, i, mode, top) {
+  const pct = Math.max(0, Math.min(100, 100 * h.score / (top || 1)));
+  const parts = [`meaning ${h.dense.toFixed(3)}`];
+  if (h.keyword != null) parts.push(`keywords ${h.keyword.toFixed(3)}`);
+  return `<div class="hit" dir="auto">
+    <div class="row small"><b>#${i + 1}</b><span class="scorebar"><div style="width:${pct}%"></div></span><b>${h.score.toFixed(3)}</b><span class="muted">${parts.join(" · ")}</span><span class="muted">text ${h.id}</span></div>
+    ${h.title ? `<div style="margin-top:4px"><b>${esc(h.title)}</b></div>` : ""}<div class="content small">${esc(h.content)}</div>
+    ${Object.keys(h.matched || {}).length ? `<div class="small" style="margin-top:4px"><span class="muted">matched:</span> ${Object.entries(h.matched).map(([t, w]) => `<span class="kw hitkw">${esc(t)}<b>${w.toFixed(3)}</b></span>`).join("")}</div>` : ""}
+  </div>`;
+}
+async function emSearch() {
+  const sp = currentSpace(), query = $("#em-query").value.trim();
+  if (!sp) return alert("Add texts and embed them first.");
+  if (!query) return;
+  const mode = $("#em-mode").value;
+  $("#em-results").innerHTML = `<div class="muted">searching…</div>`; $("#em-qkw").innerHTML = ""; $("#em-timing").textContent = "";
+  try {
+    const r = await post("/api/try/embed/search", {model: sp.model, dims: sp.dims, query, mode, k: Number($("#em-k").value) || 5,
+      dense_weight: Number($("#em-dw").value), sparse_weight: Number($("#em-sw").value)});
+    const kws = Object.entries(r.query_keywords || {});
+    $("#em-qkw").innerHTML = kws.length ? `<div class="small"><span class="muted">query keywords (BGE-M3 weights):</span> ${kws.map(([t, w]) => `<span class="kw">${esc(t)}<b>${w.toFixed(2)}</b></span>`).join("")}</div>` : "";
+    $("#em-timing").textContent = `${r.results.length} of ${r.searched} texts · query embedded in ${r.ms.embed} ms · scored in ${r.ms.search} ms`;
+    const top = r.results.length ? r.results[0].score : 1;
+    $("#em-results").innerHTML = r.results.map((h, i) => hitHtml(h, i, mode, top)).join("") || `<div class="muted">No match${mode === "keyword" ? " (no shared keywords)" : ""}.</div>`;
+  } catch (err) { $("#em-results").innerHTML = `<div style="color:var(--bad)">${esc(err.message)}</div>`; }
+}
+$("#em-search").onclick = emSearch;
+$("#em-query").addEventListener("keydown", e => { if (e.key === "Enter") emSearch(); });
+$("#em-compare").onclick = async () => {
+  const query = $("#em-query").value.trim(); if (!query) return;
+  const started = new Set(startedModels().map(m => m.model));
+  const list = emSpaces.filter(s => started.has(s.model));
+  if (!list.length) return alert("No space whose model is started.");
+  $("#em-qkw").innerHTML = ""; $("#em-timing").textContent = "Meaning search in every space whose model is started.";
+  $("#em-results").innerHTML = `<div class="compare">${list.map(s => `<div class="card" data-cmp="${esc(spaceKey(s))}"><b>${esc(modelName(s.model))} @ ${s.dims}</b><div class="muted small">searching…</div></div>`).join("")}</div>`;
+  await Promise.all(list.map(async s => {
+    const el = document.querySelector(`[data-cmp="${CSS.escape(spaceKey(s))}"]`);
+    try {
+      const r = await post("/api/try/embed/search", {model: s.model, dims: s.dims, query, mode: "dense", k: Number($("#em-k").value) || 5});
+      el.innerHTML = `<b>${esc(modelName(s.model))} @ ${s.dims}</b><div class="muted small">${r.ms.embed} ms</div>` +
+        r.results.map((h, i) => `<div class="small" dir="auto" style="margin-top:6px"><b>${h.score.toFixed(3)}</b> ${esc(h.title || h.content.slice(0, 60))}</div>`).join("");
+    } catch (err) { el.innerHTML = `<b>${esc(modelName(s.model))}</b><div class="small" style="color:var(--bad)">${esc(err.message)}</div>`; }
+  }));
+};
+
+// ---------------------------------------------------------------- try: analyze pages
+const BLOCK_COLORS = {title: "#d1435b", heading: "#e07b00", text: "#2f6feb", "list-item": "#1f9d55", table: "#8b5cf6", figure: "#0ea5e9",
+  caption: "#14b8a6", formula: "#c026d3", note: "#a16207", reference: "#64748b", header: "#94a3b8", footer: "#94a3b8", "page-number": "#94a3b8", other: "#6b7280"};
+let anResult = null, anPage = 0, anSel = null;
+try { $("#an-path").value = localStorage.getItem("admin-an-path") || ""; } catch (e) {}
+async function loadAnalyze() {
+  if ($("#an-files").options.length) return;
+  const r = await api("/api/try/pdfs").catch(err => ({error: err.message, files: []}));
+  $("#an-state").textContent = r.error ? r.error : `${r.files.length} PDFs on the server`;
+  $("#an-files").innerHTML = r.files.map(f => `<option value="${esc(f)}">`).join("");
+}
+function parsePages(text) {
+  const out = [];
+  for (const piece of text.split(/[,\s]+/).filter(Boolean)) {
+    const m = piece.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) throw new Error(`pages: "${piece}" is not a number or range`);
+    for (let i = Number(m[1]); i <= Number(m[2] ?? m[1]); i++) out.push(i);
+  }
+  return [...new Set(out)];
+}
+$("#an-path").addEventListener("change", async () => {
+  const path = $("#an-path").value.trim(); if (!path) return;
+  try { localStorage.setItem("admin-an-path", path); } catch (e) {}
+  const r = await api(`/api/try/pdf-pages?path=${encodeURIComponent(path)}`).catch(err => ({error: err.message}));
+  $("#an-status").textContent = r.error ? "error: " + r.error : `${r.pages} pages (0 to ${r.pages - 1})`;
+});
+$("#an-go").onclick = async () => {
+  const path = $("#an-path").value.trim(); if (!path) return alert("Choose a PDF.");
+  let pages; try { pages = parsePages($("#an-pages").value); } catch (err) { return alert(err.message); }
+  const model = $("#an-model").value, body = {path, page_indexes: pages, model, coordinates_dpi: 96, dpi: Number($("#an-dpi").value) || 300,
+    rtl_order: $("#an-rtl").checked, printed_page: $("#an-printed").checked, group_lines: $("#an-group").checked};
+  if (model === "paddle" && $("#an-vl").checked) body.vl = true;
+  else if (model !== "tesseract") { if ($("#an-fast").checked) body.fast = true; if ($("#an-markers").checked) body.markers = true; }
+  const lang = $("#an-lang").value.split(/[,\s]+/).filter(Boolean); if (lang.length) body.language = lang;
+  try { localStorage.setItem("admin-an-path", path); } catch (e) {}
+  $("#an-go").disabled = true; $("#an-status").textContent = `analyzing ${pages.length} page(s)…`;
+  const t0 = performance.now();
+  try {
+    const r = await fetch("/api/try/analyze", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data));
+    anResult = data; anPage = 0; anSel = null;
+    $("#an-status").textContent = `done in ${((performance.now() - t0) / 1000).toFixed(1)} s · ${data.pages.length} page(s)`;
+    $("#an-json").textContent = JSON.stringify(data, null, 1);
+    $("#an-out").hidden = false; renderAnalyze();
+  } catch (err) { $("#an-status").textContent = "error: " + err.message; }
+  finally { $("#an-go").disabled = false; }
+};
+function renderAnalyze() {
+  const pages = anResult.pages, page = pages[anPage];
+  $("#an-tabs").innerHTML = pages.map((p, i) => `<button class="btn ${i === anPage ? "primary" : ""}" data-p="${i}">page ${p.page_index}${p.printed_page != null ? ` · printed ${esc(p.printed_page)}` : ""}</button>`).join("");
+  const lines = document.querySelector("input[name=an-show]:checked").value === "lines";
+  const items = lines ? page.parts.flatMap(pt => (pt.lines || []).map(l => ({...l, block_type: pt.block_type, label: pt.label}))) : page.parts;
+  const W = page.page_width, H = page.page_height;
+  $("#an-info").textContent = `${page.parts.length} parts · ${page.parts.reduce((a, p) => a + (p.lines || []).length, 0)} lines · language ${esc(JSON.stringify(page.language ?? "")).slice(0, 60)}`;
+  const color = it => BLOCK_COLORS[it.block_type || "text"] || BLOCK_COLORS.other;
+  const pageEl = $("#an-page");
+  pageEl.classList.toggle("labels", $("#an-labels").checked);
+  pageEl.innerHTML = `<img src="/api/try/page-image?path=${encodeURIComponent(anResult.path)}&page=${page.page_index}&dpi=96" alt="page ${page.page_index}">` +
+    items.map((it, i) => { const c = it.coordinates; return `<div class="an-box ${anSel === i ? "sel" : ""}" data-i="${i}" style="--c:${color(it)};left:${100 * c.x / W}%;top:${100 * c.y / H}%;width:${100 * c.width / W}%;height:${100 * c.height / H}%"><span>${esc(it.id)} ${esc(it.block_type || it.label || "")}</span></div>`; }).join("");
+  $("#an-parts").innerHTML = items.map((it, i) => `<div class="an-part ${anSel === i ? "sel" : ""}" data-i="${i}" style="--c:${color(it)}">
+      <div class="row small"><b>${esc(it.id)}</b>${it.block_type ? `<span class="chip">${esc(it.block_type)}</span>` : ""}${it.label && it.label !== it.block_type ? `<span class="muted">${esc(it.label)}</span>` : ""}
+        ${it.marker ? `<span class="chip" style="color:var(--accent)">marker ${esc(it.marker.content ?? it.marker)}</span>` : ""}${it.confidence != null ? `<span class="muted">${it.confidence}%</span>` : ""}</div>
+      <div class="content" dir="${esc(it.dir || "auto")}">${esc(it.content)}</div></div>`).join("") || `<div class="muted">No parts.</div>`;
+}
+function anSelect(i) {
+  anSel = anSel === i ? null : i;
+  document.querySelectorAll("#an-page .an-box, #an-parts .an-part").forEach(el => el.classList.toggle("sel", Number(el.dataset.i) === anSel));
+  const part = document.querySelector(`#an-parts .an-part[data-i="${i}"]`);
+  if (anSel != null && part) part.scrollIntoView({block: "nearest"});
+}
+$("#an-tabs").onclick = e => { if (e.target.dataset.p) { anPage = Number(e.target.dataset.p); anSel = null; renderAnalyze(); } };
+$("#an-page").onclick = e => { const b = e.target.closest(".an-box"); if (b) anSelect(Number(b.dataset.i)); };
+$("#an-parts").onclick = e => { const p = e.target.closest(".an-part"); if (p) anSelect(Number(p.dataset.i)); };
+document.querySelectorAll("input[name=an-show]").forEach(r => r.onchange = () => { anSel = null; if (anResult) renderAnalyze(); });
+$("#an-labels").onchange = () => anResult && renderAnalyze();
+
+// ---------------------------------------------------------------- try: chat
+let chMessages = [], chRun = null, chImage = null;
+async function loadChat() {
+  const st = await api("/api/status").catch(() => null);
+  const running = st ? st.services.filter(s => s.name in {llm: 1, vlm: 1} && s.state === "running").map(s => s.name) : [];
+  if (running.length && !running.includes($("#ch-svc").value)) $("#ch-svc").value = running[0];
+  const svc = $("#ch-svc").value;
+  if (!running.includes(svc)) { $("#ch-model").textContent = `the ${svc} service is not running (Services → Start)`; chModel = null; return; }
+  const r = await api(`/api/try/chat/${svc}/models`).catch(err => ({error: err.message}));
+  chModel = r.data && r.data[0] ? r.data[0].id : null;
+  $("#ch-model").textContent = chModel || (r.error ? "not ready: " + r.error : "loading…");
+}
+let chModel = null;
+$("#ch-svc").onchange = loadChat;
+$("#ch-image").onchange = () => {
+  const f = $("#ch-image").files[0]; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => { chImage = rd.result; $("#ch-image-name").textContent = f.name + " ✕"; }; rd.readAsDataURL(f);
+};
+$("#ch-image-name").onclick = () => { chImage = null; $("#ch-image").value = ""; $("#ch-image-name").textContent = ""; };
+function splitThink(text) {  // Qwen3 thinking: <think>…</think> before the answer
+  const m = text.match(/^\s*<think>([\s\S]*?)(<\/think>|$)([\s\S]*)$/);
+  return m ? {think: m[1].trim(), answer: m[3], open: !m[2]} : {think: "", answer: text};
+}
+function renderChat() {
+  $("#ch-log").innerHTML = chMessages.map(m => {
+    if (m.role === "user") {
+      const text = typeof m.content === "string" ? m.content : m.content.find(c => c.type === "text").text;
+      const img = typeof m.content === "string" ? "" : (m.content.find(c => c.type === "image_url") || {}).image_url;
+      return `<div class="msg user" dir="auto">${esc(text)}${img ? `<img src="${esc(img.url)}">` : ""}</div>`;
+    }
+    const {think, answer, open} = splitThink(m.content || "");
+    const reasoning = (m.reasoning || "") + think;
+    return `<div class="msg assistant" dir="auto">${reasoning ? `<details ${open ? "open" : ""}><summary>thinking</summary>${esc(reasoning)}</details>` : ""}${esc(answer) || (m.pending ? "…" : "")}${m.meta ? `<div class="meta">${esc(m.meta)}</div>` : ""}</div>`;
+  }).join("");
+  $("#ch-log").scrollTop = $("#ch-log").scrollHeight;
+}
+async function chSend() {
+  const text = $("#ch-input").value.trim(); if (!text || chRun) return;
+  if (!chModel) await loadChat();
+  if (!chModel) return alert("No model: start the llm or vlm service.");
+  chMessages.push({role: "user", content: chImage ? [{type: "text", text}, {type: "image_url", image_url: {url: chImage}}] : text});
+  $("#ch-input").value = ""; $("#ch-image-name").onclick();
+  const reply = {role: "assistant", content: "", reasoning: "", pending: true};
+  chMessages.push(reply); renderChat();
+  const messages = [...($("#ch-system").value.trim() ? [{role: "system", content: $("#ch-system").value.trim()}] : []),
+    ...chMessages.filter(m => m !== reply).map(m => ({role: m.role, content: m.content}))];
+  const body = {model: chModel, messages, temperature: Number($("#ch-temp").value), max_tokens: Number($("#ch-max").value) || 1024,
+    stream: true, stream_options: {include_usage: true}, chat_template_kwargs: {enable_thinking: $("#ch-think").checked}};
+  if ($("#ch-json").checked) body.response_format = {type: "json_object"};
+  chRun = new AbortController(); $("#ch-send").disabled = true; $("#ch-stop").disabled = false;
+  const t0 = performance.now(); let first = null, usage = null;
+  try {
+    const r = await fetch(`/api/try/chat/${$("#ch-svc").value}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body), signal: chRun.signal});
+    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.message || (e.error && (e.error.message || e.error)) || e.detail || "HTTP " + r.status); }
+    const reader = r.body.getReader(), dec = new TextDecoder(); let pending = "";
+    for (;;) {
+      const {value, done} = await reader.read(); if (done) break;
+      pending += dec.decode(value, {stream: true});
+      let nl;
+      while ((nl = pending.indexOf("\n")) >= 0) {
+        const line = pending.slice(0, nl).trim(); pending = pending.slice(nl + 1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim(); if (data === "[DONE]") continue;
+        const chunk = JSON.parse(data);
+        if (chunk.usage) usage = chunk.usage;
+        const delta = (chunk.choices && chunk.choices[0] && chunk.choices[0].delta) || {};
+        if (delta.content || delta.reasoning_content) { if (first == null) first = performance.now() - t0; }
+        reply.content += delta.content || ""; reply.reasoning += delta.reasoning_content || "";
+        renderChat();
+      }
+    }
+    const total = (performance.now() - t0) / 1000, gen = total - (first || 0) / 1000;
+    reply.meta = `first token ${((first || 0) / 1000).toFixed(2)} s · total ${total.toFixed(1)} s` +
+      (usage ? ` · ${usage.prompt_tokens} in, ${usage.completion_tokens} out · ${(usage.completion_tokens / Math.max(gen, 0.001)).toFixed(0)} tokens/s` : "");
+  } catch (err) { if (err.name !== "AbortError") reply.meta = "error: " + err.message; else reply.meta = "stopped"; }
+  finally { reply.pending = false; chRun = null; $("#ch-send").disabled = false; $("#ch-stop").disabled = true; renderChat(); }
+}
+$("#ch-send").onclick = chSend;
+$("#ch-input").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) chSend(); });
+$("#ch-stop").onclick = () => chRun && chRun.abort();
+$("#ch-clear").onclick = () => { chMessages = []; renderChat(); };
+
+// ---------------------------------------------------------------- try: diacritize
+async function loadDiacritize() {
+  const h = await api("/api/try/api-health").catch(err => ({error: err.message}));
+  $("#di-state").textContent = h.error ? h.error : "models: " + Object.entries(h.models || {}).map(([k, v]) => `${k}${v === true ? "" : v === "disabled" ? " (off)" : " (loading)"}`).join(", ");
+}
+let diResults = null;
+function renderDiacritize() {
+  const entries = Object.entries(diResults.results);
+  const words = entries.map(([, r]) => (r.text || "").split(/\s+/));
+  const sameLength = words.length > 1 && words.every(w => w.length === words[0].length);
+  const majority = sameLength ? words[0].map((_, i) => {
+    const counts = {}; words.forEach(w => counts[w[i]] = (counts[w[i]] || 0) + 1);
+    return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+  }) : null;
+  const mark = $("#di-diff").checked && majority;
+  $("#di-out").innerHTML = entries.map(([name, r], k) => `<div class="card">
+      <div class="row"><b>${esc(name)}</b><span class="spacer"></span>${r.time_ms != null ? `<span class="muted small">${Math.round(r.time_ms)} ms</span>` : ""}
+        ${r.text ? `<button class="btn" data-copy="${k}">Copy</button>` : ""}</div>
+      ${r.error ? `<div style="color:var(--bad);margin-top:6px">${esc(r.error)}</div>` :
+        `<div class="dia-text" dir="rtl" lang="ar">${mark ? words[k].map((w, i) => w === majority[i] ? esc(w) : `<mark title="most models: ${esc(majority[i])}">${esc(w)}</mark>`).join(" ") : esc(r.text)}</div>`}
+    </div>`).join("");
+}
+$("#di-go").onclick = async () => {
+  const text = $("#di-text").value.trim(); if (!text) return;
+  $("#di-go").disabled = true; $("#di-status").textContent = "running…";
+  const t0 = performance.now();
+  try {
+    const r = await fetch("/api/try/diacritize", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data));
+    diResults = data; renderDiacritize();
+    $("#di-status").textContent = `done in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+  } catch (err) { $("#di-status").textContent = "error: " + err.message; }
+  finally { $("#di-go").disabled = false; }
+};
+$("#di-diff").onchange = () => diResults && renderDiacritize();
+$("#di-out").onclick = e => { const k = e.target.dataset.copy; if (k != null) navigator.clipboard.writeText(Object.values(diResults.results)[k].text); };
+
+// ---------------------------------------------------------------- refresh
+async function refresh() {
+  try {
+    if (tab === "overview") await loadStatus();
+    else if (tab === "settings") { await loadSettings(); if (!services.length) await loadStatus(); }
+    else if (tab === "usage") await loadUsage();
+    else if (tab === "models") await loadModels();
+    else if (tab === "logs") { if (!services.length) await loadStatus(); await loadLogs(); }
+    else if (tab === "try") await showTry(tryPanel);
+  } catch (err) { $("#updated").textContent = "error: " + err.message; }
+}
+setInterval(() => {
+  if (document.hidden) return;
+  if (tab === "overview") loadStatus().catch(() => {});
+  if (tab === "logs" && $("#log-follow").checked) loadLogs().catch(() => {});
+  if (tab === "models" && modelsBusy()) loadModels().catch(() => {});
+}, 3000);
+setInterval(() => { if (!document.hidden && tab === "usage") loadUsage().catch(() => {}); }, 30000);
+show(tab);
+// Jobs still running (e.g. the startup of enabled services) when the page opens.
+api("/api/jobs").then(jobs => jobs.filter(j => !j.done).forEach(j => watchJob(j.id))).catch(() => {});
+</script>
+</body>
+</html>

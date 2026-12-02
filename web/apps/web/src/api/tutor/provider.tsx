@@ -39,8 +39,8 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
   // its board, caption, options and tasks.
   const live = useLiveAnswer({ onServerStatus })
   const {
-    isBoardOpen, setIsBoardOpen, setIsBoardHidden, boardContent, boardLines, boardStale, boardWrites,
-    captionText, captionLang, messages, aiTasks, dismissAiTask,
+    isBoardOpen, setIsBoardOpen, setIsBoardHidden, boardContent, boardStepId, boardLines, boardWrites,
+    captionText, captionLang, captionStepId, captionLineId, messages, aiTasks, dismissAiTask,
   } = live
 
   // The device stays awake while the tutor is talking.
@@ -55,6 +55,8 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
     setMicStarting(true)
     let failure: unknown
     try {
+      // (Not started yet: said as a failure, as the mic's own are.)
+      if (!mic) throw new Error('The voice is still starting')
       await mic.start();
     } catch (err) {
       failure = err
@@ -77,13 +79,13 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
     if (choice === 'retry') await startMic()
   }
   const stopMic: TutorContextType["stopMic"] = async () => {
-    await mic.stop(false);
+    await mic?.stop(false);
   }
 
   // The user tapped the AI while it was thinking or speaking: stop the
   // answer here (including what the server is still sending) and there.
   const cancelRequest: TutorContextType["cancelRequest"] = async () => {
-    mic.cancelPlayback();
+    mic?.cancelPlayback();
     void cancelAnswer();
     endBusy()
   }
@@ -93,16 +95,16 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
   // resuming), so it carries that stream's stepId.
   const pauseRequest: TutorContextType["pauseRequest"] = async () => {
     void pauseAnswer();
-    await mic.stopPlaying();
+    await mic?.stopPlaying();
   }
   const resumeRequest: TutorContextType["resumeRequest"] = async () => {
-    await mic.resumePlaying();
+    await mic?.resumePlaying();
     void resumeAnswer();
   }
 
   const resetTutor: TutorContextType["resetTutor"] = () => {
     if (aiStatus === "thinking" || aiStatus === "speaking" || aiStatus === "paused") {
-      mic.cancelPlayback();
+      mic?.cancelPlayback();
       void cancelAnswer();
     }
     endBusy()
@@ -119,10 +121,12 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
         setIsBoardOpen,
         setIsBoardHidden,
         boardContent,
+        boardStepId,
         boardLines,
-        boardStale,
         boardWrites,
         captionText,
+        captionStepId,
+        captionLineId,
         captionLang,
         aiTasks,
         stopAiTask,

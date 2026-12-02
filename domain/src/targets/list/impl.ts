@@ -7,7 +7,7 @@ import { Def, serviceName } from './def.js';
 import { GetBook } from '../../books/index.js';
 import { ListUserKnowledgeAssessments } from '../../assessments/index.js';
 import { GetKnowledge } from '../../knowledge/index.js';
-import { calculateTargetProgress } from '../get/impl.js';
+import { calculateTargetProgress, calculateTargetProgress2 } from '../get/impl.js';
 
 export const createService = (
     context: {
@@ -44,18 +44,23 @@ export const createService = (
             next: getRes.data.next?.id,
         };
         
-        if(params.include?.includes("books")) {
-            data.books = await Promise.all(items.filter(it => it.bookUid).map(async it => {
-                return (await depends.getBook({uid: it.bookUid!}, scope)).data.item
-            }))
-        }
+        // if(params.include?.includes("books")) {
+        //     data.books = await Promise.all(items.filter(it => it.bookUid).map(async it => {
+        //         return (await depends.getBook({uid: it.bookUid!}, scope)).data.item
+        //     }))
+        // }
         
         if(params.include?.includes("progress")) {
-            const assessments = (await depends.listUserKnowledgeAssessments({userUid: params.userUid}, scope)).data.items
+            const assessments = (await depends.listUserKnowledgeAssessments({userUid: params.userUid}, scope)).data.items.map(it => it.items).flat()
             
             data.targetProgresses = await Promise.all(items.map(async it => {
-                const knowledge = (await depends.getKnowledge({uid: it.bookUid!}, scope)).data.item
-                return calculateTargetProgress(knowledge, assessments, it)
+                // const knowledge = (await depends.getKnowledge({uid: it.bookUid!}, scope)).data.item
+                // const knowledges = await Promise.all(
+                //     (it.scope?.books ?? []).map(async book => { // optional is temp workaround.
+                //         return (await depends.getKnowledge({uid: book.bookUid}, scope)).data.item
+                //     })
+                // )
+                return calculateTargetProgress2(assessments, it)
             }))
             
         }

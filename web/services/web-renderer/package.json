@@ -1,0 +1,19 @@
+{
+  "name": "@edu-ai/web-renderer",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The web's own code run on the server, for what the backend needs drawn as the apps draw it: first, pictures of the chat's boards (docs/web-renderer.md).",
+  "scripts": {
+    "build:page": "node scripts/build-page.mjs",
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "playwright": "1.48.2"
+  },
+  "devDependencies": {
+    "tsx": "4.19.2"
+  }
+}

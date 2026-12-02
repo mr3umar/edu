@@ -72,11 +72,12 @@ export const createService = (
                 },
                 body: JSON.stringify({
                     text: textToken,
-                    voice_id: 'luna', //'Carina',
+                    // good so far: luna, lumen
+                    voice_id: 'naksh', //'kepler', //'perseus', // 'luna', //'Carina',
                     output_format: { codec: 'pcm', sample_rate: 24000, bit_rate: 128000 },
                     language: 'ar-SA',
                     text_normalization: true, //Enable text normalization before synthesis. When enabled, the model normalizes written-form text (e.g. numbers, abbreviations, symbols) into spoken-form before generating audio.
-                    // speed: 0.85,
+                    speed: 0.9,
                     optimize_streaming_latency: 1, //to reduce first-chunk size
                 }),
             });
@@ -162,6 +163,7 @@ export const createService = (
                         chunkIndex: chunkSeq,
                         chunk: toSend,
                         completed: false,
+                        uploadUid: params.uploadUid,
                     }, scope)
                 }
             }
@@ -186,7 +188,8 @@ export const createService = (
                         taskUid: params.taskUid,
                         chunkIndex: chunkSeq,
                         chunk: finalChunk,
-                        completed: true
+                        completed: true,
+                        uploadUid: params.uploadUid,
                     }, scope)
                 }
             }
@@ -194,7 +197,8 @@ export const createService = (
                 await depends.onTTSChunk({
                     taskUid: params.taskUid,
                     chunkIndex: chunkSeq,
-                    completed: true
+                    completed: true,
+                    uploadUid: params.uploadUid,
                 }, scope)
             }
 

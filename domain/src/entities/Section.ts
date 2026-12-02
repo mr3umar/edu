@@ -5,6 +5,9 @@ export type SectionE = {
     pk: ItemPK;
     data: {
         title?: string;
+        summary?: string;
+        keyTakeaways?: string[];
+        parentSectionIndex?: number;
     };
     meta: MetaData
     links: {};

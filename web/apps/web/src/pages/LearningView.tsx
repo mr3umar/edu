@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
 import { ItemDialog, TopicCard } from '../components/learning/KnowledgeItems';
 import type { KnowledgeTopic } from '@edu-ai/core/api/knowledgeItem';
-import { Button } from '../components/ui/button';
-import { JourneyBars, Segmented, WeekCard } from '../components/learning/LearningCards';
+import { Button } from '../components/h/Button';
+import { Chip as HChip, Segmented } from '../components/h/Chip';
+import { JourneyChart } from '../components/h/JourneyChart';
+import { LearningDays } from '../components/h/home/LearningDays';
 import { useKnowledgeItems, type KnowledgeItem } from '@edu-ai/core/api/learning';
 import { useLearningPage, type LearnedSection } from '@edu-ai/core/hooks/useLearningPage';
 import { LEARNING_WORDS } from '@edu-ai/core/lib/learningWords';
@@ -18,6 +20,7 @@ import {
   subjectColor,
   subjectName,
   topicLabel,
+  topicSummary,
 } from '../lib/learningLabels';
 import { useSubjects } from '@edu-ai/core/api/subjects';
 import { cn } from '../lib/utils';
@@ -27,7 +30,7 @@ const COPY = LEARNING_WORDS;
 
 type Copy = (typeof COPY)[AppLang];
 
-const CARD = 'rounded-lg bg-surface shadow-card';
+const CARD = 'rounded-xl bg-surface';
 
 
 // The learning page: the week, the journey (learned per week or month; a bar
@@ -69,18 +72,18 @@ export default function LearningView() {
     <div className="flex min-h-dvh flex-col bg-bg">
       <PageHeader title={t.title} onBack={() => navigate('/')} wide />
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 sm:px-6 sm:py-8">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <main className="mx-auto flex w-full max-w-[834px] flex-1 flex-col gap-2.5 px-3.5 pb-28 pt-2 sm:gap-3.5 sm:px-8">
+        <div className="grid grid-cols-1 gap-2.5 sm:gap-3.5 md:grid-cols-2">
           {progress.data ? (
-            <WeekCard progress={progress.data} lang={lang} />
+            <LearningDays progress={progress.data} lang={lang} link={false} />
           ) : (
             <CardPlaceholder loading={progress.loading} error={progress.error} onRetry={progress.reload} lang={lang} className="rounded-xl" />
           )}
 
-          <section className={cn(CARD, 'flex flex-col gap-4 p-5')} aria-labelledby="journey-title">
+          <section className={cn(CARD, 'flex flex-col gap-4 rounded-2xl p-4.5 sm:p-5.5')} aria-labelledby="journey-title">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-0.5">
-                <h2 id="journey-title" className="text-[15px] font-bold text-text">{t.journey}</h2>
+                <h2 id="journey-title" className="text-[15px] font-semibold text-text">{t.journey}</h2>
                 {history.data && (
                   <p className="text-xs text-text-muted">
                     {t.total(history.data.total)}
@@ -96,7 +99,7 @@ export default function LearningView() {
               />
             </div>
             {history.data ? (
-              <JourneyBars
+              <JourneyChart
                 history={history.data}
                 granularity={granularity}
                 lang={lang}
@@ -104,13 +107,13 @@ export default function LearningView() {
                 onSelect={page.chooseBar}
               />
             ) : (
-              <CardPlaceholder loading={history.loading} error={history.error} onRetry={history.reload} lang={lang} className="min-h-[140px] shadow-none" />
+              <CardPlaceholder loading={history.loading} error={history.error} onRetry={history.reload} lang={lang} className="min-h-[140px] bg-surface-2" />
             )}
           </section>
         </div>
 
         <section className="mt-4 flex flex-col gap-3" aria-labelledby="learned-title">
-          <h2 id="learned-title" className="text-[17px] font-bold text-text">{t.learnedTitle}</h2>
+          <h2 id="learned-title" className="px-1 pt-3.5 text-[19px] font-semibold text-text">{t.learnedTitle}</h2>
 
           <ChipRow label={t.subjects}>
             <Chip on={!subjectKey} onClick={() => page.chooseSubject(undefined)}>{t.all}</Chip>
@@ -188,7 +191,7 @@ function CardPlaceholder({
     return (
       <div className={cn(CARD, 'flex min-h-[212px] flex-col items-center justify-center gap-3 p-5 text-center text-[13px] text-text-muted', className)}>
         <span role="alert">{t.loadError}: {errorMessage(error, lang)}</span>
-        <Button variant="secondary" size="sm" onClick={onRetry}>{t.retry}</Button>
+        <Button variant="tonal" onClick={onRetry}>{t.retry}</Button>
       </div>
     );
   }
@@ -196,8 +199,8 @@ function CardPlaceholder({
     <div
       aria-busy={loading}
       className={cn(
-        'min-h-[212px] rounded-lg bg-surface-2 transition-opacity duration-180',
-        phase === 'shown' ? 'animate-pulse' : 'opacity-0',
+        'min-h-[212px] rounded-2xl bg-surface transition-opacity duration-180',
+        phase !== 'shown' && 'opacity-0',
         className,
       )}
     />
@@ -206,29 +209,15 @@ function CardPlaceholder({
 
 function ChipRow({ label, small, children }: { label: string; small?: boolean; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className={cn('-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6', small && '-mt-1')}>
+    <div role="group" aria-label={label} className={cn('-mx-3.5 flex gap-2 overflow-x-auto px-3.5 pb-1 sm:-mx-8 sm:px-8', small && '-mt-1')}>
       {children}
     </div>
   );
 }
 
+// A filter chip: H's (components/h/Chip), its content as given.
 function Chip({ on, small, onClick, children }: { on: boolean; small?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97]',
-        small ? 'h-8 rounded-md px-3 text-xs' : 'h-9 rounded-full px-3.5 text-[13px]',
-        on
-          ? small ? 'bg-accent-50 text-accent-700' : 'bg-accent-600 text-accent-foreground'
-          : small ? 'bg-surface-2 text-text-muted hover:text-text' : 'bg-surface text-text shadow-card hover:bg-surface-2',
-      )}
-    >
-      {children}
-    </button>
-  );
+  return <HChip on={on} small={small} onClick={onClick} label={<span className="inline-flex items-center gap-1.5 whitespace-nowrap">{children}</span>} />;
 }
 
 // The items, under their topic (in the order the newest learned come), as
@@ -257,7 +246,7 @@ function ItemsList({
   if (items.loading || phase !== 'hidden') {
     return (
       <div aria-busy="true" className={cn('flex flex-col gap-3 transition-opacity duration-180', phase === 'leaving' && 'opacity-0')}>
-        {phase !== 'hidden' && [0, 1].map(i => <div key={i} className="h-44 animate-pulse rounded-lg bg-surface-2" />)}
+        {phase !== 'hidden' && [0, 1].map(i => <div key={i} className="h-44 rounded-2xl bg-surface" />)}
       </div>
     );
   }
@@ -266,7 +255,7 @@ function ItemsList({
     return (
       <div className={cn(CARD, 'flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-[13px] text-text-muted')}>
         <span role="alert">{t.loadError}: {errorMessage(items.error, lang)}</span>
-        <Button variant="secondary" size="sm" onClick={items.reload}>{t.retry}</Button>
+        <Button variant="tonal" onClick={items.reload}>{t.retry}</Button>
       </div>
     );
   }
@@ -278,9 +267,7 @@ function ItemsList({
       return (
         <div className={cn(CARD, 'flex flex-col items-center gap-3 px-5 py-8 text-center text-[14px] text-text-muted')}>
           <span>{emptyText}</span>
-          <Button variant="secondary" size="sm" onClick={items.loadMore} disabled={items.loadingMore}>
-            {items.loadingMore && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} aria-hidden="true" />}
-            {t.showMore}
+          <Button variant="tonal" onClick={items.loadMore} loading={items.loadingMore}>{t.showMore}
           </Button>
         </div>
       );
@@ -292,7 +279,7 @@ function ItemsList({
     <div className="flex flex-col gap-4">
       {sections.map(section => {
         const topic = section.topicUid ? items.topics.get(section.topicUid) : undefined;
-        const description = topic && (topic.translated?.[lang]?.description || topic.description);
+        const description = topicSummary(topic, lang);
         return (
           <TopicCard
             key={section.key}
@@ -300,6 +287,7 @@ function ItemsList({
             description={description || undefined}
             countLabel={t.learnedCount(section.count)}
             subjectKey={section.subjectKey}
+            topicUid={section.topicUid}
             showSubject={showSubject}
             items={section.items}
             lang={lang}
@@ -309,9 +297,7 @@ function ItemsList({
       })}
 
       {items.hasMore && (
-        <Button variant="secondary" className="self-center" onClick={items.loadMore} disabled={items.loadingMore}>
-          {items.loadingMore && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} aria-hidden="true" />}
-          {t.showMore}
+        <Button variant="tonal" className="self-center" onClick={items.loadMore} loading={items.loadingMore}>{t.showMore}
         </Button>
       )}
       {!!items.error && items.items.length > 0 && (

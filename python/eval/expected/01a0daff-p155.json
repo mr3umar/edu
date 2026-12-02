@@ -1,0 +1,235 @@
+{
+ "page": "01a0daff-p155",
+ "status": "draft: written from the page image, to be checked by a person",
+ "page_fields": {
+  "page_type": "questions",
+  "printed_page": "١٥٦",
+  "running_footer": "الفصل ٤: النسبة المئوية"
+ },
+ "items": [
+  {
+   "id": "s1",
+   "type": "title",
+   "number": null,
+   "text": "تأكد",
+   "parent": null
+  },
+  {
+   "id": "n1",
+   "type": "note",
+   "number": null,
+   "text": "الأمثلة ١-٣",
+   "parent": "g1"
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "number": null,
+   "text": "قدر:",
+   "parent": "s1"
+  },
+  {
+   "id": "q1",
+   "type": "question",
+   "number": "١",
+   "text": "٤٩٪ من ١٦٠",
+   "parent": "g1"
+  },
+  {
+   "id": "q2",
+   "type": "question",
+   "number": "٢",
+   "text": "٦٦ ٢/٣٪ من ٢٠",
+   "parent": "g1"
+  },
+  {
+   "id": "q3",
+   "type": "question",
+   "number": "٣",
+   "text": "٧٣٪ من ٦٥",
+   "parent": "g1"
+  },
+  {
+   "id": "q4",
+   "type": "question",
+   "number": "٤",
+   "text": "٤١٪ من ٣٩",
+   "parent": "g1"
+  },
+  {
+   "id": "n2",
+   "type": "note",
+   "number": null,
+   "text": "المثال ٤",
+   "parent": "q5"
+  },
+  {
+   "id": "q5",
+   "type": "question",
+   "number": "٥",
+   "text": "مدرسة: بينت نتائج دراسة مسحية أن مادة الرياضيات هي المادة المفضلة لدى ٢٨٪ من الطلاب تقريبا. قدر عدد الطلاب الذين يعتبرون الرياضيات مادتهم المفضلة في فصل مكون من ٣٠ طالبا.",
+   "parent": "s1"
+  },
+  {
+   "id": "n3",
+   "type": "note",
+   "number": null,
+   "text": "الأمثلة ٥-٧",
+   "parent": "g2"
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "number": null,
+   "text": "قدر النسبة المئوية لكل مما يلي:",
+   "parent": "s1"
+  },
+  {
+   "id": "q6",
+   "type": "question",
+   "number": "٦",
+   "text": "٦ من ٣٥",
+   "parent": "g2"
+  },
+  {
+   "id": "q7",
+   "type": "question",
+   "number": "٧",
+   "text": "٨ من ٧٩",
+   "parent": "g2"
+  },
+  {
+   "id": "q8",
+   "type": "question",
+   "number": "٨",
+   "text": "١٤ من ١٩",
+   "parent": "g2"
+  },
+  {
+   "id": "q9",
+   "type": "question",
+   "number": "٩",
+   "text": "٣٣ من ٩٨",
+   "parent": "g2"
+  },
+  {
+   "id": "s2",
+   "type": "title",
+   "number": null,
+   "text": "تدرب وحل المسائل",
+   "parent": null
+  },
+  {
+   "id": "b1",
+   "type": "box",
+   "number": null,
+   "text": "إرشادات للأسئلة\nللأسئلة | انظر الأمثلة\n١٠-١٣ | ١-٣\n١٤-١٧ | ٥-٧\n١٨ | ٤",
+   "parent": "s2"
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "number": null,
+   "text": "قدر:",
+   "parent": "s2"
+  },
+  {
+   "id": "q10",
+   "type": "question",
+   "number": "١٠",
+   "text": "٢٩٪ من ٥٠",
+   "parent": "g3"
+  },
+  {
+   "id": "q11",
+   "type": "question",
+   "number": "١١",
+   "text": "٦٧٪ من ٩٣",
+   "parent": "g3"
+  },
+  {
+   "id": "q12",
+   "type": "question",
+   "number": "١٢",
+   "text": "٢١٪ من ٧١",
+   "parent": "g3"
+  },
+  {
+   "id": "q13",
+   "type": "question",
+   "number": "١٣",
+   "text": "٩٢٪ من ٤١",
+   "parent": "g3"
+  },
+  {
+   "id": "g4",
+   "type": "group",
+   "number": null,
+   "text": "قدر النسبة المئوية لكل مما يلي:",
+   "parent": "s2"
+  },
+  {
+   "id": "q14",
+   "type": "question",
+   "number": "١٤",
+   "text": "٧ من ٢٩",
+   "parent": "g4"
+  },
+  {
+   "id": "q15",
+   "type": "question",
+   "number": "١٥",
+   "text": "٩ من ٥٥",
+   "parent": "g4"
+  },
+  {
+   "id": "q16",
+   "type": "question",
+   "number": "١٦",
+   "text": "٢ من ١٥",
+   "parent": "g4"
+  },
+  {
+   "id": "q17",
+   "type": "question",
+   "number": "١٧",
+   "text": "٧ من ١١",
+   "parent": "g4"
+  },
+  {
+   "id": "q18",
+   "type": "question",
+   "number": "١٨",
+   "text": "قياس: يبلغ طول جسم بالبوصة ٣٩٪ تقريبا من طوله بالسنتمتر. قدر طوله بالبوصة إذا كان طوله بالسنتمتر يساوي ٥٠ سم.",
+   "parent": "s2"
+  },
+  {
+   "id": "q19",
+   "type": "question",
+   "number": "١٩",
+   "text": "تحليل جدول: قدر النسبة المئوية لعدد المواطنين في كل فئة عمرية بالنسبة إلى الإجمالي، ثم حدد الفئة الأعلى من حيث النسبة.",
+   "parent": "s2"
+  },
+  {
+   "id": "t1",
+   "type": "table",
+   "number": null,
+   "text": "إحصائية عدد السكان حسب فئات العمر\nفئات العمر | المواطنون | إجمالي السكان\n٥-٩ | ٢١٢٤٨٨٩ | ٢٨٣٥٦٥٧\n١٠-١٤ | ١٩٠١٥١٥ | ٢٤٨٣٩٨٤\n١٥-١٩ | ١٧٩١٣٥١ | ٢٢٦٥١٤٣\nالمصدر: الهيئة العامة للإحصاء (١٤٣٧هـ)",
+   "parent": "q19"
+  },
+  {
+   "id": "ft1",
+   "type": "footer",
+   "number": null,
+   "text": "الفصل ٤: النسبة المئوية",
+   "parent": null
+  },
+  {
+   "id": "ft2",
+   "type": "footer",
+   "number": null,
+   "text": "١٥٦",
+   "parent": null
+  }
+ ]
+}

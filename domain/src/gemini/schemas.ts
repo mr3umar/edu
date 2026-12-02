@@ -12,19 +12,10 @@ export const documentAnalysisSchema = (lines: boolean) => ({
                                 properties: {
                                         id: { type: SchemaType.INTEGER },
                                         type: { type: SchemaType.STRING, description: "title, concept, example, question_group, question, answer_option, diagram, image" },
+                                        blockType: { type: SchemaType.STRING, enum: ["title", "heading", "text", "list-item", "table", "figure", "caption", "formula", "note", "reference", "header", "footer", "page-number", "other"], format: "enum" },
                                         area: { type: SchemaType.STRING, description: "header, main, footer" },
                                         dir: { type: SchemaType.STRING, enum: ["rtl", "ltr"], format: "enum" },
                                         parent_id: { type: SchemaType.INTEGER, nullable: true },
-                                        coordinates: {
-                                                type: SchemaType.OBJECT,
-                                                properties: {
-                                                        min_x: { type: SchemaType.INTEGER, description: "Normalized 0-1000" },
-                                                        min_y: { type: SchemaType.INTEGER, description: "Normalized 0-1000" },
-                                                        max_x: { type: SchemaType.INTEGER, description: "Normalized 0-1000" },
-                                                        max_y: { type: SchemaType.INTEGER, description: "Normalized 0-1000" },
-                                                },
-                                                required: ["min_x", "min_y", "max_x", "max_y"],
-                                        },
                                         ...(lines ? {
                                                 lines: {
                                                         type: SchemaType.ARRAY,
@@ -47,10 +38,20 @@ export const documentAnalysisSchema = (lines: boolean) => ({
                                                         },
                                                 }} : {
                                                         content: { type: SchemaType.STRING },
+                                                        coordinates: {
+                                                                type: SchemaType.OBJECT,
+                                                                properties: {
+                                                                        min_x: { type: SchemaType.INTEGER, description: "Normalized 0-1000" },
+                                                                        min_y: { type: SchemaType.INTEGER, description: "Normalized 0-1000" },
+                                                                        max_x: { type: SchemaType.INTEGER, description: "Normalized 0-1000" },
+                                                                        max_y: { type: SchemaType.INTEGER, description: "Normalized 0-1000" },
+                                                                },
+                                                                required: ["min_x", "min_y", "max_x", "max_y"],
+                                                        },
                                                 }
                                         )
                                 },
-                                required: ["id", "type", "dir", ...(lines ? ["lines"] : ["content"])],
+                                required: ["id", "type", "dir", ...(lines ? ["lines"] : ["content", "coordinates"])],
                         },
                 },
         },

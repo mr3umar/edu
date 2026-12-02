@@ -1,6 +1,7 @@
 import { createRestService } from './rest/createRestService';
 import { ApiError } from './rest/apiError';
 import { resetConversation } from './conversation';
+import { clearAppStyles } from '../lib/appStyleChoice';
 import { saveSession, saveAccessToken, getStoredUser, setStoredUser, clearSession, getActiveProfileUid, setActiveProfileUid } from './rest/token';
 import type {
   ServiceDef,
@@ -199,4 +200,6 @@ export function signOut(): void {
   clearSession();
   // The next user (or session) starts their own conversation.
   resetConversation();
+  // Each profile's look is kept for the session only (lib/appStyleChoice).
+  clearAppStyles();
 }

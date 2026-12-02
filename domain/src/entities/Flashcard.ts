@@ -36,6 +36,7 @@ export enum FlashcardChildsKeys {
 
 export type FlashcardM = FlashcardE['data'] & FlashcardE['meta'] & {
     uid: string;
+    id: string;
 };
 
 export const mapFlashcard = (item: FlashcardE) => {
@@ -44,6 +45,7 @@ export const mapFlashcard = (item: FlashcardE) => {
         ...item.data,
         ...item.meta,
         uid: UID_SCHEMA.flashcards.toUid(item.pk),
+        id: item.pk.id,
     };
 
     return map;

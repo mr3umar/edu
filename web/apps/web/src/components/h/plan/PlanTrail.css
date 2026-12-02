@@ -1,0 +1,138 @@
+/* The plan trail's paper world (docs/plan-trail.md; the canvas's PlanTrailSimple
+   and PlanTrailSimpleDark): the sea's bands, the white paper (shores, surf,
+   the route's dots), the islands' shores and lands and their objects, the
+   shadows. Dark: a night sea, grey paper, the islands dimmed so they don't
+   glare (the dark mock's mapping, design/plan-trail/gen/dark.py). Its
+   colours (--trail-*) are tokens shared with the phone: packages/tokens
+   (tokens.json's `trail`, written into theme.css). */
+
+/* The sea fades out at the sides. Off for a trial (2026-11-07): the sea runs
+   to the edges; to bring the fade back, uncomment the two lines. */
+.plan-trail-world {
+  /* -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 36%, #000 64%, transparent 100%); */
+  /* mask-image: linear-gradient(to right, transparent 0%, #000 36%, #000 64%, transparent 100%); */
+}
+
+/* The trail's layers (PlanTrail): each paints on its own, so the moving
+   ones repaint without the still paper beneath them. */
+.trail-layer { contain: layout paint; pointer-events: none; }
+.trail-alive { will-change: transform; }
+
+/* Alive: slow, quiet motion on the sea (none for reduced motion). Only what
+   isn't drawn through the paper-shadow filters moves, so nothing has to be
+   re-shadowed each frame: waves, gulls, glints, the whale, the beam, the
+   route's dots, the flag's cloth. */
+
+.trail-wave, .trail-gull, .trail-wings, .trail-whale, .trail-spout, .trail-glint, .trail-flag, .trail-surf {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.trail-wave { animation: trail-drift 2.8s ease-in-out infinite alternate; }
+/* Trial (2026-11-07): the wave lines hidden; delete this line to bring them back. */
+.trail-wave { display: none; }
+.trail-gull { animation: trail-glide 11s ease-in-out infinite; }
+.trail-wings { transform-origin: center bottom; animation: trail-flap 5s ease-in-out infinite; }
+.trail-whale { animation: trail-bob 5.5s ease-in-out infinite; }
+.trail-spout { transform-origin: center bottom; animation: trail-puff 5.5s ease-out infinite; }
+.trail-glint { opacity: 0; animation: trail-twinkle 6s ease-in-out infinite; }
+.trail-beam { animation: trail-pulse 3.6s ease-in-out infinite; }
+.trail-route { animation: trail-flow 2.6s linear infinite; }
+/* The ripple hinges at the pole, which is on the cloth's trailing edge: left in Arabic (it flies right), right in English. */
+.trail-flag { transform-origin: left center; animation: trail-ripple 2.8s ease-in-out infinite; }
+:root[dir='ltr'] .trail-flag { transform-origin: right center; }
+/* Surf: a ring of foam rolls out from the shore and fades, as a wave runs up the beach and back. */
+.trail-surf { opacity: 0; animation: trail-lap 4.4s ease-out infinite; }
+
+@keyframes trail-drift { from { transform: translate(-7px, 1px); } to { transform: translate(7px, -1.5px); } }
+@keyframes trail-glide {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(14px, -5px); }
+  50% { transform: translate(26px, 2px); }
+  75% { transform: translate(12px, 6px); }
+}
+@keyframes trail-flap { 0%, 70%, 100% { transform: scaleY(1); } 78% { transform: scaleY(0.45); } 86% { transform: scaleY(1); } 92% { transform: scaleY(0.55); } }
+@keyframes trail-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(3px) rotate(-1.5deg); } }
+@keyframes trail-puff { 0%, 40% { opacity: 0; transform: scale(0.6); } 55% { opacity: 1; transform: scale(1); } 80%, 100% { opacity: 0; transform: scale(1.15); } }
+@keyframes trail-twinkle { 0%, 70%, 100% { opacity: 0; transform: scale(0.4); } 80% { opacity: 0.9; transform: scale(1); } 90% { opacity: 0; transform: scale(0.6); } }
+@keyframes trail-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@keyframes trail-lap {
+  0% { opacity: 0; transform: scale(0.97); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+@keyframes trail-flow { to { stroke-dashoffset: -10.5; } }
+@keyframes trail-ripple { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-5deg) scaleX(0.94); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .trail-wave, .trail-gull, .trail-wings, .trail-whale, .trail-spout, .trail-beam, .trail-route, .trail-flag { animation: none; }
+  .trail-glint, .trail-surf { animation: none; opacity: 0; }
+}
+
+/* Scrolling (docs/plan-trail.md): every island drawn from the start (no
+   settling in as it comes into view, 2026-11-13); the one in the middle
+   lifts (below). */
+.trail-island { transform-box: fill-box; transform-origin: center; }
+
+/* Depth while scrolling (all browsers): PlanTrail moves the layers marked
+   data-depth-x / data-depth-y by that many px times how far the page has
+   scrolled (0–1), once a frame while it scrolls, on the layers alone (no
+   style work for the rest of the trail): the sea's bands slide sideways
+   against each other, what drifts on the sea (glints, gulls) rises slower
+   than the trail, the wave lines slide like a current. Moved as whole layers
+   (no repaint of the shadows). None for reduced motion. */
+.trail-band { will-change: transform; }
+
+/* Clouds' shadows drifting across (TrailArt's CloudShadows): from beyond one
+   side to beyond the other, slowly, as whole layers. */
+.trail-cloud {
+  overflow: visible;
+  will-change: transform;
+  animation: trail-cloud-drift 60s linear infinite;
+}
+@keyframes trail-cloud-drift { from { transform: translateX(-110%); } to { transform: translateX(290%); } }
+.trail-cloud:dir(rtl) { animation-name: trail-cloud-drift-rtl; }
+@keyframes trail-cloud-drift-rtl { from { transform: translateX(110%); } to { transform: translateX(-290%); } }
+
+/* The island in the middle of the view lifts a little, its label with it
+   (PlanTrail toggles trail-focus), and settles as it passes. */
+.trail-island { transition: transform 320ms var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)), opacity 260ms var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)); }
+g.trail-island.trail-focus { transform: translateY(-9px) scale(1.06); }
+/* The label's paper lifts, not its button (or its island's box): the
+   button's box stays put under the pointer, so lifting can't slide the tag
+   out from under it at its edge (hover lost, dropped, hovered again: a
+   flicker). `translate`, apart from the tag's tilt (`transform`). */
+.trail-tag { transition: translate 320ms var(--ease-enter, cubic-bezier(0.2, 0.8, 0.2, 1)); }
+div.trail-island.trail-focus .trail-tag { translate: 0 -9px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .trail-cloud { animation: none; opacity: 0.6; }
+  g.trail-island.trail-focus { transform: none; }
+  div.trail-island.trail-focus .trail-tag { translate: none; }
+}
+
+/* The whale swims the way it faces (left), across the sea and back in from
+   the right, slowly, at its own pace. */
+.trail-swim { animation: trail-swim 90s linear infinite; }
+@keyframes trail-swim { from { transform: translateX(320px); } to { transform: translateX(-1240px); } }
+@media (prefers-reduced-motion: reduce) { .trail-swim { animation: none; } }
+
+/* An island's label (PlanTrail): a scrap of map paper, playful not antique.
+   Warm parchment, a wavy cut edge (clip-path), a dashed chart frame just
+   inside it, a paper shadow (a drop shadow: the clip cuts box shadows), and
+   a slight tilt, alternating, as if stuck on by hand. */
+.trail-tag {
+  position: relative;
+  background: var(--trail-tag);
+  clip-path: polygon(0% 6%, 6% 0%, 22% 3%, 40% 0%, 58% 2%, 76% 0%, 94% 3%, 100% 9%, 98% 30%, 100% 52%, 97% 74%, 100% 92%, 93% 100%, 74% 97%, 55% 100%, 36% 97%, 18% 100%, 4% 96%, 1% 76%, 3% 52%, 0% 30%);
+}
+.trail-tag::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed var(--trail-tag-frame);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.trail-label:has(.trail-tag) { filter: drop-shadow(0 3px 3px var(--trail-shadow)); }
+.trail-tilt-a { transform: rotate(-2deg); }
+.trail-tilt-b { transform: rotate(1.6deg); }

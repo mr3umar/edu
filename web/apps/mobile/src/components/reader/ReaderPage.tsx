@@ -1,12 +1,16 @@
+import { pageSizeOf } from '@edu-ai/core/lib/pageSize';
+import { pageKey } from '@edu-ai/core/lib/pageKey';
 import { memo, Profiler, useEffect, useRef, useState } from 'react';
-import { Animated, Image, Platform, Text, View } from 'react-native';
+import { Animated, Image, Platform, View } from 'react-native';
+import { Text } from '../ui/text';
 import type { Box } from '@edu-ai/core/lib/laserMarks';
 import type { StripBox } from './PageStrip';
 import type { PageM } from '@edu-ai/core/domain';
 import { usePageCompanion } from '@edu-ai/core/hooks/usePageCompanion';
-import { partKind } from '@edu-ai/core/lib/partActions';
+import { tappableParts } from '@edu-ai/core/lib/partActions';
+import { LIFT_DROP_MS } from '@edu-ai/core/lib/partLift';
 import { LaserOverlay } from './LaserOverlay';
-import { PartMarkers } from './PartMarkers';
+import { PartLiftView, PartsGlare, type PartLift } from './PartsGlare';
 import { ScanOverlay } from './ScanOverlay';
 import { SvgXml } from 'react-native-svg';
 import type { PartAction } from '@edu-ai/core/api/books';
@@ -20,8 +24,11 @@ import { logSlowRender } from '../../lib/jsStalls';
 // (PageStrip).
 // A page's size on screen: as large as fits the box, in its own shape (a
 // little in from the sides).
-export function fitPage(page: PageM, width: number, height: number): { width: number; height: number } {
-  const ratio = page.width && page.height ? page.width / page.height : 0.72;
+// Its shape: its own size, else its image's once loaded (`natural`; core's
+// pageSizeOf, the web's), else a book page's usual 0.72 until then.
+export function fitPage(page: PageM, width: number, height: number, natural?: { w: number; h: number }): { width: number; height: number } {
+  const size = pageSizeOf(page, natural);
+  const ratio = size ? size.w / size.h : 0.72;
   const fitted = Math.min(width - 16, height * ratio);
   return { width: fitted, height: fitted / ratio };
 }
@@ -40,6 +47,8 @@ export const ReaderPage = memo(function ReaderPage({
   onAsk,
   onMarks,
   failedText,
+  natural,
+  onNaturalSize,
 }: {
   page: PageM;
   width: number;
@@ -52,18 +61,23 @@ export const ReaderPage = memo(function ReaderPage({
   analyzing?: boolean;
   // Bumped when its analysis has been redone, to load it again.
   analysisRevision?: number;
-  // A part's menu asked the companion something (stable: the page is memoised).
-  onAsk: (partId: string, action: PartAction) => void;
+  // A part's menu asked the companion something (stable: the page is
+  // memoised); false when it wasn't sent (offline).
+  onAsk: (partId: string, action: PartAction) => boolean;
   // The open page: where the spotlight and the laser are (boxes from the
   // page's centre, in points), for the strip's zoom.
   onMarks?: (marks: { spotlight?: StripBox; laser?: StripBox }) => void;
   failedText: string;
+  // Its image's own size, once loaded (for a page without its size), and
+  // telling it as it loads.
+  natural?: { w: number; h: number };
+  onNaturalSize?: (uid: string, size: { w: number; h: number }) => void;
 }) {
-  const { width: pageWidth, height: pageHeight } = fitPage(page, width, height);
+  const { width: pageWidth, height: pageHeight } = fitPage(page, width, height, natural);
 
   // What the companion points at and writes on it (core's, the web's).
   const companion = usePageCompanion({
-    pageNumber: page.pageNumber ?? String(page.index),
+    pageNumber: pageKey(page),
     pageUid: page.uid,
     analysisTaskUid: page.analysisTaskUid,
     analysisRevision,
@@ -72,14 +86,15 @@ export const ReaderPage = memo(function ReaderPage({
   const marks = {
     laser: companion.laserZones,
     spotlight: companion.spotlightZones,
-    // Those the companion can help with (a question, a concept, an example: the web's).
-    parts: (companion.pageAnalysis?.parts ?? []).filter(part => partKind(part.type)),
+    // Every part with a box, biggest first (core's tappableParts: tapped and
+    // glaring, the web's "glare" look).
+    parts: tappableParts(companion.pageAnalysis?.parts),
     writing: companion.teacherWritings[companion.teacherWritings.length - 1],
   };
   // Also while an analysis asked for here runs, before its event comes.
   const analysisState = usePageAnalysis(page.uid).status;
   const scanning = analyzing || analysisState === 'starting' || analysisState === 'running';
-  const scale = page.width ? pageWidth / page.width : 1;
+  const scale = page.width ? pageWidth / page.width : natural ? pageWidth / natural.w : 1;
   // Each one's bounding box, from the page's centre, in points.
   const toStrip = (boxes: Box[]): StripBox | undefined => {
     if (boxes.length === 0) return undefined;
@@ -99,6 +114,17 @@ export const ReaderPage = memo(function ReaderPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, spotlightKey, laserKey, onMarks]);
   const [loaded, setLoaded] = useState(false);
+  // The part lifted off the page (PartsGlare): gone once let down, and as
+  // the page stops being the open one.
+  const [lift, setLift] = useState<PartLift>();
+  useEffect(() => {
+    if (!active) setLift(undefined);
+  }, [active]);
+  useEffect(() => {
+    if (lift?.phase !== 'leaving') return;
+    const timer = setTimeout(() => setLift(l => (l?.phase === 'leaving' ? undefined : l)), LIFT_DROP_MS);
+    return () => clearTimeout(timer);
+  }, [lift]);
   const [failed, setFailed] = useState(false);
   const opacity = useRef(new Animated.Value(Platform.OS === 'ios' ? 0 : 1)).current;
 
@@ -115,8 +141,10 @@ export const ReaderPage = memo(function ReaderPage({
             // a page decoding in full as it came into view hitched the swipe.
             resizeMethod="resize"
             fadeDuration={180}
-            onLoad={() => {
+            onLoad={event => {
               setLoaded(true);
+              const source = event.nativeEvent.source;
+              if (!(page.width && page.height) && source?.width > 2 && source?.height > 2) onNaturalSize?.(page.uid, { w: source.width, h: source.height });
               if (Platform.OS === 'ios') Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
             }}
             onLoadStart={() => __DEV__ && active && console.log('[reader] loading the open page', page.index, page.imageUrl)}
@@ -128,21 +156,24 @@ export const ReaderPage = memo(function ReaderPage({
           />
         </Animated.View>
       )}
+      {loaded && active && !!page.width && marks.parts.length > 0 && (
+        <PartLiftView lift={lift} imageUrl={page.imageUrl} scale={pageWidth / page.width} pageWidth={page.width} box={{ width: pageWidth, height: pageHeight }} imageOpacity={dark ? 0.86 : 1} />
+      )}
       <Profiler id="laser" onRender={logSlowRender}>
       {loaded && !!page.width && <LaserOverlay laser={marks.laser} spotlight={marks.spotlight} scale={pageWidth / page.width} rtl={rtl} />}
       </Profiler>
       {loaded && !!marks.writing && <Writing writing={marks.writing} scale={scale} />}
       {loaded && scanning && <ScanOverlay height={pageHeight} />}
       {loaded && active && !scanning && !!page.width && marks.parts.length > 0 && (
-        <Profiler id="markers" onRender={logSlowRender}>
-          <PartMarkers parts={marks.parts} scale={pageWidth / page.width} rtl={rtl} box={{ width: pageWidth, height: pageHeight }} lang={lang} onAsk={onAsk} />
+        <Profiler id="parts" onRender={logSlowRender}>
+          <PartsGlare parts={marks.parts} scale={pageWidth / page.width} pageWidth={page.width} rtl={rtl} box={{ width: pageWidth, height: pageHeight }} lang={lang} onAsk={onAsk} setLift={setLift} />
         </Profiler>
       )}
       {failed && (
         <View className="flex-1 items-center justify-center gap-1 p-6">
           <Text className="text-center font-body text-sm text-text-muted">{failedText}</Text>
           {__DEV__ && (
-            <Text selectable className="text-center font-body text-[11px] text-text-faint">
+            <Text selectable className="text-center font-body text-11 text-text-faint">
               {page.imageUrl || '—'}
             </Text>
           )}

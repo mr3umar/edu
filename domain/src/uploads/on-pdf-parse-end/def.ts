@@ -5,6 +5,7 @@ export type Def = {
         uploadUid: string;
     };
     Data: {
+        success: boolean
     };
     ErrorCodes: never;
 };

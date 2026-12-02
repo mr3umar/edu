@@ -33,6 +33,9 @@ export const createService = (
         if (params.answeredAt !== undefined) {
             props.answeredAt = params.answeredAt;
         }
+        if (params.result !== undefined) {
+            props.result = params.result;
+        }
         console.log(props, ">>>>")
         if(Object.keys(props).length === 0){ 
             throw errorout({

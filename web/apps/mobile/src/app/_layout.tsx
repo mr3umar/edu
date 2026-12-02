@@ -1,4 +1,6 @@
 // First: the shared code's settings (API host, storage).
+import { SHEET_SIZES, type SheetSize } from '../lib/sheet';
+import { FORM_SHEET_DRAWN } from '../components/ui/sheet-frame';
 import '../coreSetup';
 import '../global.css';
 import { Profiler, useEffect } from 'react';
@@ -15,11 +17,13 @@ import { CompanionPanel } from '../components/companion/CompanionPanel';
 import { MessageDialogHost } from '../components/ui/message-dialog';
 import { useAuthState } from '../hooks/useAuthState';
 import { useActiveProfileUid } from '@edu-ai/core/api/profiles';
-import { applyLayoutDirection, getAppLang } from '../lib/appLanguage';
+import { applyLayoutDirection, getAppLang, screenSlide } from '../lib/appLanguage';
 import { applyAppTheme, keepAppTheme } from '../lib/appTheme';
+import { AppStyleSync } from '../lib/appStyle';
 import { logSinceTouch, logSlowRender, markJs, markTouch, watchJsStalls } from '../lib/jsStalls';
-import { useAppScheme } from '../lib/theme';
+import { useAppScheme, useThemeColors } from '../lib/theme';
 import { SteadyInsets } from '../lib/steadyInsets';
+import { screenTouchEnd, screenTouchStart } from '../lib/screenTaps';
 import { setNavigationBarStyle } from '../lib/navigationBarStyle';
 import { useScreenLayout } from '../lib/layout';
 
@@ -42,20 +46,21 @@ export default function RootLayout() {
   // render).
   const [fontsLoaded] = useFonts(FONT_FILES);
   const scheme = useAppScheme();
-  const color = tokens.color[scheme];
+  const color = useThemeColors();   // (Sailor's roles over H's under the kids' look)
   // The sheets (an item, a plan, the plan form, the account, the book's
   // index): on a phone Android's own, from the bottom, as tall as what they
   // hold (or the given heights); on a tablet a card the screen draws itself
   // (components/ui/sheet-frame: Android's is as wide as the screen), over the
   // page, fading in.
   const { tablet } = useScreenLayout();
-  const sheet = (detents: number[] | 'fitToContents' = 'fitToContents') =>
-    tablet
+  // (`drawn`: drawn by the app on an Android phone — the form sheets, so leaving can ask first (SheetFrame's `form`))
+  const sheet = (size: SheetSize = 'fit', drawn = false) =>
+    tablet || (drawn && FORM_SHEET_DRAWN)
       ? ({ presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } } as const)
       : ({
           presentation: 'formSheet',
           headerShown: false,
-          sheetAllowedDetents: detents,
+          sheetAllowedDetents: SHEET_SIZES[size],
           sheetGrabberVisible: true,
           sheetCornerRadius: tokens.radius.sheet,
           contentStyle: { backgroundColor: color.surface },
@@ -89,8 +94,19 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={navTheme}>
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.bg }} onTouchStart={__DEV__ ? markTouch : undefined}>
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: color.bg }}
+      // Taps anywhere (lib/screenTaps: the companion's bubble closes on one
+      // outside it); in development, the touch's time too.
+      onTouchStart={event => {
+        if (__DEV__) markTouch();
+        screenTouchStart(event);
+      }}
+      onTouchEnd={screenTouchEnd}
+    >
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {/* The active profile's look (standard or Sailor) as Uniwind's theme. */}
+      <AppStyleSync />
       {/* The native stack: native headers (iOS large titles shrinking to the
           compact bar, the inner-page pattern in docs/design-system.md), swipe
           back, native transitions. */}
@@ -109,6 +125,9 @@ export default function RootLayout() {
           headerLargeTitleStyle: { fontFamily: TITLE_FACE },
           headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: color.bg },
+          // Android: the slide in the app's direction (lib/appLanguage screenSlide); iOS's follows UIKit's direction
+          // (modules/native-direction).
+          ...screenSlide(),
         }}
       >
         {/* The auth guard: each group exists only in its state, so signing in,
@@ -118,27 +137,31 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="subjects/index" />
           <Stack.Screen name="subjects/[key]" />
+          <Stack.Screen name="map/[key]" />
           <Stack.Screen name="learning" />
+          <Stack.Screen name="books/[uid]/index" />
+          <Stack.Screen name="books/[uid]/items" />
           <Stack.Screen name="book/[uid]" options={{ headerShown: false }} />
-          <Stack.Screen name="book/sections" options={sheet([0.6, 0.95])} />
+          <Stack.Screen name="book/sections" options={sheet('medium')} />
           {/* An item, as a native sheet over the page (design-system.md: content
               overlays rise from the bottom). */}
-          <Stack.Screen name="item" options={sheet()} />
+          <Stack.Screen name="item" options={sheet('fit')} />
           {/* A plan, and the new or edit plan form, as the item's sheet; these
               (and the account) as tall as what they hold, no empty space under
               it. */}
-          <Stack.Screen name="plan" options={sheet()} />
+          <Stack.Screen name="plans/[uid]" />
           {/* The account (from home's avatar), and its pages. */}
-          <Stack.Screen name="account" options={sheet()} />
-          <Stack.Screen name="balance" options={sheet()} />
+          <Stack.Screen name="account" options={sheet('medium')} />
+          <Stack.Screen name="balance" options={sheet('fit')} />
           <Stack.Screen name="profile-edit" options={{ headerLargeTitle: false }} />
           <Stack.Screen name="profile-new" options={{ headerLargeTitle: false }} />
           <Stack.Screen name="change-password" options={{ headerLargeTitle: false }} />
-          <Stack.Screen name="plan-form" options={sheet()} />
+          <Stack.Screen name="plan-form" options={sheet('fit', true)} />
+          <Stack.Screen name="plan-wizard" options={sheet('tall', true)} />
           {/* Practice (docs/practice.md): its start sheet, then the session's
               own screen, full screen, the companion in its corner. */}
           <Stack.Screen name="practices" />
-          <Stack.Screen name="practice-start" options={sheet()} />
+          <Stack.Screen name="practice-start" options={sheet('tall', true)} />
           <Stack.Screen
             name="practice/[uid]"
             options={tablet ? { presentation: 'transparentModal', animation: 'fade', headerShown: false, contentStyle: { backgroundColor: 'transparent' } } : { headerShown: false }}

@@ -121,6 +121,15 @@ export function CheckIcon({ color, size = 18 }: IconProps) {
 }
 
 
+// Maximize (lucide's maximize-2): a chat board opened full size.
+export function MaximizeIcon({ color, size = 13 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" {...stroke(color)} strokeWidth={2.4} />
+    </Svg>
+  );
+}
+
 export function PauseIcon({ color, size = 18 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -326,6 +335,158 @@ export function ChevronUpIcon({ color, size = 18 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="m18 15-6-6-6 6" {...stroke(color)} />
+    </Svg>
+  );
+}
+
+// Captions (Lucide's): the companion's bubble's tab while it shows captions.
+export function CaptionsIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={3} y={5} width={18} height={14} rx={2} {...stroke(color)} />
+      <Path d="M7 15h4M15 15h2M7 11h2M13 11h4" {...stroke(color)} />
+    </Svg>
+  );
+}
+
+export function SearchIcon({ color, size = 20 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={11} cy={11} r={7} />
+      <Path d="m20 20-3.5-3.5" />
+    </Svg>
+  );
+}
+
+// Notes: a notebook and a pen (lucide's notebook-pen, the web's).
+export function NotesIcon({ color, size = 20 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" />
+      <Path d="M2 6h4M2 10h4M2 14h4M2 18h4" />
+      <Path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" />
+    </Svg>
+  );
+}
+
+export function RefreshIcon({ color, size = 16 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+      <Path d="M21 3v5h-5" />
+      <Path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+      <Path d="M8 16H3v5" />
+    </Svg>
+  );
+}
+
+// Brief (tiles) and detailed (rows): lucide's LayoutGrid and Rows3.
+export function GridIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...stroke(color)}>
+      <Rect x={3} y={3} width={7} height={7} rx={1} />
+      <Rect x={14} y={3} width={7} height={7} rx={1} />
+      <Rect x={14} y={14} width={7} height={7} rx={1} />
+      <Rect x={3} y={14} width={7} height={7} rx={1} />
+    </Svg>
+  );
+}
+
+export function RowsIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...stroke(color)}>
+      <Rect x={3} y={3} width={18} height={18} rx={2} />
+      <Path d="M21 9H3M21 15H3" />
+    </Svg>
+  );
+}
+
+// lucide's Flag (a plan).
+// lucide's network (the knowledge map's link, the web's)
+export function NetworkIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...stroke(color)}>
+      <Rect x="16" y="16" width="6" height="6" rx="1" />
+      <Rect x="2" y="16" width="6" height="6" rx="1" />
+      <Rect x="9" y="2" width="6" height="6" rx="1" />
+      <Path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" />
+      <Path d="M12 12V8" />
+    </Svg>
+  );
+}
+
+export function FlagIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...stroke(color)}>
+      <Path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+      <Path d="M4 22v-7" />
+    </Svg>
+  );
+}
+
+// lucide's Pencil (rename).
+export function EditIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...stroke(color)}>
+      <Path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z" />
+    </Svg>
+  );
+}
+
+// lucide's Shapes (a topic).
+export function ShapesIcon({ color, size = 20 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...stroke(color)}>
+      <Path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z" />
+      <Rect x={3} y={14} width={7} height={7} rx={1} />
+      <Circle cx={17.5} cy={17.5} r={3.5} />
+    </Svg>
+  );
+}
+
+// lucide's Sun and Moon (the theme toggle: the one it switches to).
+export function SunIcon({ color, size = 20 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...stroke(color)}>
+      <Circle cx={12} cy={12} r={4} />
+      <Path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+    </Svg>
+  );
+}
+
+export function MoonIcon({ color, size = 20 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...stroke(color)}>
+      <Path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </Svg>
+  );
+}
+
+// lucide's ZoomIn / ZoomOut.
+export function ZoomIcon({ color, size = 20, out = false }: IconProps & { out?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...stroke(color)}>
+      <Circle cx={11} cy={11} r={8} />
+      <Path d="m21 21-4.3-4.3M8 11h6" />
+      {!out && <Path d="M11 8v6" />}
+    </Svg>
+  );
+}
+
+// The conversation head's tabs (the web's ConversationHeader: lucide's
+// message-square and paperclip), at the mocks' stroke.
+export function MessageSquareIcon({ color, size = 15 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" {...stroke(color)} />
+    </Svg>
+  );
+}
+
+export function PaperclipIcon({ color, size = 15 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" {...stroke(color)} />
     </Svg>
   );
 }

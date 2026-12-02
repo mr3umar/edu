@@ -8,18 +8,8 @@ export type TargetStatus = 'ahead' | 'onTrack' | 'behind' | 'overdue' | 'done';
 export type TargetE = {
     pk: ItemPK;
     data: {
-        /**
-         * currently only book targets supported
-         */
-        type: 'book'
-        /**
-         * when type is book
-         */
-        fromPageIndex?: number;
-        /**
-         * when type is book
-         */
-        toPageIndex?: number;
+        title?: string;
+        scope: TargetScope;
 
         duration: {
             value: number;
@@ -31,10 +21,10 @@ export type TargetE = {
         timeZone: TimeZone;
         completedAt?: DateTime;
         archived?: boolean;
+        knowledgeItemUids: string[];
     };
     meta: MetaData
     links: {
-        book: ItemPK;
     };
     childs: {
     };
@@ -42,7 +32,6 @@ export type TargetE = {
 
 
 export enum TargetLinkKeys {
-    book = 'book',
 }
 
 export enum TargetChildsKeys {
@@ -52,10 +41,6 @@ export enum TargetChildsKeys {
 export type TargetM = TargetE['data'] & TargetE['meta'] & {
     uid: string;
     userUid: string;
-    /**
-     * when type is book
-     */
-    bookUid?: string;
     daysElapsed: number,
     daysLeft: number,
 };
@@ -68,7 +53,6 @@ export const mapTarget = (item: TargetE) => {
         ...item.meta,
         uid,
         userUid: item.pk.pid!,
-        bookUid: item.links.book ? UID_SCHEMA.books.toUid(item.links.book) : undefined,
         daysElapsed: calDaysElapsed(new Date(item.data.startAt)),
         daysLeft: calDaysLeft(new Date(item.data.dueAt)),
     };
@@ -79,7 +63,6 @@ export const mapTarget = (item: TargetE) => {
 export type TargetProgress = {
 
     targetUid: string;
-    /** Items on the page range: fixed at creation, updated if the pages are analysed again. */
     total: number;
     /** Of those, learned (medium or high). */
     learned: number;
@@ -110,3 +93,29 @@ function calDaysLeft(date: Date): number {
         Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
     );
 }
+
+
+// --- The scope -----------------------------------------------------------------------
+
+// A book's part in the plan: some top-level sections, or a page range, or
+// (neither) the whole book.
+export type TargetBookScope = {
+    bookUid: string;
+    /** Top-level sections (their `index`). Not with a page range. */
+    sectionIndexes?: number[];
+    /** 0-based page positions, inclusive (today's target fromPageIndex/toPageIndex). */
+    fromPageIndex?: number;
+    toPageIndex?: number;
+};
+
+export type TargetScope = {
+    /** The subject the plan is for: only its items count (a book can hold several). */
+    subjectKey: string;
+    /** One or more books. With several, each is whole (no sections or pages). */
+    books: TargetBookScope[];
+    /**
+     * Only these topics' items; omitted: every item in the books' parts,
+     * items without a topic included.
+     */
+    topicUids?: string[];
+};

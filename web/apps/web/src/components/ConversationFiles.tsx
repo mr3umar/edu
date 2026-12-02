@@ -1,8 +1,9 @@
 import { useRef } from 'react';
-import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { LoaderCircle, Paperclip, Plus, RefreshCw } from 'lucide-react';
 import type { ChatImage } from '@edu-ai/core/api/conversationImages';
 import { useConversationFiles } from '@edu-ai/core/hooks/useConversationFiles';
 import { useLoadingPlaceholder } from '@edu-ai/core/lib/useLoadingPlaceholder';
+import { CONVERSATION_FILES_WORDS } from '@edu-ai/core/lib/companionWords';
 import { useKeepScroll } from '../lib/useKeepScroll';
 
 // How long a load can take before its spinner shows.
@@ -12,14 +13,12 @@ const LOADING_DELAY_MS = 300;
 const TEXT = {
   en: {
     title: 'Files',
-    empty: 'No attachments yet. Images you upload or photograph show here.',
     loading: 'Loading attachments…',
     retry: 'Try again',
     image: 'Image',
   },
   ar: {
     title: 'المرفقات',
-    empty: 'لا توجد مرفقات بعد. تظهر هنا الصور التي ترفعها أو تلتقطها.',
     loading: 'جارٍ تحميل المرفقات…',
     retry: 'حاول مرة أخرى',
     image: 'صورة',
@@ -35,11 +34,15 @@ type Props = {
   active: boolean;
   lang: 'ar' | 'en';
   onOpenImage: (images: ChatImage[], index: number) => void;
+  // None yet: Add an image, what the field's + menu's Image does (the user's
+  // call, 2026-11-16); off when it can't (offline).
+  onAddImage?: () => void;
+  canAdd?: boolean;
 };
 
 // The Files tab: what the user attached to the conversation (images for
 // now), as a grid; tapping one opens the image viewer.
-export default function ConversationFiles({ loadKey, conversationUid, active, lang, onOpenImage }: Props) {
+export default function ConversationFiles({ loadKey, conversationUid, active, lang, onOpenImage, onAddImage, canAdd = true }: Props) {
   // What's loaded and when (core's, the phone's too: kept per conversation,
   // refreshed in the background).
   const { load, retry } = useConversationFiles({ loadKey, conversationUid, active, lang });
@@ -74,7 +77,18 @@ export default function ConversationFiles({ loadKey, conversationUid, active, la
   }
 
   if (load.images.length === 0) {
-    return <div className='conv-history-state'>{t.empty}</div>;
+    return (
+      <div className='conv-history-state conv-files-empty'>
+        <span className='conv-files-empty-art' aria-hidden='true'><Paperclip strokeWidth={2} /></span>
+        <span>{CONVERSATION_FILES_WORDS[lang].empty}</span>
+        {onAddImage && (
+          <button type='button' className='conv-files-add' onClick={onAddImage} disabled={!canAdd}>
+            <Plus strokeWidth={2.25} aria-hidden='true' />
+            {CONVERSATION_FILES_WORDS[lang].add}
+          </button>
+        )}
+      </div>
+    );
   }
 
   // Newest first, like the conversations list.

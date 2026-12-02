@@ -1,0 +1,23 @@
+# Large dependencies that rarely change. Kept in their own file so the
+# Docker image installs them in a separate, cached layer: editing
+# requirements.txt doesn't reinstall them. requirements.txt includes this
+# file, so `pip install -r requirements.txt` still installs everything.
+
+# Optional: only for /analyze-pages with model="paddle". For a GPU server,
+# install paddlepaddle-gpu instead of paddlepaddle (see docs/requirements.md).
+# Pinned: 3.3.0 breaks CPU inference with MKL-DNN ("ConvertPirAttribute2Runtime
+# Attribute not support ..."); 3.2.2 is the last version known to work.
+paddlepaddle==3.2.2
+# [doc-parser]: the extra dependencies PP-StructureV3 (layout + formulas) needs.
+paddleocr[doc-parser]>=3.3  # 3.3+: PaddleOCR-VL, for "vl": true
+
+torch
+# <5: transformers 5.x changed model-loading APIs app/models/tashkeel3.py uses.
+transformers<5
+
+# Diacritization model backends (app/models/*.py), for /diacritize and
+# /diacritize-all. Confirmed working in the Docker image.
+catt_tashkeel
+ichkil
+mishkal
+text2tashkeel

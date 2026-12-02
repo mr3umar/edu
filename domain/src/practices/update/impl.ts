@@ -28,6 +28,9 @@ export const createService = (
         if (params.error !== undefined) {
             props.error = params.error;
         }
+        if (params.knowledgeItemsStates !== undefined) {
+            props.knowledgeItemsStates = params.knowledgeItemsStates;
+        }
         if(Object.keys(props).length === 0){ 
             throw errorout({
                 code: 'NoChanges'

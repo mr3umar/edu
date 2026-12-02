@@ -1,7 +1,6 @@
 import type { ChangeEvent, FormEvent } from 'react';
-import { Loader2 } from 'lucide-react';
-import { Button } from './ui/button';
-import { Field, inputClass } from './ui/field';
+import { Button } from './h/Button';
+import { Field, fieldClass as inputClass } from './h/Field';
 import { cn } from '../lib/utils';
 import { textDirection } from '@edu-ai/core/lib/textDirection';
 import type { ProfileInfo } from '@edu-ai/core/api/auth';
@@ -45,7 +44,7 @@ export function ProfileForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="flex flex-col gap-4 rounded-lg bg-surface p-7 shadow-card"
+      className="flex flex-col gap-4 rounded-2xl bg-surface p-5 sm:p-6"
     >
       {email !== undefined && (
         <Field label={t.email}>
@@ -85,10 +84,8 @@ export function ProfileForm({
               aria-pressed={gender === g}
               onClick={() => form.toggleGender(g)}
               className={cn(
-                'rounded-lg border px-4 py-2.5 text-[13.5px] font-medium transition-colors',
-                gender === g
-                  ? 'border-accent-600 bg-accent-50 text-accent-700'
-                  : 'border-border text-text-muted hover:bg-surface-2'
+                'h-12 rounded-field px-4 text-[14px] font-medium transition-[transform,background-color] duration-100 active:scale-97',
+                gender === g ? 'bg-primary text-primary-foreground' : 'bg-surface-2 text-text-muted hover:text-text'
               )}
             >
               {g === 'm' ? t.male : t.female}
@@ -97,10 +94,9 @@ export function ProfileForm({
         </div>
       </Field>
 
-      {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+      {error && <p role="alert" className="text-[13px] text-danger-ink">{error}</p>}
 
-      <Button type="submit" disabled={loading} className="mt-1 w-full">
-        {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+      <Button type="submit" loading={loading} className="mt-1 w-full">
         {submitLabel}
       </Button>
     </form>

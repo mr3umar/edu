@@ -1,19 +1,21 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { FlaskConical } from 'lucide-react';
-import { resolveAppTheme, useAppTheme } from '../lib/appTheme';
-import { panelStyle as panelStyleOption, usePanelStyle } from '../lib/panelStyle';
-import { panelCollapse } from '../lib/panelCollapse';
-import { panelPosition } from '../lib/panelPosition';
-import { pageDim } from '../lib/pageDim';
-import { tutorBubbles } from '../lib/tutorBubbles';
-import { ACCENT_SWATCHES, accentColor } from '../lib/accentColor';
-import { duoLead } from '../lib/duoLead';
-import { convDividers } from '../lib/convDividers';
-import { appFont } from '../lib/appFont';
-import { iconPosition } from '../lib/iconPosition';
-import { iconMorph } from '../lib/iconMorph';
-import { playbackLayout } from '../lib/playbackLayout';
 import { bulbDemo } from '../lib/bulbDemo';
+import { mapLab } from '../lib/mapLab';
+import { optionsPlace } from '../lib/optionsPlace';
+import { playbackLayout } from '../lib/playbackLayout';
+import { readerContents } from '../lib/readerContents';
+import { topicLink } from '../lib/topicLink';
+import { aiIconWhite } from '../lib/aiIconWhite';
+import { aiStatusPreview } from '../lib/aiStatusPreview';
+import { searchScores } from '../lib/searchScores';
+import { companionDeck } from '../lib/companionDeck';
+import { deckOverSheet } from '../lib/deckOverSheet';
+import { panelLayout } from '../lib/panelLayout';
+import { pagePartsLook } from '../lib/pagePartsLook';
+import { chatBoardPlace } from '../lib/chatBoardPlace';
+import { sceneStyle, sceneWay } from '../lib/sceneStyle';
+import { sailorV2Cards, sailorV2Hero, sailorV2Plan } from '../lib/sailorV2Archive';
 
 const COPY = {
   ar: {
@@ -27,6 +29,8 @@ const COPY = {
     pageDimValues: { off: 'إيقاف', on: 'تشغيل' },
     playback: 'أزرار التشغيل',
     playbackValues: { below: 'تحت السبورة', overlay: 'فوق السبورة' },
+    options: 'خيارات الإجابة',
+    optionsValues: { bubble: 'فقاعة فوق الأيقونة', board: 'على السبورة' },
     designLab: 'مختبر التصميم',
     iconPos: 'موضع الأيقونة',
     iconPosValues: { corner: 'الزاوية', center: 'الوسط' },
@@ -43,7 +47,37 @@ const COPY = {
     bubbles: 'فقاعات المعلّم (الوضع الداكن)',
     bubbleValues: { white: 'بيضاء', dark: 'داكنة' },
     bulbDemo: 'عرض المصباح (كل ١٠ ثوانٍ)',
+    mapLab: 'نموذج بيانات الخريطة التجريبية',
+    mapLabValues: { off: 'مخفي', on: 'ظاهر' },
     bulbDemoValues: { off: 'إيقاف', on: 'تشغيل' },
+    contents: 'فهرس القارئ',
+    contentsValues: { list: 'قائمة الأقسام', contents: 'المحتوى والمعلومات' },
+    topicLink: 'روابط المواضيع',
+    topicLinkValues: { page: 'صفحة الموضوع', reader: 'القارئ + المعلومات' },
+    aiWhite: 'خلفية أيقونة الرفيق',
+    deck: 'أيقونات الرفيق المصغّرة',
+    deckValues: { on: 'منصّة', off: 'الزاوية' },
+    deckSheet: 'الأيقونات فوق اللوحة المثبّتة',
+    deckSheetValues: { pill: 'الكبسولة', bar: 'لوحة قصيرة' },
+    layout: 'ترتيب اللوحة (مع المنصّة)',
+    layoutValues: { bar: 'الشريط', compact: 'مدمج' },
+    scores: 'درجات نتائج البحث',
+    scoresValues: { off: 'مخفية', on: 'ظاهرة' },
+    partsLook: 'أجزاء الصفحة',
+    chatBoard: 'سبورة الخطوة في المحادثة',
+    chatBoardValues: { beside: 'بجانب النص', above: 'فوق النص (مثبّتة)' },
+    scene: 'منظر الترويسة (البحّار)',
+    sceneValues: { current: 'الحالي', joy: 'المرح', shore: 'الشاطئ', minimal: 'الأقل', sunk: 'الشمس خلف الرأس' },
+    v2Hero: 'ترويسة البحّار ٢',
+    v2HeroValues: { n: 'N', painted: 'المرسومة (أرشيف)' },
+    v2Plan: 'صفحة الخطة (البحّار ٢)',
+    v2Cards: 'بطاقات الخطط (البحّار ٢)',
+    sceneWay: 'ألوان المنظر',
+    sceneWayValues: { asis: 'كما رُسم', sailor: 'البحّار', sunset: 'غروب دافئ', night: 'ليل' },
+    partsLookValues: { glare: 'لمعة ورفع', markers: 'نجوم' },
+    aiStates: 'حالات أيقونة الرفيق',
+    aiStatesValues: { live: 'الفعلية', ready: 'جاهز', listening: 'يستمع', thinking: 'يفكر', speaking: 'يتحدث', paused: 'متوقف', offline: 'غير متصل', resting: 'يستريح' },
+    aiWhiteValues: { auto: 'تلقائي', off: 'داكنة', on: 'بيضاء', tint: 'بنفسجي هادئ', fill: 'بنفسجي', surface: 'رمادي', live: 'فيروزي' },
   },
   en: {
     panel: 'Tutor panel',
@@ -56,6 +90,8 @@ const COPY = {
     pageDimValues: { off: 'Off', on: 'On' },
     playback: 'Playback buttons',
     playbackValues: { below: 'Under the board', overlay: 'Over the board' },
+    options: 'Answer options',
+    optionsValues: { bubble: 'Bubble over the icon', board: 'On the board' },
     designLab: 'Design lab',
     iconPos: 'Icon position',
     iconPosValues: { corner: 'Corner', center: 'Centre' },
@@ -72,7 +108,37 @@ const COPY = {
     bubbles: 'Tutor bubbles (dark mode)',
     bubbleValues: { white: 'White', dark: 'Dark' },
     bulbDemo: 'Bulb demo (every 10s)',
+    mapLab: 'Map test form',
+    mapLabValues: { off: 'Hidden', on: 'Shown' },
     bulbDemoValues: { off: 'Off', on: 'On' },
+    contents: 'Reader contents',
+    contentsValues: { list: 'Sections list', contents: 'Content & items' },
+    topicLink: 'Topic links',
+    topicLinkValues: { page: 'Topic page', reader: 'Reader + knowledge' },
+    aiWhite: 'Companion icon tile',
+    deck: 'Collapsed companion icons',
+    deckValues: { on: 'Deck', off: 'Corner' },
+    deckSheet: 'Deck over the docked sheet',
+    deckSheetValues: { pill: 'Pill', bar: 'Short panel' },
+    layout: 'Panel layout (with the deck)',
+    layoutValues: { bar: 'Bar', compact: 'Compact' },
+    scores: 'Search scores',
+    scoresValues: { off: 'Hidden', on: 'Shown' },
+    partsLook: 'Page parts',
+    chatBoard: 'Chat boards',
+    chatBoardValues: { beside: 'Beside the text', above: 'Above (sticky)' },
+    scene: 'Header scene (Sailor)',
+    sceneValues: { current: 'As built', joy: 'Playful', shore: 'Shore', minimal: 'Minimal', sunk: 'Sun behind the headland' },
+    v2Hero: 'Sailor 2 home hero',
+    v2HeroValues: { n: 'N', painted: 'Painted (archived)' },
+    v2Plan: 'Sailor 2 plan page',
+    v2Cards: 'Sailor 2 plan cards',
+    sceneWay: 'Scene colours',
+    sceneWayValues: { asis: 'As drawn', sailor: 'Sailor', sunset: 'Warm sunset', night: 'Night' },
+    partsLookValues: { glare: 'Glare + lift', markers: 'Sparkles' },
+    aiStates: 'Companion icon states',
+    aiStatesValues: { live: 'Live', ready: 'Ready', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', paused: 'Paused', offline: 'Offline', resting: 'Resting' },
+    aiWhiteValues: { auto: 'Auto', off: 'Dark', on: 'White', tint: 'Accent tint', fill: 'Accent fill', surface: 'Surface', live: 'Live tint' },
   },
 } as const;
 
@@ -87,20 +153,25 @@ const segmentClass =
 // shows right away.
 export default function DesignLab({ lang }: { lang: 'en' | 'ar' }) {
   const t = COPY[lang];
-  const resolvedTheme = resolveAppTheme(useAppTheme());
-  const panelStyle = usePanelStyle(resolvedTheme);
-  const collapse = panelCollapse.use() ?? 'off';
-  const position = panelPosition.use() ?? 'floating';
-  const dim = pageDim.use() ?? 'off';
-  const bubbles = tutorBubbles.use() ?? 'white';
-  const accent = accentColor.use() ?? 'blue';
-  const lead = duoLead.use() ?? 'violet';
-  const dividers = convDividers.use() ?? 'off';
-  const font = appFont.use() ?? 'noto';
-  const iconPos = iconPosition.use() ?? 'corner';
-  const morph = iconMorph.use() ?? 'current';
-  const playback = playbackLayout.use() ?? 'below';
   const demo = bulbDemo.use() ?? 'off';
+  const mapTest = mapLab.use() ?? 'off';
+  const playback = playbackLayout.use() ?? 'below';
+  const options = optionsPlace.use() ?? 'bubble';
+  const contents = readerContents.use() ?? 'list';
+  const topicMode = topicLink.use() ?? 'reader';
+  const aiWhite = aiIconWhite.use() ?? 'auto';
+  const aiStates = aiStatusPreview.use() ?? 'live';
+  const scores = searchScores.use() ?? 'off';
+  const deck = companionDeck.use() ?? 'on';
+  const deckSheet = deckOverSheet.use() ?? 'bar';
+  const layout = panelLayout.use() ?? 'compact';
+  const partsLook = pagePartsLook.use() ?? 'glare';
+  const chatBoard = chatBoardPlace.use() ?? 'above';
+  const scene = sceneStyle.use() ?? 'current';
+  const way = sceneWay.use() ?? 'sailor';
+  const v2Hero = sailorV2Hero.use() ?? 'n';
+  const v2Plan = sailorV2Plan.use() ?? 'n';
+  const v2Cards = sailorV2Cards.use() ?? 'n';
 
   return (
     <DropdownMenu.Root dir={lang === 'ar' ? 'rtl' : 'ltr'}>
@@ -120,26 +191,31 @@ export default function DesignLab({ lang }: { lang: 'en' | 'ar' }) {
           className='profile-menu z-[110] max-h-[var(--radix-dropdown-menu-content-available-height)] w-[288px] max-w-[calc(100vw-32px)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1.5 shadow-e2'
         >
           <DropdownMenu.Label className='px-3 pb-1 pt-2 text-[13.5px] font-semibold text-text'>{t.designLab}</DropdownMenu.Label>
-          <TrialRow label={t.font} value={font} values={appFont.values} labels={t.fonts} onChange={appFont.set} />
-          <SwatchRow label={t.accent} value={accent} values={accentColor.values} labels={t.accents} swatches={ACCENT_SWATCHES} onChange={accentColor.set} />
-          {accent === 'duo' && (
-            <SwatchRow label={t.duoLead} value={lead} values={duoLead.values} labels={t.duoLeads} swatches={ACCENT_SWATCHES} onChange={duoLead.set} />
+          {/* The panel's and accent's choices are decided (look H, 2026-10-30): no longer here. */}
+          <TrialRow label={t.partsLook} value={partsLook} values={pagePartsLook.values} labels={t.partsLookValues} onChange={pagePartsLook.set} />
+          <TrialRow label={t.deck} value={deck} values={companionDeck.values} labels={t.deckValues} onChange={companionDeck.set} />
+          {deck === 'on' && <TrialRow label={t.deckSheet} value={deckSheet} values={deckOverSheet.values} labels={t.deckSheetValues} onChange={deckOverSheet.set} />}
+          <TrialRow label={t.layout} value={layout} values={panelLayout.values} labels={t.layoutValues} onChange={panelLayout.set} />
+          <TrialRow label={t.chatBoard} value={chatBoard} values={chatBoardPlace.values} labels={t.chatBoardValues} onChange={chatBoardPlace.set} />
+          <TrialRow label={t.scene} value={scene} values={sceneStyle.values} labels={t.sceneValues} onChange={sceneStyle.set} />
+          {/* The colourways belong to the pared-back scenes; «الشاطئ» has its own day and night. */}
+          {(scene === 'minimal' || scene === 'sunk') && (
+            <TrialRow label={t.sceneWay} value={way} values={sceneWay.values} labels={t.sceneWayValues} onChange={sceneWay.set} />
           )}
-          <TrialRow label={t.panel} value={panelStyle} values={panelStyleOption.values} labels={t.panelStyles} onChange={panelStyleOption.set} />
-          <TrialRow label={t.position} value={position} values={panelPosition.values} labels={t.positions} onChange={panelPosition.set} />
-          <TrialRow label={t.collapse} value={collapse} values={panelCollapse.values} labels={t.collapseValues} onChange={panelCollapse.set} />
-          {collapse === 'on' && (
-            <TrialRow label={t.iconPos} value={iconPos} values={iconPosition.values} labels={t.iconPosValues} onChange={iconPosition.set} />
-          )}
-          {collapse === 'on' && (
-            <TrialRow label={t.morph} value={morph} values={iconMorph.values} labels={t.morphValues} onChange={iconMorph.set} />
-          )}
+          <TrialRow label={t.v2Hero} value={v2Hero} values={sailorV2Hero.values} labels={t.v2HeroValues} onChange={sailorV2Hero.set} />
+          <TrialRow label={t.v2Plan} value={v2Plan} values={sailorV2Plan.values} labels={t.v2HeroValues} onChange={sailorV2Plan.set} />
+          <TrialRow label={t.v2Cards} value={v2Cards} values={sailorV2Cards.values} labels={t.v2HeroValues} onChange={sailorV2Cards.set} />
           <TrialRow label={t.playback} value={playback} values={playbackLayout.values} labels={t.playbackValues} onChange={playbackLayout.set} />
-          <TrialRow label={t.dividers} value={dividers} values={convDividers.values} labels={t.dividerValues} onChange={convDividers.set} />
-          <TrialRow label={t.bubbles} value={bubbles} values={tutorBubbles.values} labels={t.bubbleValues} onChange={tutorBubbles.set} />
-          <TrialRow label={t.pageDim} value={dim} values={pageDim.values} labels={t.pageDimValues} onChange={pageDim.set} />
+          <TrialRow label={t.options} value={options} values={optionsPlace.values} labels={t.optionsValues} onChange={optionsPlace.set} />
+          <TrialRow label={t.contents} value={contents} values={readerContents.values} labels={t.contentsValues} onChange={readerContents.set} />
+          <TrialRow label={t.scores} value={scores} values={searchScores.values} labels={t.scoresValues} onChange={searchScores.set} />
+          <TrialRow label={t.aiStates} value={aiStates} values={aiStatusPreview.values} labels={t.aiStatesValues} onChange={aiStatusPreview.set} />
+          <TrialRow label={t.aiWhite} value={aiWhite} values={aiIconWhite.values} labels={t.aiWhiteValues} onChange={aiIconWhite.set} />
+          <TrialRow label={t.topicLink} value={topicMode} values={topicLink.values} labels={t.topicLinkValues} onChange={topicLink.set} />
           {/* Not a design choice: shows the knowledge bulb lighting up. */}
           <TrialRow label={t.bulbDemo} value={demo} values={bulbDemo.values} labels={t.bulbDemoValues} onChange={bulbDemo.set} />
+          {/* Not a design choice: shows or hides the map's test form (its own view over the 3D map, components/sailor/map3d/MapLab); shown, the map draws the route made in it. */}
+          <TrialRow label={t.mapLab} value={mapTest} values={mapLab.values} labels={t.mapLabValues} onChange={mapLab.set} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -161,7 +237,7 @@ function TrialRow<T extends string>({ label, value, values, labels, onChange }: 
       <DropdownMenu.RadioGroup
         value={value}
         onValueChange={next => onChange(next as T)}
-        className="mx-1.5 mb-1 flex gap-1 rounded-lg bg-surface-2 p-1"
+        className="mx-1.5 mb-1 flex flex-wrap gap-1 rounded-lg bg-surface-2 p-1"
       >
         {values.map(option => (
           <DropdownMenu.RadioItem key={option} value={option} onSelect={event => event.preventDefault()} className={segmentClass}>
@@ -173,40 +249,3 @@ function TrialRow<T extends string>({ label, value, values, labels, onChange }: 
   );
 }
 
-// A colour choice on trial: round swatches (each named for screen readers and
-// on hover), the chosen one ringed and named beside the row's label.
-function SwatchRow<T extends string>({ label, value, values, labels, swatches, onChange }: {
-  label: string;
-  value: T;
-  values: readonly T[];
-  labels: Record<T, string>;
-  swatches: Partial<Record<string, string>>;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <>
-      <DropdownMenu.Label className="flex items-baseline justify-between gap-2 px-3 pb-1.5 pt-2 text-[12px] font-medium text-text-faint">
-        {label}
-        <span className="text-text-muted">{labels[value]}</span>
-      </DropdownMenu.Label>
-      <DropdownMenu.RadioGroup
-        value={value}
-        onValueChange={next => onChange(next as T)}
-        className="mx-1.5 mb-1 flex flex-wrap gap-1.5 rounded-lg bg-surface-2 p-1.5"
-      >
-        {values.map(option => (
-          <DropdownMenu.RadioItem
-            key={option}
-            value={option}
-            aria-label={labels[option]}
-            title={labels[option]}
-            onSelect={event => event.preventDefault()}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full outline-none transition-shadow data-[state=checked]:ring-2 data-[state=checked]:ring-text data-[highlighted]:ring-2 data-[highlighted]:ring-border-strong data-[state=checked]:data-[highlighted]:ring-text"
-          >
-            <span className="h-6 w-6 rounded-full shadow-e1" style={{ background: swatches[option] }} />
-          </DropdownMenu.RadioItem>
-        ))}
-      </DropdownMenu.RadioGroup>
-    </>
-  );
-}

@@ -6,7 +6,7 @@ export type UsageEntryE = {
     data: {
         profileUid: string;
         model: string; 
-        task: 'stt' | 'tts' | 'tts-prepare' | 'teaching' | 'book-structure' | 'board-content-validate' | 'board-html-prettier' | 'board-long-div' | 'board-long-multiply' | 'analyze-page' | 'validate-page-analysis' | 'analyze-knowldge' | 'match-knowldge' | 'simple-answer' | 'validate-part-analysis';
+        task: 'stt' | 'tts' | 'tts-prepare' | 'teaching' | 'book-structure' | 'board-content-validate' | 'board-html-prettier' | 'board-long-div' | 'board-long-multiply' | 'analyze-page' | 'validate-page-analysis' | 'analyze-knowldge' | 'match-knowldge' | 'simple-answer' | 'validate-part-analysis' | "analyze-book-text" | "generate-embeddings";
         type: 'tokens' | 'per-audio' | 'per-charachter', 
         cost: number;
         tokens?: {input: number, cachedInput: number, output: number}, 

@@ -2,13 +2,20 @@ import { ItemPK, MetaData } from '@dija/taj-data-services';
 import { UID_SCHEMA } from '../config.js';
 import { mapPage, PageE, PageM } from './Page.js';
 import { mapSection, SectionE, SectionM } from './Section.js';
+import { LangDir, PdfContentType } from '../types.js';
 
 export type BookE = {
     pk: ItemPK;
     data: {
         title?: string;
+        subtitle?: string;
         language?: 'en' | 'ar'
+        pageDir?: LangDir
+        pageDirSource?: "inferred" | "declared" // "declared" if the PDF's own ViewerPreferences said so
+        textDir?: LangDir
+        pdfContentType?: PdfContentType
         pagesCount?: number;
+        fingerprint?: string
 
         archivedAt?: string | null;
         archivedBy?: string | null;
@@ -60,7 +67,10 @@ export const STATUS_PORTION = {
 export const mapBook = (item: BookE, host: string) => {
 
     const sections = (item.childs?.sections ?? []).map(mapSection)
-    const pages = (item.childs?.pages ?? []).map(p => mapPage(p, host)).sort((a, b) => a.index - b.index)
+    const pages = (item.childs?.pages ?? [])
+        .map(p => mapPage(p, host))
+        .filter(p => p.createdAt) // temp woraround to exclude add page that not exists after analyze book
+        .sort((a, b) => a.index - b.index)
 
     let statusProgress = STATUS_PORTION.uploading
     let status: BookM["status"] = 'parsing'

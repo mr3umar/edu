@@ -34,7 +34,7 @@ const documentAnalysisSchema: Schema = {
       items: {
         type: SchemaType.OBJECT,
         properties: {
-          pageIndex: { type: SchemaType.NUMBER, description: 'same pageNumber provided.' },
+          pageIndex: { type: SchemaType.NUMBER, description: 'same pageIndex provided.' },
           sectionIndex: { type: SchemaType.NUMBER, description: 'which section belongs to.' },
         },
         required: ["pageIndex", "sectionIndex"],
@@ -80,7 +80,7 @@ json
     {"sectionIndex": 1, "title": "مقدمة"}
   ],
   "pages": [
-    {"pageIndex": 1, "sectionIndex": 1}
+    {"pageIndex": 0, "sectionIndex": 0}
   ]
 }
 

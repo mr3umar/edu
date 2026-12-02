@@ -34,8 +34,8 @@ export type KnowledgeE = {
         // terms: TermE[];
         // concepts: ConceptE[];
         
-        topics: KnowledgeTopicE[];
-        items: KnowledgeItemE[];
+        // topics: KnowledgeTopicE[];
+        // items: KnowledgeItemE[];
     }
 };
 
@@ -45,8 +45,8 @@ export enum KnowledgeLinkKeys {
 export enum KnowledgeChildsKeys {
     // terms = 'terms',
     // concepts = 'concepts',
-    topics = 'topics',
-    items = 'items',
+    // topics = 'topics',
+    // items = 'items',
 }
 
 
@@ -54,16 +54,16 @@ export type KnowledgeM = KnowledgeE['data'] & KnowledgeE['meta'] & {
     uid: string;
     // terms: TermM[];
     // concepts: ConceptM[];
-    topics: KnowledgeTopicM[];
-    items: KnowledgeItemM[];
+    // topics: KnowledgeTopicM[];
+    // items: KnowledgeItemM[];
 };
 
 export const mapKnowledge = (item: KnowledgeE) => {
 
     // const terms = (item.childs?.terms ?? []).map(mapTerm)
     // const concepts = (item.childs?.concepts ?? []).map(mapConcept)
-    const topics = (item.childs?.topics ?? []).map(mapKnowledgeTopic)
-    const items = (item.childs?.items ?? []).map(mapKnowledgeItem)
+    // const topics = (item.childs?.topics ?? []).map(mapKnowledgeTopic)
+    // const items = (item.childs?.items ?? []).map(mapKnowledgeItem)
 
     const map: KnowledgeM = {
         ...item.data,
@@ -71,8 +71,8 @@ export const mapKnowledge = (item: KnowledgeE) => {
         uid: UID_SCHEMA.knowledges.toUid(item.pk),
         // terms,
         // concepts, 
-        topics,
-        items,
+        // topics,
+        // items,
     };
 
     return map;

@@ -1,0 +1,390 @@
+{
+  "title": "Every animation",
+  "steps": [
+    {
+      "stepId": "entrances",
+      "boardContent": {
+        "type": "general",
+        "richHtmlWithSVGAndMathML": "<div style='display: flex; flex-direction: column; gap: 16px'>\n<div class='later title' id='title'>Entrances</div>\n<div style='display: flex; gap: 12px; flex-wrap: wrap'>\n<span class='later chip accent' id='e-fade'>fade</span><span class='later chip accent' id='e-rise'>rise</span><span class='later chip accent' id='e-slide'>slide</span><span class='later chip accent' id='e-zoom'>zoom</span>\n</div>\n<div class='later text' id='e-wipe' style='padding: 12px 16px; border-radius: 14px; background: var(--soft)'>A wipe reveals a box in the reading direction.</div>\n<div class='later text' id='e-type'>Type writes the text a letter at a time.</div>\n<div style='display: flex; gap: 24px; align-items: baseline'>\n<div class='later big c-accent' id='e-count'>1,250</div>\n<ol class='later steps' id='e-build'><li>Build shows a list</li><li>one part</li><li>after another</li></ol>\n</div>\n</div>"
+      },
+      "lines": [
+        {
+          "lineId": "l1",
+          "lang": "en",
+          "textToSay": "Entrances bring parts of the slide in as they're mentioned. Here is the title.",
+          "effects": [
+            {
+              "elementId": "title",
+              "animation": {
+                "type": "appear"
+              },
+              "atWord": "title"
+            }
+          ]
+        },
+        {
+          "lineId": "l2",
+          "lang": "en",
+          "textToSay": "Fade, rise, slide in from the start, and zoom.",
+          "effects": [
+            {
+              "elementId": "e-fade",
+              "animation": {
+                "type": "fade"
+              }
+            },
+            {
+              "elementId": "e-rise",
+              "animation": {
+                "type": "rise"
+              },
+              "atWord": "rise"
+            },
+            {
+              "elementId": "e-slide",
+              "animation": {
+                "type": "slide",
+                "from": "start"
+              },
+              "atWord": "slide"
+            },
+            {
+              "elementId": "e-zoom",
+              "animation": {
+                "type": "zoom"
+              },
+              "atWord": "zoom"
+            }
+          ]
+        },
+        {
+          "lineId": "l3",
+          "lang": "en",
+          "textToSay": "A wipe reveals a box in the reading direction.",
+          "effects": [
+            {
+              "elementId": "e-wipe",
+              "animation": {
+                "type": "wipe"
+              }
+            }
+          ]
+        },
+        {
+          "lineId": "l4",
+          "lang": "en",
+          "textToSay": "Type writes the text a letter at a time.",
+          "effects": [
+            {
+              "elementId": "e-type",
+              "animation": {
+                "type": "type"
+              }
+            }
+          ]
+        },
+        {
+          "lineId": "l5",
+          "lang": "en",
+          "textToSay": "Count runs a number up to its value, and build shows a list one part after another.",
+          "effects": [
+            {
+              "elementId": "e-count",
+              "animation": {
+                "type": "count"
+              }
+            },
+            {
+              "elementId": "e-build",
+              "animation": {
+                "type": "build"
+              },
+              "atWord": "build"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stepId": "drawing",
+      "boardContent": {
+        "type": "general",
+        "richHtmlWithSVGAndMathML": "<div style='display: flex; gap: 40px; align-items: center; justify-content: center'>\n<div style='display: flex; flex-direction: column; gap: 12px'>\n<div class='title' id='title'>Draw</div>\n<div class='later text' id='formula'>Area <math><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>b</mi><mi>h</mi></math></div>\n</div>\n<svg id='tri' class='later' viewBox='0 0 300 220' width='300' height='220'>\n<polygon points='30,190 270,190 150,30' style='fill: var(--accent-tint); stroke: var(--accent); stroke-width: 3'/>\n<line x1='150' y1='30' x2='150' y2='190' style='stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 5'/>\n<text x='158' y='120' style='fill: var(--ink); font-size: 18px'>h</text>\n<text x='150' y='212' text-anchor='middle' style='fill: var(--ink); font-size: 18px'>b</text>\n</svg>\n</div>"
+      },
+      "lines": [
+        {
+          "lineId": "l1",
+          "lang": "en",
+          "textToSay": "Draw traces a drawing's lines in turn, then fills it.",
+          "effects": [
+            {
+              "elementId": "tri",
+              "animation": {
+                "type": "draw"
+              }
+            }
+          ]
+        },
+        {
+          "lineId": "l2",
+          "lang": "en",
+          "textToSay": "The area is half the base times the height.",
+          "effects": [
+            {
+              "elementId": "formula",
+              "animation": {
+                "type": "rise"
+              }
+            }
+          ]
+        }
+      ],
+      "transition": "push"
+    },
+    {
+      "stepId": "emphasis",
+      "boardContent": {
+        "type": "general",
+        "richHtmlWithSVGAndMathML": "<div style='display: flex; flex-direction: column; gap: 18px'>\n<div class='title' id='title'>Emphasis</div>\n<div class='text' id='x-hl'>Highlight sweeps a <span id='x-word'>marker</span> behind the words.</div>\n<div style='display: flex; gap: 14px'>\n<div class='text' id='x-a' style='padding: 12px 16px; border-radius: 14px; background: var(--soft)'>Pulse</div>\n<div class='text' id='x-b' style='padding: 12px 16px; border-radius: 14px; background: var(--soft)'>Spotlight</div>\n<div class='text' id='x-c' style='padding: 12px 16px; border-radius: 14px; background: var(--soft)'>Focus <math><msup><mi>x</mi><mn>2</mn></msup></math></div>\n</div>\n</div>"
+      },
+      "lines": [
+        {
+          "lineId": "l1",
+          "lang": "en",
+          "textToSay": "Emphasis lasts for its line. Highlight sweeps a marker behind the words.",
+          "effects": [
+            {
+              "elementId": "x-word",
+              "animation": {
+                "type": "highlight"
+              },
+              "atWord": "Highlight"
+            }
+          ]
+        },
+        {
+          "lineId": "l2",
+          "lang": "en",
+          "textToSay": "Pulse gives a part a gentle beat.",
+          "effects": [
+            {
+              "elementId": "x-a",
+              "animation": {
+                "type": "pulse"
+              }
+            }
+          ]
+        },
+        {
+          "lineId": "l3",
+          "lang": "en",
+          "textToSay": "Spotlight dims everything else on the slide.",
+          "effects": [
+            {
+              "elementId": "x-b",
+              "animation": {
+                "type": "spotlight"
+              }
+            }
+          ]
+        },
+        {
+          "lineId": "l4",
+          "lang": "en",
+          "textToSay": "And focus moves the camera in to look closer.",
+          "effects": [
+            {
+              "elementId": "x-c",
+              "animation": {
+                "type": "focus"
+              },
+              "atWord": "focus"
+            }
+          ]
+        }
+      ],
+      "transition": "fade"
+    },
+    {
+      "stepId": "marks",
+      "boardContent": {
+        "type": "general",
+        "richHtmlWithSVGAndMathML": "<div style='display: flex; flex-direction: column; gap: 22px'>\n<div class='title' id='title'>Marks</div>\n<div style='display: flex; gap: 70px; align-items: center; justify-content: center'>\n<div class='big' id='m-a' style='padding: 12px 18px; border-radius: 14px; background: var(--soft)'>7 × 8 = 56</div>\n<div class='big' id='m-b' style='padding: 12px 18px; border-radius: 14px; background: var(--soft)'>7 × 8 = 54</div>\n</div>\n<div class='text' id='m-line' style='text-align: center'>Marks are drawn by hand and stay on the slide.</div>\n</div>"
+      },
+      "lines": [
+        {
+          "lineId": "l1",
+          "lang": "en",
+          "textToSay": "Marks are drawn by hand and stay on the slide: an underline,",
+          "effects": [
+            {
+              "elementId": "m-line",
+              "animation": {
+                "type": "underline"
+              },
+              "atWord": "underline"
+            }
+          ]
+        },
+        {
+          "lineId": "l2",
+          "lang": "en",
+          "textToSay": "a circle, a tick for right and a cross for wrong,",
+          "effects": [
+            {
+              "elementId": "m-a",
+              "animation": {
+                "type": "circle"
+              },
+              "atWord": "circle"
+            },
+            {
+              "elementId": "m-a",
+              "animation": {
+                "type": "check"
+              },
+              "atWord": "tick"
+            },
+            {
+              "elementId": "m-b",
+              "animation": {
+                "type": "cross",
+                "color": "bad"
+              },
+              "atWord": "cross"
+            }
+          ]
+        },
+        {
+          "lineId": "l3",
+          "lang": "en",
+          "textToSay": "a note by a part, and an arrow from one part to another.",
+          "effects": [
+            {
+              "elementId": "m-b",
+              "animation": {
+                "type": "callout",
+                "text": "check the last digit",
+                "color": "warn"
+              },
+              "atWord": "note"
+            },
+            {
+              "elementId": "m-a",
+              "animation": {
+                "type": "arrow",
+                "to": "m-b",
+                "text": "compare"
+              },
+              "atWord": "arrow"
+            }
+          ]
+        }
+      ],
+      "transition": "push"
+    },
+    {
+      "stepId": "changes",
+      "boardContent": {
+        "type": "general",
+        "richHtmlWithSVGAndMathML": "<div style='display: flex; flex-direction: column; gap: 16px'>\n<div class='title' id='title'>Changes</div>\n<div style='display: flex; gap: 12px; flex-wrap: wrap'>\n<span class='chip' id='c-color'>color</span><span class='chip' id='c-dim'>dim</span><span class='chip' id='c-strike'>strike</span><span class='chip' id='c-hide'>hide</span><span class='chip' id='c-move'>move</span>\n</div>\n<div class='big' id='c-eq' style='padding: 12px 18px; border-radius: 14px; background: var(--soft); text-align: center'><math><mn>2</mn><mi>x</mi><mo>+</mo><mn>3</mn><mo>=</mo><mn>11</mn></math></div>\n</div>"
+      },
+      "lines": [
+        {
+          "lineId": "l1",
+          "lang": "en",
+          "textToSay": "Changes stay. The title glided here by morph, as it's on both slides. Color recolors a part,",
+          "effects": [
+            {
+              "elementId": "c-color",
+              "animation": {
+                "type": "color",
+                "color": "good"
+              },
+              "atWord": "Color"
+            }
+          ]
+        },
+        {
+          "lineId": "l2",
+          "lang": "en",
+          "textToSay": "dim fades it back, strike crosses it out, and hide takes it away.",
+          "effects": [
+            {
+              "elementId": "c-dim",
+              "animation": {
+                "type": "dim"
+              },
+              "atWord": "dim"
+            },
+            {
+              "elementId": "c-strike",
+              "animation": {
+                "type": "strike"
+              },
+              "atWord": "strike"
+            },
+            {
+              "elementId": "c-hide",
+              "animation": {
+                "type": "hide"
+              },
+              "atWord": "hide"
+            }
+          ]
+        },
+        {
+          "lineId": "l3",
+          "lang": "en",
+          "textToSay": "Move shifts a part.",
+          "effects": [
+            {
+              "elementId": "c-move",
+              "animation": {
+                "type": "move",
+                "x": 0,
+                "y": 40
+              }
+            }
+          ]
+        },
+        {
+          "lineId": "l4",
+          "lang": "en",
+          "textToSay": "And replace changes a part: what stays glides, and what's new pops in. Two x equals eight,",
+          "effects": [
+            {
+              "elementId": "c-eq",
+              "animation": {
+                "type": "replace",
+                "newElement": "<math><mn>2</mn><mi>x</mi><mo>=</mo><mn>8</mn></math>"
+              },
+              "atWord": "Two"
+            }
+          ]
+        },
+        {
+          "lineId": "l5",
+          "lang": "en",
+          "textToSay": "so x equals four.",
+          "effects": [
+            {
+              "elementId": "c-eq",
+              "animation": {
+                "type": "replace",
+                "newElement": "<math><mi>x</mi><mo>=</mo><mn>4</mn></math>"
+              }
+            },
+            {
+              "elementId": "c-eq",
+              "animation": {
+                "type": "check"
+              }
+            }
+          ]
+        }
+      ],
+      "transition": "morph"
+    }
+  ]
+}

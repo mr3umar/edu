@@ -1,22 +1,22 @@
 import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
+import { TASK_ACTORS } from '../../../config.js';
 import { Context } from '../../../context.js';
+import { PageId } from '../../../entities/Page.js';
+import { AnalyzePageInput, AnalyzePageOutput } from '../../../entities/Task.js';
+import { denormalize2 } from '../../../functions/denormalize.js';
+import { transformToGlobalWordLayout } from '../../../functions/transform-to-global-words.js';
 import { GeminiAnalyzePage } from '../../../gemini/analyze-page/index.js';
+import { GeminiValidatePageAnalysis } from '../../../gemini/validate-analysis/index.js';
+import { GeminiValidatePagePart } from '../../../gemini/validate-part/index.js';
+import { OpenaiValidatePageAnalysis } from '../../../openai/validate-analysis/index.js';
+import { ReductoAnalyzePage } from '../../../reducto/index.js';
 import { CreateTask } from '../../create/index.js';
 import { GetTask } from '../../get/index.js';
 import { PreTTS } from '../../pre-tts/index.js';
 import { StartTask } from '../../start/index.js';
 import { UpdateTask } from '../../update/index.js';
 import { Def, serviceName } from './def.js';
-import { denormalize2 } from '../../../functions/denormalize.js';
-import { AnalyzePageInput, AnalyzePageOutput } from '../../../entities/Task.js';
-import { transformToGlobalWordLayout } from '../../../functions/transform-to-global-words.js';
-import { PageId } from '../../../entities/Page.js';
-import { GeminiValidatePageAnalysis } from '../../../gemini/validate-analysis/index.js';
-import { OpenaiValidatePageAnalysis } from '../../../openai/validate-analysis/index.js';
-import { renderHtml } from '../../../functions/render-html.js';
-import { GeminiValidatePagePart } from '../../../gemini/validate-part/index.js';
-import { cropImage } from '../../../functions/crop-image.js';
 
 export const wordRegexWithPrefixAndXmlTag =
     /(^|\s)?(?:\[(word|label)\s*|<(word|label)\s*)([^\]>]*)(?:\]|>)([\s\S]*?)(?:\[\/(?:word|label)\]|<\/(?:word|label)>|\[\/(?:word|label)>|<\/(?:word|label)\])/g;
@@ -46,6 +46,7 @@ export const createService = (
                 openaiValidatePageAnalysis: Service<OpenaiValidatePageAnalysis>;
                 preTTS: Service<PreTTS>;
                 updateTask: Service<UpdateTask>;
+                reductoAnalyzePage: Service<ReductoAnalyzePage>;
         },
 ) =>
         createBaseService<Def>(serviceName, ["taskUid"], async (params, scope, errorout, warn) => {
@@ -55,113 +56,138 @@ export const createService = (
                 const input = task.input as AnalyzePageInput
                 const {bookUid, pageIndex} = PageId.parse(input.pageUid)
 
-                const {parts} = (
-                        await depends.geminiAnalyzePage({
+                let parts: AnalyzePageOutput["parts"]
+                let words: AnalyzePageOutput["words"]
+
+                if(TASK_ACTORS["analyze-page"] == 'gemini') {
+
+                    parts = (
+                            await depends.geminiAnalyzePage({
+                            taskUid: params.taskUid,
+                            }, scope)).data.parts
+                    
+                    for(const part of parts) {
+                            part.content = part.content.replace(
+                                    wordRegexWithPrefixAndXmlTag,
+                                    (match, prefix, bbcodeTag, xmlTag, attrs, wordText) => {
+                                            const tag = bbcodeTag || xmlTag;
+                                            return `${prefix ?? ''}[${tag} ${attrs}]${wordText}[/${tag}]`.replace('[/ ', '[/');
+                                    }
+                            );
+                            part.content = part.content.replace(adjacentWordLabelRegex, '$1 ');
+
+                            if(!part.versions) {
+                                    part.versions = []
+                            }
+                    }
+                    // const correctedParts = (
+                    //         await depends.geminiValidatePageAnalysis({
+                    //                 taskUid: params.taskUid,
+                    //                 parts: parts as any,
+                    //         }, scope)).data.correctedParts
+    
+                    // const correctedParts2 = (
+                    //         await depends.geminiValidatePageAnalysis({
+                    //                 taskUid: params.taskUid,
+                    //                 parts: parts as any,
+                    //                 prevValidations: [correctedParts]
+                    //         }, scope)).data.correctedParts
+    
+                    //         // console.log("correctedParts 2: ", correctedParts)
+    
+    
+                    //         for(const correctPart of correctedParts) {
+                    //                 const part = parts.find(p => p.id == correctPart.id)
+                    //                 if(part) {
+                    //                         part.versions?.push({
+                    //                                 key: 'val-1',
+                    //                                 content: correctPart.content
+                    //                         })
+                    //                 }
+                    //                 else {
+                    //                         console.warn(`corrected part ${correctPart.id} not exist in orginal analysis.`)
+                    //                 }
+                    //         }        
+    
+                    //         for(const correctPart of correctedParts2) {
+                    //                 const part = parts.find(p => p.id == correctPart.id)
+                    //                 if(part) {
+                    //                         part.versions?.push({
+                    //                                 key: 'val-2',
+                    //                                 content: correctPart.content
+                    //                         })
+                    //                 }
+                    //                 else {
+                    //                         console.warn(`corrected part ${correctPart.id} not exist in orginal analysis.`)
+                    //                 }
+                    //         }
+    
+                            // parts.forEach(part => {
+                            //         if(part.versions!.length > 0) {
+                            //                 part.versions?.push({
+                            //                         key: "init",
+                            //                         content: part.content
+                            //                 })
+                            //                 part.content = part.versions![part.versions!.length-1].content
+                            //         }
+                            // })
+    
+    
+                    const wordsRes = await transformToGlobalWordLayout(parts as any)
+                    
+                    parts = wordsRes.parts
+    
+                    words = wordsRes.words
+                            .map((word: any) => {
+                                    const d = denormalize2(
+                                            word.x,
+                                            word.y,
+                                            input.imageWidth, input.imageHeight
+                                    )
+                                    return {
+                                            ...word,
+                                            x: d.x,
+                                            y: d.y, 
+                                    }
+                            });
+                }
+                else if(TASK_ACTORS["analyze-page"] == 'reducto') {
+
+                    parts = (
+                        await depends.reductoAnalyzePage({
                         taskUid: params.taskUid,
-                        }, scope)).data
+                        }, scope)).data.parts
                 
-                for(const part of parts) {
-                        part.content = part.content.replace(
-                                wordRegexWithPrefixAndXmlTag,
-                                (match, prefix, bbcodeTag, xmlTag, attrs, wordText) => {
-                                        const tag = bbcodeTag || xmlTag;
-                                        return `${prefix ?? ''}[${tag} ${attrs}]${wordText}[/${tag}]`.replace('[/ ', '[/');
-                                }
-                        );
-                        part.content = part.content.replace(adjacentWordLabelRegex, '$1 ');
+                    for(const part of parts) {
 
                         if(!part.versions) {
-                                part.versions = []
+                            part.versions = []
                         }
+                    }
+
+                    words = []
+                }
+                else {
+                    throw new Error(`Invalid task actor analyze-page: ${TASK_ACTORS["analyze-page"]}`)
                 }
 
-                // const correctedParts = (
-                //         await depends.geminiValidatePageAnalysis({
-                //                 taskUid: params.taskUid,
-                //                 parts: parts as any,
-                //         }, scope)).data.correctedParts
-
-                // const correctedParts2 = (
-                //         await depends.geminiValidatePageAnalysis({
-                //                 taskUid: params.taskUid,
-                //                 parts: parts as any,
-                //                 prevValidations: [correctedParts]
-                //         }, scope)).data.correctedParts
-
-                //         // console.log("correctedParts 2: ", correctedParts)
-
-
-                //         for(const correctPart of correctedParts) {
-                //                 const part = parts.find(p => p.id == correctPart.id)
-                //                 if(part) {
-                //                         part.versions?.push({
-                //                                 key: 'val-1',
-                //                                 content: correctPart.content
-                //                         })
-                //                 }
-                //                 else {
-                //                         console.warn(`corrected part ${correctPart.id} not exist in orginal analysis.`)
-                //                 }
-                //         }        
-
-                //         for(const correctPart of correctedParts2) {
-                //                 const part = parts.find(p => p.id == correctPart.id)
-                //                 if(part) {
-                //                         part.versions?.push({
-                //                                 key: 'val-2',
-                //                                 content: correctPart.content
-                //                         })
-                //                 }
-                //                 else {
-                //                         console.warn(`corrected part ${correctPart.id} not exist in orginal analysis.`)
-                //                 }
-                //         }
-
-                        // parts.forEach(part => {
-                        //         if(part.versions!.length > 0) {
-                        //                 part.versions?.push({
-                        //                         key: "init",
-                        //                         content: part.content
-                        //                 })
-                        //                 part.content = part.versions![part.versions!.length-1].content
-                        //         }
-                        // })
-
-
-                const wordsRes = await transformToGlobalWordLayout(parts as any)
-                
-                const transformedParts = wordsRes.parts
-
-                const words = wordsRes.words
-                        .map((word: any) => {
-                                const d = denormalize2(
-                                        word.x,
-                                        word.y,
-                                        input.imageWidth, input.imageHeight
-                                )
-                                return {
-                                        ...word,
-                                        x: d.x,
-                                        y: d.y, 
-                                }
-                        });
 
                 const output: AnalyzePageOutput = {
-                        parts: transformedParts, 
+                        parts, 
                         words
                 }
                 
                 
-                const taskRes = (await depends.createTask({
-                        taskGroupUid: task.taskGroupUid,
-                        predecessorUids: [task.uid],
-                        type: 'analyze-page-knowledge',
-                        when: 'next',
-                        input: {},
-                    }, scope)).data
-                    await depends.startTask({
-                            taskUid: taskRes.uid
-                    }, scope)
+                // const taskRes = (await depends.createTask({
+                //         taskGroupUid: task.taskGroupUid,
+                //         predecessorUids: [task.uid],
+                //         type: 'analyze-page-knowledge',
+                //         when: 'next',
+                //         input: {},
+                //     }, scope)).data
+                //     await depends.startTask({
+                //             taskUid: taskRes.uid
+                //     }, scope)
 
                 await depends.updateTask({
                         uid: params.taskUid,

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Pressable, Text, View, type TextInputInstance } from 'react-native';
+import { Pressable, View, type TextInputInstance } from 'react-native';
+import { Text } from '../components/ui/text';
 import { Link } from 'expo-router';
 import { useSignInForm, type AuthMode as Mode } from '@edu-ai/core/hooks/useAuthForms';
 import { AuthScreen, FormError } from '../components/AuthScreen';

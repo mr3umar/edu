@@ -5,8 +5,8 @@ export type Def = {
     Params: {
         uid: string;
         name?: KnowledgeItemE["data"]["name"]
-        description?: KnowledgeItemE["data"]["description"]
-        pageIndexes?: KnowledgeItemE["data"]["pageIndexes"]
+        // description?: KnowledgeItemE["data"]["description"]
+        pageReferences?: KnowledgeItemE["data"]["pageReferences"]
     };
     Data: {
         success: boolean

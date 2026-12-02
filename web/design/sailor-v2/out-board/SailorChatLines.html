@@ -1,0 +1,346 @@
+<title>Sailor chat lines</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday design review: three versions of one chat, side by side
+   IDEA the phone panel itself, drawn as built, so the lines can be counted
+   PICTURE the six phone screens (three looks, day and night)
+   COLOUR Sailor's tokens only: page bg, surface, sea and violet tints
+   TYPE Readex Pro (the app's Arabic pairing)
+   LAYOUT a row of three columns on a laptop, stacked on a phone */
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: #F3F4F8; color: #12141C; font: 15px/1.6 'Readex Pro', system-ui, sans-serif; }
+.wrap { padding-block: 32px 48px; padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px)); max-width: 1320px; margin: 0 auto; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; font-weight: 600; }
+.lead { margin: 0 0 28px; color: #5B6072; font-size: 15px; max-width: 70ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 28px; }
+h2 { font-size: 17px; margin: 0; font-weight: 600; }
+.note { margin: 2px 0 14px; color: #5B6072; font-size: 13px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+figure { margin: 0; }
+figcaption { text-align: center; font-size: 13px; color: #5B6072; margin-top: 6px; }
+.phone { position: relative; border-radius: 20px; overflow: hidden; height: 600px; display: flex; flex-direction: column; font-size: 13px; }
+.sea { position: absolute; inset: 0 0 auto; height: 64px; }
+.grab { position: relative; height: 12px; display: flex; justify-content: center; padding-top: 5px; }
+.grab i { width: 36px; height: 4px; border-radius: 4px; }
+.head { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 8px 4px; height: 42px; }
+.round { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; }
+.round.ghost { visibility: hidden; }
+.tabs { margin: 0 auto; display: flex; gap: 2px; padding: 3px; border-radius: 999px; }
+.tabs b { font-weight: 500; padding: 4px 8px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.chat { flex: 1; min-height: 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.me { align-self: flex-start; max-width: 80%; padding: 7px 12px; border-radius: 16px; }
+.ai { align-self: flex-end; width: 92%; padding: 10px 12px; border-radius: 16px; }
+.ai p { margin: 0; line-height: 1.7; }
+.board { border-radius: 12px; padding: 10px; margin-bottom: 10px; display: flex; flex-direction: column; align-items: center; direction: ltr; font-size: 15px; font-weight: 500; }
+.board .eq { font-size: 13px; }
+.tools { padding: 8px 10px 14px; }
+.field { height: 40px; border-radius: 999px; padding: 0 14px; display: flex; align-items: center; }
+@media (max-width: 440px) { .pair { grid-template-columns: minmax(0, 1fr); } .phone { height: auto; } }
+</style>
+<div class="wrap" dir="rtl">
+  <h1>خطوط المحادثة في البحّار</h1>
+  <p class="lead">المحادثة نفسها بثلاث طرق. في A (اليوم) خط حول الإجابة وخطوط بين خطواتها. في B وC تُلوَّن الإجابة بلون هادئ فلا تحتاج خطاً، وتُفصل الخطوات بمسافة؛ وفي B2 وC2 بخط بلون الإجابة نفسه أغمق قليلاً. السبورة تبقى بيضاء كصورة داخل الإجابة. خطّا الرأس والحقل غير مرسومين: يظهران فقط عند التمرير.</p>
+  <div class="cols">
+<section class="col">
+  <h2>A · اليوم</h2>
+  <p class="note">إجابة بيضاء بخط رفيع، وخط بين الخطوات</p>
+  <div class="pair">
+    <figure>
+<div class="phone" style="background:#FFFFFF">
+  <div class="sea" style="background:linear-gradient(180deg,#E3F4FC 0,#FFFFFF 64px)"></div>
+  <div class="grab"><i style="background:#0D3346;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#FFFFFF;box-shadow: 0 0 0 1px #E6E8EF;color:#12141C">›</span>
+    <span class="tabs" style="background:#ECEEF3">
+      <b style="background:#FFFFFF;color:#12141C">المحادثة</b><b style="color:#5B6072">السبورة</b><b style="color:#5B6072">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#E3F4FC;color:#0D3346">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#FFFFFF;box-shadow: 0 0 0 1px #E6E8EF;color:#12141C">
+      <div class="board" style="background:#FFFFFF;box-shadow: 0 0 0 1px #E6E8EF;color:#12141C">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="border-top: 1px solid #E3E5EC; padding: 12px 12px 0; margin: 12px -12px 0;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#5B2BD0">٥/٦</span>.</p>
+      <p style="border-top: 1px solid #E3E5EC; padding: 12px 12px 0; margin: 12px -12px 0;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#E3F4FC;color:#0D3346">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#FFFFFF;box-shadow:0 0 0 1px #E3E5EC;color:#646A7E">اكتب..</div>
+  </div>
+</div><figcaption>نهار</figcaption></figure>
+    <figure>
+<div class="phone" style="background:#16203A">
+  <div class="sea" style="background:linear-gradient(180deg,#173352 0,#16203A 64px)"></div>
+  <div class="grab"><i style="background:#C9E8F5;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#16203A;color:#EEF1FA">›</span>
+    <span class="tabs" style="background:#24325A">
+      <b style="background:#16203A;color:#EEF1FA">المحادثة</b><b style="color:#A9B6D6">السبورة</b><b style="color:#A9B6D6">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#173352;color:#C9E8F5">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#16203A;color:#EEF1FA">
+      <div class="board" style="background:#16203A;color:#EEF1FA">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="border-top: 1px solid #24325A; padding: 12px 12px 0; margin: 12px -12px 0;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#B7A8FF">٥/٦</span>.</p>
+      <p style="border-top: 1px solid #24325A; padding: 12px 12px 0; margin: 12px -12px 0;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#173352;color:#C9E8F5">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#16203A;box-shadow:0 0 0 1px #24325A;color:#7F8DB0">اكتب..</div>
+  </div>
+</div><figcaption>ليل</figcaption></figure>
+  </div>
+</section>
+<section class="col">
+  <h2>B · لون الرمل</h2>
+  <p class="note">إجابة على لون الرمل الفاتح، بلا خطوط، الخطوات بمسافة</p>
+  <div class="pair">
+    <figure>
+<div class="phone" style="background:#FFFFFF">
+  <div class="sea" style="background:linear-gradient(180deg,#E3F4FC 0,#FFFFFF 64px)"></div>
+  <div class="grab"><i style="background:#0D3346;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#FFFFFF;box-shadow: 0 0 0 1px #E6E8EF;color:#12141C">›</span>
+    <span class="tabs" style="background:#ECEEF3">
+      <b style="background:#FFFFFF;color:#12141C">المحادثة</b><b style="color:#5B6072">السبورة</b><b style="color:#5B6072">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#E3F4FC;color:#0D3346">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#FFF3DC;color:#12141C">
+      <div class="board" style="background:#FFFFFF;color:#12141C">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="margin-top: 14px;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#5B2BD0">٥/٦</span>.</p>
+      <p style="margin-top: 14px;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#E3F4FC;color:#0D3346">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#FFFFFF;box-shadow:0 0 0 1px #E3E5EC;color:#646A7E">اكتب..</div>
+  </div>
+</div><figcaption>نهار</figcaption></figure>
+    <figure>
+<div class="phone" style="background:#16203A">
+  <div class="sea" style="background:linear-gradient(180deg,#173352 0,#16203A 64px)"></div>
+  <div class="grab"><i style="background:#C9E8F5;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#16203A;color:#EEF1FA">›</span>
+    <span class="tabs" style="background:#24325A">
+      <b style="background:#16203A;color:#EEF1FA">المحادثة</b><b style="color:#A9B6D6">السبورة</b><b style="color:#A9B6D6">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#173352;color:#C9E8F5">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#2E2A44;color:#EEF1FA">
+      <div class="board" style="background:#16203A;color:#EEF1FA">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="margin-top: 14px;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#B7A8FF">٥/٦</span>.</p>
+      <p style="margin-top: 14px;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#173352;color:#C9E8F5">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#16203A;box-shadow:0 0 0 1px #24325A;color:#7F8DB0">اكتب..</div>
+  </div>
+</div><figcaption>ليل</figcaption></figure>
+  </div>
+</section>
+<section class="col">
+  <h2>B2 · لون الرمل مع خط</h2>
+  <p class="note">إجابة على لون الرمل، وخط بين الخطوات بلون الرمل أغمق قليلاً</p>
+  <div class="pair">
+    <figure>
+<div class="phone" style="background:#FFFFFF">
+  <div class="sea" style="background:linear-gradient(180deg,#E3F4FC 0,#FFFFFF 64px)"></div>
+  <div class="grab"><i style="background:#0D3346;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#FFFFFF;box-shadow: 0 0 0 1px #E6E8EF;color:#12141C">›</span>
+    <span class="tabs" style="background:#ECEEF3">
+      <b style="background:#FFFFFF;color:#12141C">المحادثة</b><b style="color:#5B6072">السبورة</b><b style="color:#5B6072">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#E3F4FC;color:#0D3346">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#FFF3DC;color:#12141C">
+      <div class="board" style="background:#FFFFFF;color:#12141C">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="border-top: 1px solid color-mix(in oklch, #FFF3DC, #5A3A12 10%); padding: 12px 12px 0; margin: 12px -12px 0;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#5B2BD0">٥/٦</span>.</p>
+      <p style="border-top: 1px solid color-mix(in oklch, #FFF3DC, #5A3A12 10%); padding: 12px 12px 0; margin: 12px -12px 0;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#E3F4FC;color:#0D3346">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#FFFFFF;box-shadow:0 0 0 1px #E3E5EC;color:#646A7E">اكتب..</div>
+  </div>
+</div><figcaption>نهار</figcaption></figure>
+    <figure>
+<div class="phone" style="background:#16203A">
+  <div class="sea" style="background:linear-gradient(180deg,#173352 0,#16203A 64px)"></div>
+  <div class="grab"><i style="background:#C9E8F5;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#16203A;color:#EEF1FA">›</span>
+    <span class="tabs" style="background:#24325A">
+      <b style="background:#16203A;color:#EEF1FA">المحادثة</b><b style="color:#A9B6D6">السبورة</b><b style="color:#A9B6D6">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#173352;color:#C9E8F5">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#2E2A44;color:#EEF1FA">
+      <div class="board" style="background:#16203A;color:#EEF1FA">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="border-top: 1px solid color-mix(in oklch, #2E2A44, #F2DCA5 10%); padding: 12px 12px 0; margin: 12px -12px 0;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#B7A8FF">٥/٦</span>.</p>
+      <p style="border-top: 1px solid color-mix(in oklch, #2E2A44, #F2DCA5 10%); padding: 12px 12px 0; margin: 12px -12px 0;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#173352;color:#C9E8F5">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#16203A;box-shadow:0 0 0 1px #24325A;color:#7F8DB0">اكتب..</div>
+  </div>
+</div><figcaption>ليل</figcaption></figure>
+  </div>
+</section>
+<section class="col">
+  <h2>C · رمادي هادئ</h2>
+  <p class="note">إجابة على سطح رمادي فاتح، بلا خطوط، الخطوات بمسافة</p>
+  <div class="pair">
+    <figure>
+<div class="phone" style="background:#FFFFFF">
+  <div class="sea" style="background:linear-gradient(180deg,#E3F4FC 0,#FFFFFF 64px)"></div>
+  <div class="grab"><i style="background:#0D3346;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#FFFFFF;box-shadow: 0 0 0 1px #E6E8EF;color:#12141C">›</span>
+    <span class="tabs" style="background:#ECEEF3">
+      <b style="background:#FFFFFF;color:#12141C">المحادثة</b><b style="color:#5B6072">السبورة</b><b style="color:#5B6072">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#E3F4FC;color:#0D3346">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#F1F2F6;color:#12141C">
+      <div class="board" style="background:#FFFFFF;color:#12141C">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="margin-top: 14px;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#5B2BD0">٥/٦</span>.</p>
+      <p style="margin-top: 14px;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#E3F4FC;color:#0D3346">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#FFFFFF;box-shadow:0 0 0 1px #E3E5EC;color:#646A7E">اكتب..</div>
+  </div>
+</div><figcaption>نهار</figcaption></figure>
+    <figure>
+<div class="phone" style="background:#16203A">
+  <div class="sea" style="background:linear-gradient(180deg,#173352 0,#16203A 64px)"></div>
+  <div class="grab"><i style="background:#C9E8F5;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#16203A;color:#EEF1FA">›</span>
+    <span class="tabs" style="background:#24325A">
+      <b style="background:#16203A;color:#EEF1FA">المحادثة</b><b style="color:#A9B6D6">السبورة</b><b style="color:#A9B6D6">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#173352;color:#C9E8F5">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#1E2A48;color:#EEF1FA">
+      <div class="board" style="background:#16203A;color:#EEF1FA">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="margin-top: 14px;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#B7A8FF">٥/٦</span>.</p>
+      <p style="margin-top: 14px;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#173352;color:#C9E8F5">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#16203A;box-shadow:0 0 0 1px #24325A;color:#7F8DB0">اكتب..</div>
+  </div>
+</div><figcaption>ليل</figcaption></figure>
+  </div>
+</section>
+<section class="col">
+  <h2>C2 · رمادي مع خط</h2>
+  <p class="note">إجابة على الرمادي، وخط بين الخطوات بالرمادي أغمق قليلاً</p>
+  <div class="pair">
+    <figure>
+<div class="phone" style="background:#FFFFFF">
+  <div class="sea" style="background:linear-gradient(180deg,#E3F4FC 0,#FFFFFF 64px)"></div>
+  <div class="grab"><i style="background:#0D3346;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#FFFFFF;box-shadow: 0 0 0 1px #E6E8EF;color:#12141C">›</span>
+    <span class="tabs" style="background:#ECEEF3">
+      <b style="background:#FFFFFF;color:#12141C">المحادثة</b><b style="color:#5B6072">السبورة</b><b style="color:#5B6072">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#E3F4FC;color:#0D3346">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#F1F2F6;color:#12141C">
+      <div class="board" style="background:#FFFFFF;color:#12141C">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="border-top: 1px solid color-mix(in oklch, #F1F2F6, #12141C 10%); padding: 12px 12px 0; margin: 12px -12px 0;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#5B2BD0">٥/٦</span>.</p>
+      <p style="border-top: 1px solid color-mix(in oklch, #F1F2F6, #12141C 10%); padding: 12px 12px 0; margin: 12px -12px 0;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#E3F4FC;color:#0D3346">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#FFFFFF;box-shadow:0 0 0 1px #E3E5EC;color:#646A7E">اكتب..</div>
+  </div>
+</div><figcaption>نهار</figcaption></figure>
+    <figure>
+<div class="phone" style="background:#16203A">
+  <div class="sea" style="background:linear-gradient(180deg,#173352 0,#16203A 64px)"></div>
+  <div class="grab"><i style="background:#C9E8F5;opacity:.15"></i></div>
+  <div class="head">
+    <span class="round" style="background:#16203A;color:#EEF1FA">›</span>
+    <span class="tabs" style="background:#24325A">
+      <b style="background:#16203A;color:#EEF1FA">المحادثة</b><b style="color:#A9B6D6">السبورة</b><b style="color:#A9B6D6">الملفات</b>
+    </span>
+    <span class="round ghost"></span>
+  </div>
+  <div class="chat">
+    <div class="me" style="background:#173352;color:#C9E8F5">كيف أجمع ١/٢ و ١/٣؟</div>
+    <div class="ai" style="background:#1E2A48;color:#EEF1FA">
+      <div class="board" style="background:#16203A;color:#EEF1FA">
+        <span>١/٢ + ١/٣</span><span class="eq">= ٣/٦ + ٢/٦</span><span class="eq">= ٥/٦</span>
+      </div>
+      <p>نوحّد المقامات أولاً: المقام المشترك للعددين ٢ و ٣ هو ٦.</p>
+      <p style="border-top: 1px solid color-mix(in oklch, #1E2A48, #EEF1FA 10%); padding: 12px 12px 0; margin: 12px -12px 0;">ثم نجمع البسطين: ٣ + ٢ = ٥، فيكون الناتج <span style="color:#B7A8FF">٥/٦</span>.</p>
+      <p style="border-top: 1px solid color-mix(in oklch, #1E2A48, #EEF1FA 10%); padding: 12px 12px 0; margin: 12px -12px 0;">هل تريد أن نجرّب مثالاً آخر معاً؟</p>
+    </div>
+    <div class="me" style="background:#173352;color:#C9E8F5">نعم، مثال أصعب</div>
+  </div>
+  <div class="tools">
+    <div class="field" style="background:#16203A;box-shadow:0 0 0 1px #24325A;color:#7F8DB0">اكتب..</div>
+  </div>
+</div><figcaption>ليل</figcaption></figure>
+  </div>
+</section></div>
+</div>

@@ -87,7 +87,8 @@ export function useSubjects(): SubjectList {
 // key the progress or items use that listSubjects doesn't have).
 const _unlisted = new Set<string>();
 
-export function subjectOf(subjects: SubjectList | undefined, key: string): Subject | undefined {
+export function subjectOf(subjects: SubjectList | undefined, key: string | undefined): Subject | undefined {
+  if (!key) return undefined;
   const subject = subjects?.byKey.get(key.toLowerCase());
   if (!subject && subjects?.items.length && !_unlisted.has(key)) {
     _unlisted.add(key);
@@ -97,7 +98,7 @@ export function subjectOf(subjects: SubjectList | undefined, key: string): Subje
 }
 
 // Its name in the language (none when the backend has none for it).
-export function subjectListedName(subjects: SubjectList | undefined, key: string, lang: AppLang): string | undefined {
+export function subjectListedName(subjects: SubjectList | undefined, key: string | undefined, lang: AppLang): string | undefined {
   return subjectOf(subjects, key)?.name?.[lang] || undefined;
 }
 

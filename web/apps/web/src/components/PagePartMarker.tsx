@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { clarifyPart } from '../api/books';
 import { partKind, partMenu } from '@edu-ai/core/lib/partActions';
-import { requireConnection } from '../lib/connection';
+import { MENU_GAP_PX, placeMenu, type Placement } from '../lib/partMenuPlace';
+import PartMenuContent from './PartMenuContent';
 
 // What each part's menu offers, and its name: core's (shared with the mobile app).
 
@@ -16,20 +16,6 @@ const HIT_R = 16;
 // a finger wobbles more than a mouse.
 const TAP_SLOP_PX = 6;
 const TOUCH_TAP_SLOP_PX = 12;
-// Between the menu and the marker (px).
-const MENU_GAP_PX = 4;
-// The menu's size before it's shown (px), to choose its side: its width
-// (min-w-40), and its padding plus each item's height.
-const MENU_WIDTH_PX = 160;
-const MENU_PADDING_PX = 14;
-const MENU_ITEM_PX = 40;
-
-type Box = { left: number; top: number; right: number; bottom: number };
-const overlaps = (a: Box, b: Box) =>
-  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-
-type Placement = { side: 'top' | 'bottom'; offset: number };
-
 // Asks a marker to open its menu (see nearestMarker).
 const OPEN_EVENT = 'page-part-open';
 
@@ -40,7 +26,7 @@ const OPEN_EVENT = 'page-part-open';
 function nearestMarker(tapped: Element, x: number, y: number) {
   let nearest = tapped;
   let distance = Infinity;
-  tapped.ownerSVGElement?.querySelectorAll('.page-part-chip').forEach(chip => {
+  (tapped as SVGElement).ownerSVGElement?.querySelectorAll('.page-part-chip').forEach((chip: Element) => {
     const rect = chip.getBoundingClientRect();
     const d = Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2));
     const marker = chip.closest('.page-part');
@@ -101,24 +87,7 @@ export default function PagePartMarker({ part, rtl, isEnglish }: { part: PagePar
     if (open && rect) {
       // The tap area's margin around the marker, in pixels at this zoom.
       const margin = (HIT_R - MARK_R) * (rect.height / (HIT_R * 2));
-      const offset = MENU_GAP_PX - margin;
-      const height = MENU_PADDING_PX + actions.length * MENU_ITEM_PX;
-      // Where it could go across: it starts at the marker on either side.
-      const across = { left: rect.left - MENU_WIDTH_PX, right: rect.right + MENU_WIDTH_PX };
-      const below = { ...across, top: rect.bottom - margin + MENU_GAP_PX, bottom: rect.bottom - margin + MENU_GAP_PX + height };
-      const above = { ...across, top: rect.top + margin - MENU_GAP_PX - height, bottom: rect.top + margin - MENU_GAP_PX };
-      const panel = document.querySelector('.panel')?.getBoundingClientRect();
-      const clear = (box: Box) =>
-        box.top >= 0 && box.bottom <= window.innerHeight && !(panel && overlaps(box, panel));
-      // The room each side has before the panel (if it's that way) or the screen's edge.
-      const panelTop = panel && panel.top > rect.bottom ? panel.top : window.innerHeight;
-      const roomBelow = panelTop - rect.bottom;
-      const panelBottom = panel && panel.bottom < rect.top ? panel.bottom : 0;
-      const roomAbove = rect.top - panelBottom;
-      const side = clear(below) ? 'bottom'
-        : clear(above) ? 'top'
-        : roomAbove > roomBelow ? 'top' : 'bottom';
-      setPlacement({ side, offset });
+      setPlacement(placeMenu(rect, margin, actions.length));
     }
     setMenuOpen(open);
   };
@@ -203,32 +172,7 @@ export default function PagePartMarker({ part, rtl, isEnglish }: { part: PagePar
     // outside still closes it.
     <DropdownMenu.Root open={menuOpen} onOpenChange={openMenu} dir={isEnglish ? 'ltr' : 'rtl'} modal={false}>
       <DropdownMenu.Trigger asChild>{marker}</DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          side={placement.side}
-          align='start'
-          sideOffset={placement.offset}
-          collisionPadding={12}
-          // Don't put focus back on the marker after a choice: it isn't
-          // needed for a tap, and it would show the focus state.
-          onCloseAutoFocus={e => e.preventDefault()}
-          // Above the tutor's panel (z-index 100), should it still be near.
-          className='z-[110] min-w-40 rounded-2xl border border-border bg-surface p-1.5 shadow-e2'
-        >
-          {actions.map(action => (
-            <DropdownMenu.Item
-              key={action.action}
-              // Offline, the user is asked to check their connection instead.
-              onSelect={() => { if (requireConnection()) void clarifyPart(part.id, action.action) }}
-              // Highlighted at once (no colour transition: it lagged behind the
-              // pointer).
-              className='flex min-h-10 cursor-pointer items-center rounded-xl px-3 text-[14px] text-text outline-none data-[highlighted]:bg-surface-2'
-            >
-              {isEnglish ? action.en : action.ar}
-            </DropdownMenu.Item>
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
+      <PartMenuContent partId={part.id} placement={placement} actions={actions} isEnglish={isEnglish} />
     </DropdownMenu.Root>
   );
 }

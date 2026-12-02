@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text } from './text';
+import { useOutOfReach } from '../../lib/deck';
 import { createMessageQueue, type MessageAction, type MessageTone } from '@edu-ai/core/lib/messageQueue';
 import { getAppLang } from '../../lib/appLanguage';
 import { useThemeColors, type ThemeColors } from '../../lib/theme';
@@ -49,6 +51,8 @@ const TONES: Record<MessageTone, { round: string; ink: keyof ThemeColors }> = {
 
 export function MessageDialogHost() {
   const current = useSyncExternalStore(messages.subscribe, messages.current);
+  // OUT_OF_REACH while one shows (lib/deck): the deck goes.
+  useOutOfReach(!!current);
   const colors = useThemeColors();
   // The last one kept while the dialog fades out.
   const [shown, setShown] = useState(current);

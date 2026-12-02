@@ -50,7 +50,7 @@ const PageZoom = createContext<{ index: number; settled: SharedValue<number>; sc
 
 // A style undoing the page's zoom round `origin` (a corner or the centre of
 // the view it's on), so the view keeps its size on screen.
-export function useCounterZoom(origin: 'center' | 'top left' | 'top right' = 'center') {
+export function useCounterZoom(origin: 'center' | 'top left' | 'top right' | 'bottom left' | 'bottom right' = 'center') {
   const zoom = useContext(PageZoom);
   return useAnimatedStyle(() => {
     const s = zoom && zoom.settled.value === zoom.index ? zoom.scale.value : 1;
@@ -95,6 +95,9 @@ export const PageStrip = memo(forwardRef<
     onSettle: (position: number) => void;
     // A tap on the page (not a swipe): the reader shows or hides its header.
     onTap?: () => void;
+    // A finger let go of the strip (a tap, a swipe, a drag): the parts glare
+    // (core's requestGlare).
+    onRelease?: () => void;
     // A swipe in from the screen's side edge (EDGE_BACK): Back, not a page
     // turn (the reader hides Android's navigation bar, and with its buttons
     // there's no back gesture of the system's).
@@ -103,7 +106,7 @@ export const PageStrip = memo(forwardRef<
     // stays the same from page to page).
     renderPage: (position: number, active: boolean) => ReactNode;
   }
->(function PageStrip({ count, width, height, pageSize, rtl, cover, onCover, start, onSettle, onTap, onEdgeBack, renderPage }, ref) {
+>(function PageStrip({ count, width, height, pageSize, rtl, cover, onCover, start, onSettle, onTap, onRelease, onEdgeBack, renderPage }, ref) {
   // The screen's width, for its edges (the strip can be narrower: the side column).
   const screenWidth = useWindowDimensions().width;
   // The drag began at a side edge, unzoomed: it's Back's.
@@ -343,6 +346,7 @@ export const PageStrip = memo(forwardRef<
     },
   });
 
+  const released = () => onRelease?.();
   const pan = usePanGesture({
     activeOffsetX: [-12, 12],
     activeOffsetY: [-12, 12],
@@ -365,6 +369,8 @@ export const PageStrip = memo(forwardRef<
     onFinalize: () => {
       'worklet';
       touching.value = false;
+      // (The one finger's gesture: a tap, or a swipe, ends here too.)
+      runOnJS(released)();
     },
     onUpdate: event => {
       'worklet';

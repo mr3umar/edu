@@ -1,11 +1,18 @@
 import { useEffect, useRef } from "react";
 import './TutorialPlayer.css';
 
+type TutorialStep = { stepNumber: number; svgElements: string[]; textToSay: string };
+
 export const TutorialPlayer = ({
         stepNumber,     // Assuming this is 1-based (e.g., 1, 2, 3...) or matches tutorial.steps[].stepNumber
         setStepNumber,
         onStepChanged,
         tutorial,
+}: {
+        stepNumber: number;
+        setStepNumber: (stepNumber: number) => void;
+        onStepChanged: (...args: unknown[]) => void;
+        tutorial: { steps: TutorialStep[]; svg: string };
 }) => {
         const svgContainerRef = useRef<HTMLDivElement>(null);
       

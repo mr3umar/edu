@@ -19,4 +19,6 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 module.exports = withUniwindConfig(config, {
   cssEntryFile: './src/global.css',
   dtsFile: './src/uniwind-types.d.ts',
+  // The kids' theme «البحّار» / Sailor (docs/kids-theme.md): its own light and dark (packages/tokens/uniwind.css).
+  extraThemes: ['sailor-light', 'sailor-dark'],
 });

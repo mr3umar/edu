@@ -1,0 +1,186 @@
+{
+ "page": "01a0daff-p66",
+ "status": "draft: written from the page image, to be checked by a person",
+ "page_fields": {
+  "page_type": "content",
+  "printed_page": "٦٧",
+  "running_footer": "الدرس ٢-٢: تقدير الجذور التربيعية"
+ },
+ "items": [
+  {
+   "id": "e2",
+   "type": "question",
+   "number": "٢",
+   "text": "قدر √٢٣,٥ إلى أقرب عدد كلي.",
+   "parent": null
+  },
+  {
+   "id": "e2a",
+   "type": "text",
+   "number": null,
+   "text": "أكبر مربع كامل أقل من ٢٣,٥ هو ١٦. √١٦ = ٤",
+   "parent": "e2"
+  },
+  {
+   "id": "e2b",
+   "type": "text",
+   "number": null,
+   "text": "أصغر مربع كامل أكبر من ٢٣,٥ هو ٢٥. √٢٥ = ٥",
+   "parent": "e2"
+  },
+  {
+   "id": "e2c",
+   "type": "text",
+   "number": null,
+   "text": "١٦ < ٢٣,٥ < ٢٥ اكتب المتباينة. ٤^٢ < ٢٣,٥ < ٥^٢ ١٦ = ٤^٢، ٢٥ = ٥^٢. √٤^٢ < √٢٣,٥ < √٥^٢ أوجد الجذر التربيعي لكل عدد. ٤ < √٢٣,٥ < ٥ بسط.",
+   "parent": "e2"
+  },
+  {
+   "id": "e2d",
+   "type": "text",
+   "number": null,
+   "text": "لذا √٢٣,٥ يقع بين ٤ و ٥. وبما أن ٢٣,٥ أقرب إلى ٢٥ منه إلى ١٦؛ فأفضل تقدير لـ √٢٣,٥ بعدد كلي هو ٥.",
+   "parent": "e2"
+  },
+  {
+   "id": "b1",
+   "type": "box",
+   "number": null,
+   "text": "لغة الرياضيات:",
+   "parent": null
+  },
+  {
+   "id": "b1a",
+   "type": "text",
+   "number": null,
+   "text": "المتباينات ١٦ < ٢٣,٥ < ٢٥ تقرأ: ١٦ أصغر من ٢٣,٥ و ٢٣,٥ أصغر من ٢٥ أو ٢٣,٥ يقع بين ١٦ و ٢٥.",
+   "parent": "b1"
+  },
+  {
+   "id": "s1",
+   "type": "title",
+   "number": null,
+   "text": "تحقق من فهمك:",
+   "parent": null
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "number": null,
+   "text": "قدر كلا مما يأتي إلى أقرب عدد كلي:",
+   "parent": "s1"
+  },
+  {
+   "id": "qa",
+   "type": "question",
+   "number": "أ",
+   "text": "√٣٥",
+   "parent": "g1"
+  },
+  {
+   "id": "qb",
+   "type": "question",
+   "number": "ب",
+   "text": "√٤٤,٨",
+   "parent": "g1"
+  },
+  {
+   "id": "qc",
+   "type": "question",
+   "number": "جـ",
+   "text": "√١٧٠",
+   "parent": "g1"
+  },
+  {
+   "id": "s2",
+   "type": "title",
+   "number": null,
+   "text": "مثال من واقع الحياة",
+   "parent": null
+  },
+  {
+   "id": "e3",
+   "type": "question",
+   "number": "٣",
+   "text": "الطبيعة: وجد المستطيل الذهبي متكررا في قوقعة كائن بحري، ونسبة طوله إلى عرضه = (١ + √٥)/٢، قدر هذه القيمة.",
+   "parent": "s2"
+  },
+  {
+   "id": "f1",
+   "type": "figure",
+   "number": null,
+   "text": "١ + √٥ ٢",
+   "parent": "e3"
+  },
+  {
+   "id": "e3a",
+   "type": "text",
+   "number": null,
+   "text": "قدر أولا قيمة √٥.",
+   "parent": "e3"
+  },
+  {
+   "id": "e3b",
+   "type": "text",
+   "number": null,
+   "text": "٤ < ٥ < ٩ ٤، ٩ هما أقرب مربعين كاملين يقع العدد ٥ بينهما. ٢^٢ < ٥ < ٣^٢ ٤ = ٢^٢، ٩ = ٣^٢. √٢^٢ < √٥ < √٣^٢ أوجد الجذر التربيعي لكل عدد. ٢ < √٥ < ٣ بسط.",
+   "parent": "e3"
+  },
+  {
+   "id": "e3c",
+   "type": "text",
+   "number": null,
+   "text": "بما أن ٥ أقرب إلى ٤ منه إلى ٩، فأفضل تقدير لـ √٥ بعدد كلي هو ٢. ثم استعمل هذه القيمة لحساب قيمة العبارة. (١ + √٥)/٢ ≈ (١ + ٢)/٢ = ١,٥.",
+   "parent": "e3"
+  },
+  {
+   "id": "b2",
+   "type": "box",
+   "number": null,
+   "text": "إرشادات للدراسة",
+   "parent": null
+  },
+  {
+   "id": "b2a",
+   "type": "text",
+   "number": null,
+   "text": "المستطيل الذهبي هو المستطيل الذي نسبة طوله إلى عرضه تساوي (١ + √٥)/٢ ≈ ١,٦، وتم تقديرها في هذا المثال بـ ١,٥، أي أن طول المستطيل الذهبي يساوي مرة ونصفا من عرضه.",
+   "parent": "b2"
+  },
+  {
+   "id": "s3",
+   "type": "title",
+   "number": null,
+   "text": "تحقق من فهمك:",
+   "parent": null
+  },
+  {
+   "id": "qd",
+   "type": "question",
+   "number": "د",
+   "text": "هندسة: تشير العبارة √(س^٢ + س^٢) لطول قطر مربع طول ضلعه س. استخدم ذلك في تقدير طول قطر حديقة مربعة الشكل إلى أقرب متر، إذا كان طول ضلعها ١٤ مترا.",
+   "parent": "s3"
+  },
+  {
+   "id": "f2",
+   "type": "figure",
+   "number": null,
+   "text": "١٤ م ١٤ م",
+   "parent": "qd"
+  },
+  {
+   "id": "ft1",
+   "type": "footer",
+   "number": null,
+   "text": "الدرس ٢-٢: تقدير الجذور التربيعية",
+   "parent": null
+  },
+  {
+   "id": "ft2",
+   "type": "footer",
+   "number": null,
+   "text": "٦٧",
+   "parent": null
+  }
+ ]
+}

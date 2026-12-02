@@ -5,45 +5,45 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual" />
     <!-- The browser's own bar in the theme's background (see src/lib/appTheme). -->
-    <meta name="theme-color" content="#0a0b0e" />
+    <meta name="theme-color" content="#0F1012" />
     <!-- The saved theme before the first paint (see src/lib/appTheme). -->
     <script>
       try {
         var t = localStorage.getItem('app-theme');
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
-        document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#f7f8fa' : '#0a0b0e';
-        // Design choices on trial (see src/lib/trialOption): storage key -> attribute.
-        // The font on trial (see src/lib/appFont, which has the same list): its stylesheet.
-        var f = localStorage.getItem('app-font');
-        var fonts = {
-          readex: 'https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300..700&display=swap',
-          plex: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap',
-          almarai: 'https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap',
-          'readex-plex': 'https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300..700&display=swap'
-        };
-        if (fonts[f]) {
-          var l = document.createElement('link');
-          l.rel = 'stylesheet';
-          l.href = fonts[f];
-          document.head.appendChild(l);
-        }
-        [['app-font', 'data-font'], ['panel-style', 'data-panel-style'], ['panel-position', 'data-panel-position'], ['page-dim', 'data-page-dim'], ['tutor-bubbles', 'data-tutor-bubbles'], ['accent-color', 'data-accent'], ['duo-lead', 'data-duo-lead'], ['conv-dividers', 'data-conv-dividers'], ['icon-position', 'data-icon-position'], ['icon-morph', 'data-icon-morph'], ['playback-layout', 'data-playback-layout']].forEach(function (o) {
-          var v = localStorage.getItem(o[0]);
-          if (v) document.documentElement.setAttribute(o[1], v);
-        });
+        document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#F3F4F8' : '#0F1012';
+        // The Arabic fonts' pairing (core's lib/arabicFontChoice, the same key
+        // as the phone's): its faces from styles.css, self-hosted.
+        var af = localStorage.getItem('app-arabic-font');
+        document.documentElement.setAttribute('data-arabic-font', af === 'readex-naskh' || af === 'plex-naskh' ? af : 'readex-plex');
+        // Decided (look H): the panel's and accent's choices, fixed (lib/*: fixedChoice).
+        var fixed = { 'data-panel-style': 'solid', 'data-panel-position': 'sheet', 'data-panel-collapse': 'on', 'data-page-dim': 'off', 'data-tutor-bubbles': 'white', 'data-accent': 'violet', 'data-duo-lead': 'violet', 'data-conv-dividers': 'always', 'data-icon-position': 'corner', 'data-icon-morph': 'current' };
+        for (var a in fixed) document.documentElement.setAttribute(a, fixed[a]);
+        // On trial (src/lib/playbackLayout): the board's playback buttons, under it unless picked.
+        document.documentElement.setAttribute('data-playback-layout', localStorage.getItem('playback-layout') === 'overlay' ? 'overlay' : 'below');
+        // On trial (src/lib/optionsPlace): an answer's options, in the companion's bubble unless picked.
+        document.documentElement.setAttribute('data-options-place', localStorage.getItem('options-place') === 'board' ? 'board' : 'bubble');
+        // On trial (src/lib/aiIconWhite): the companion's icon's tile, from the app's colours.
+        // The companion's deck at the bottom centre (src/lib/companionDeck), unless the corner is picked in the Design lab.
+        document.documentElement.setAttribute('data-companion-deck', localStorage.getItem('companion-deck') === 'off' ? 'off' : 'on');
+        // Decided (src/lib/deckOverSheet, 2026-11-28): the collapsed deck under a sheet is a short panel, unless the pill is picked in the Design lab.
+        document.documentElement.setAttribute('data-deck-over-sheet', localStorage.getItem('deck-over-sheet') === 'pill' ? 'pill' : 'bar');
+        // The open panel's layout (src/lib/panelLayout): compact unless the bar is picked in the Design lab.
+        document.documentElement.setAttribute('data-panel-layout', localStorage.getItem('panel-layout') === 'bar' ? 'bar' : 'compact');
+        // On trial (src/lib/chatBoardPlace): a chat step's board above its text, sticky, unless "beside" is picked.
+        document.documentElement.setAttribute('data-chat-board', localStorage.getItem('chat-board-place') === 'beside' ? 'beside' : 'above');
+        var aw = localStorage.getItem('ai-icon-white');
+        if (aw && aw !== 'auto') document.documentElement.setAttribute('data-ai-white', aw);
       } catch (e) {}
     </script>
     <title>المعلّم الذكي | AI Tutor</title>
     <meta name="description" content="AI tutor for your textbooks — منصّة تعليمية مدعومة بالذكاء الاصطناعي" />
-    <!-- Load fonts from the document head so they start downloading before the
-         JS bundle; main.tsx waits for them before the first render. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-    />
+    <!-- The fonts are self-hosted (public/fonts, styles.css): preloaded, so
+         they start downloading before the JS bundle; main.tsx waits for them
+         before the first render. -->
+    <link rel="preload" href="/fonts/ReadexPro_400Regular.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/fonts/ReadexPro_600SemiBold.ttf" as="font" type="font/ttf" crossorigin />
     <script src="/ort.min.js"></script>
   </head>
   <body>

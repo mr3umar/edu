@@ -1,0 +1,19 @@
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
+index 8004079..0dd616e 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
+@@ -103,6 +103,14 @@ class SheetDelegate(
+     }
+ 
+     private fun onSheetStateChanged(newState: Int) {
++        // [edu-ai patch] One detent with a nested-scrolling child: the behaviour can settle in COLLAPSED / HALF_EXPANDED,
++        // which a single detent has no index for (it threw "Invalid state 4 for detentCount 1"). Back to its one state.
++        if (screen.sheetDetents.count == 1 &&
++            (newState == BottomSheetBehavior.STATE_COLLAPSED || newState == BottomSheetBehavior.STATE_HALF_EXPANDED)
++        ) {
++            sheetBehavior?.state = BottomSheetBehavior.STATE_EXPANDED
++            return
++        }
+         val isStable = SheetUtils.isStateStable(newState)
+ 
+         if (isStable) {

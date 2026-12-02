@@ -60,7 +60,7 @@ export const createService = (
                             userInput += JSON.stringify({
                                 id: newId,
                                 name: it.name,
-                                description: it.description,
+                                presentation: it.presentation,
                                 type: it.type,
                             })
                         })

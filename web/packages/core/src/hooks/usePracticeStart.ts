@@ -25,6 +25,13 @@ export async function startPractice(kind: PracticeKind, params: { userUid: strin
   return session.uid;
 }
 
+// Test me (an item's view): a short quiz on that one item, at once (no
+// start sheet); its session's uid.
+export const TEST_ME_COUNT = 3;
+export function startTestMe(userUid: string, itemUid: string, lang: AppLang): Promise<string> {
+  return startPractice('quiz', { userUid, scope: { knowledgeItemUids: [itemUid] }, count: TEST_ME_COUNT, lang });
+}
+
 // Do it again (an ended session's summary): the same cards or questions in
 // a new session, nothing answered (the server's copy); its uid.
 export async function redoPractice(uid: string, kind: PracticeKind): Promise<string> {
@@ -88,5 +95,7 @@ export function usePracticeStart({ scope, lang, initialKind = 'quiz', onStarted 
     fewer: () => step(-1), more: () => step(1),
     canFewer: count > PRACTICE_COUNT_MIN, canMore: count < PRACTICE_COUNT_MAX,
     starting, error, start, canStart: !!userUid && !starting,
+    // (changed from what it opened with: closing it then asks first, lib/discard)
+    changed: kind !== initialKind || focus !== DEFAULT_FOCUS[initialKind] || count !== DEFAULT_COUNT[initialKind],
   };
 }

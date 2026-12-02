@@ -7,8 +7,9 @@ export type Def = {
         subjectKey: string;
         id: string;
         name: KnowledgeTopicE["data"]["name"];
-        description: KnowledgeTopicE["data"]["description"];
-        pageIndexes?: KnowledgeTopicE["data"]["pageIndexes"];
+        summary: KnowledgeTopicE["data"]["summary"];
+        keyTakeaways?: KnowledgeTopicE["data"]["keyTakeaways"];
+        sectionIndexes: KnowledgeTopicE["data"]["sectionIndexes"];
     };
     Data: {
         uid: string;

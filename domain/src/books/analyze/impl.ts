@@ -1,73 +1,71 @@
 import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
+import { ExtractPdfBook } from '../../book-text/index.js';
+import { GenerateBookStructures, GetBook, UpdateBook } from '../index.js';
 import { Context } from '../../context.js';
+import { CreatePageText } from '../../page-text/index.js';
+import { CreatePage, UpdatePage } from '../../pages/index.js';
 import { Def, serviceName } from './def.js';
-import { GetBookText } from '../../book-text/index.js';
-import { CreateSection, createSection } from '../../sections/index.js';
-import { UpdatePage } from '../../pages/index.js';
-import { PageId } from '../../entities/Page.js';
-import { UpdateBook } from '../update/index.js';
+import { GetUpload } from '../../uploads/index.js';
+import { getUploadPythonPdfPath } from '../../functions/get-upload-path.js';
+import { AnalyzePdf } from '../../python/index.js';
+import { processInBatches } from '../../functions/process-in-batches.js';
 
 export const createService = (
     context: {
-        getUserId: Context.GetUserId
-        generateBookStructure: Context.generateBookStructure
+        pdfToImages: Context.PdfToImages;
+        extractText: Context.extractText;
     },
     depends: {
-        getBookText: Service<GetBookText>;
-        createSection: Service<CreateSection>;
-        updateBook: Service<UpdateBook>;
+        createPage: Service<CreatePage>
+        getUpload: Service<GetUpload>
+        getBook: Service<GetBook>
+        updateBook: Service<UpdateBook>
+        createPageText: Service<CreatePageText>
+        generateBookStructures: Service<GenerateBookStructures>
         updatePage: Service<UpdatePage>;
+        extractPdfBook: Service<ExtractPdfBook>;
+        analyzePdf: Service<AnalyzePdf>;
         tajData: {
-            getLinkedItems: Service<GetLinkedItems>;
             getLinks: Service<GetLinks>;
+            getLinkedItems: Service<GetLinkedItems>;
             createItem: Service<CreateItem>;
             link: Service<Link>;
         };
     },
 ) =>
-    createBaseService<Def>(serviceName, [], async (params, scope, errorout, warn) => {
+    createBaseService<Def>(serviceName, ["uid"], async (params, scope, errorout, warn) => {
 
-        const bookText = (await depends.getBookText({
-            uid: params.uid
-        }, scope)).data.item
+        const filePath = getUploadPythonPdfPath(params.uid)
 
-        // console.log(">>>> ",JSON.stringify(bookText.pages.map(p => p.text)))
+        const pdfRes = (await depends.analyzePdf({path: filePath, include_fingerprint: true}, scope)).data
 
-        const structure = await context.generateBookStructure(scope, bookText.pages.map(p => p.text))
+        await depends.updateBook({
+            uid: params.uid,
+            title: pdfRes.metadata.title ?? undefined,
+            pdfContentType: pdfRes.classification,
+            pageDir: pdfRes.page_direction,
+            pageDirSource: pdfRes.page_direction_source,
+            textDir: pdfRes.direction,
+            fingerprint: pdfRes.fingerprint ?? undefined,
+        }, scope)
 
-        if(structure.language || structure.bookTitle) {
-            await depends.updateBook({
-                uid: params.uid,
-                title: structure.bookTitle,
-                language: structure.language,
+        await processInBatches(pdfRes.pages, 5, async (page) => {
+            await depends.updatePage({
+                uid: `${params.uid}/${page.page_index}`,
+                pdfContentType: page.type,
+                languages: page.language
             }, scope)
-        }
+        })
+        
+        await depends.extractPdfBook({
+            uid: params.uid,
+        }, scope)
 
-        // console.log(sectionNumbers, ">>>> sections")
-
-        Promise.all(structure.sections.map(async (section, index) => {
-            await depends.createSection({
-                bookUid: params.uid,
-                sectionIndex: index,
-                title: section.title,
-            }, scope)
-        }))
-        Promise.all(structure.pages.map(async (page) => {
-            if(page.sectionIndex !== undefined) {
-                await depends.updatePage({
-                    uid: PageId.toUid(params.uid, page.pageIndex),
-                    sectionId: String(page.sectionIndex),
-                }, scope)
-
-                // console.log(`${page.pageIndex} --> ${sectionIndex}`)
-            }
-            else {
-                console.warn(`No section for page: ${page.pageIndex}, bookUid: ${params.uid}`)
-            }
-        }))
+        await depends.generateBookStructures({
+            uid: params.uid,
+        }, scope)
 
         return {
-            success: true
-        }
+        };
     });

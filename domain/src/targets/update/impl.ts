@@ -22,11 +22,11 @@ export const createService = (
         const props: Partial<TargetE['data']> = {};
 
 
-        if (params.fromPageIndex !== undefined) {
-            props.fromPageIndex = params.fromPageIndex;
+        if (params.title !== undefined) {
+            props.title = params.title;
         }
-        if (params.toPageIndex !== undefined) {
-            props.toPageIndex = params.toPageIndex;
+        if (params.scope !== undefined) {
+            props.scope = params.scope;
         }
         if (params.duration !== undefined) {
             props.duration = params.duration;
@@ -40,6 +40,7 @@ export const createService = (
         if (params.timeZone !== undefined) {
             props.timeZone = params.timeZone;
         }
+
         if(Object.keys(props).length === 0){ 
             throw errorout({
                 code: 'NoChanges'

@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './ui/text';
 import type { ProfileInfo } from '@edu-ai/core/api/auth';
 import { useProfileForm, type ProfileFormValues } from '@edu-ai/core/hooks/useProfileForm';
 import { PROFILE_WORDS } from '@edu-ai/core/lib/profileWords';
@@ -7,6 +8,7 @@ import { getAppLang } from '../lib/appLanguage';
 import { FormError } from './AuthScreen';
 import { Button } from './ui/button';
 import { Field, Input } from './ui/field';
+import { textDirStyle } from '../lib/textDir';
 
 // A profile's fields (the web's ProfileForm; what's asked and checked is
 // core's useProfileForm): the email read-only (the account's only), the
@@ -26,11 +28,11 @@ export function ProfileFields({ initial, email, requireAll, submitLabel, onSubmi
     <View className="gap-4">
       {email !== undefined && (
         <Field label={t.email}>
-          <Input value={email} editable={false} style={{ writingDirection: textDirection(email) }} />
+          <Input value={email} editable={false} style={textDirStyle(textDirection(email))} />
         </Field>
       )}
       <Field label={t.name}>
-        <Input value={form.name} onChangeText={form.setName} placeholder={t.namePlaceholder} autoComplete="off" style={{ writingDirection: textDirection(form.name) }} />
+        <Input value={form.name} onChangeText={form.setName} placeholder={t.namePlaceholder} autoComplete="off" style={textDirStyle(textDirection(form.name))} />
       </Field>
       <Field label={t.birthYear}>
         <Input value={form.birthdYear} onChangeText={form.setBirthdYear} placeholder={t.birthYearPlaceholder} keyboardType="number-pad" maxLength={4} />

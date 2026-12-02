@@ -3,8 +3,8 @@ import type { ChangeEvent, FormEvent, KeyboardEvent, ClipboardEvent } from 'reac
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { AuthRedirectState } from '../components/RequireAuth';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { Field, inputClass } from '../components/ui/field';
+import { Button } from '../components/h/Button';
+import { Field, fieldClass as inputClass } from '../components/h/Field';
 import { AuthShell } from '../components/AuthShell';
 import { cn } from '../lib/utils';
 import { signInWithSocial } from '@edu-ai/core/api/auth';
@@ -177,15 +177,15 @@ export default function AuthView() {
     <AuthShell lang={lang} onLangChange={setLang} brand={t.brand}>
       {step === 'form' && (
         <>
-          <div className="mb-6 flex items-center rounded-full border border-border bg-surface-2 p-0.5">
+          <div className="mb-6 flex items-center gap-1 rounded-field bg-surface-2 p-1">
             <button
               onClick={() => {
                 setMode('signin');
                 setError(undefined);
               }}
               className={cn(
-                'flex-1 rounded-full px-3 py-2 text-[13.5px] font-semibold transition-colors',
-                mode === 'signin' ? 'bg-accent-600 text-accent-foreground' : 'text-text-muted hover:text-text'
+                'h-10 flex-1 rounded-[10px] px-3 text-[13.5px] transition-transform duration-100 active:scale-97',
+                mode === 'signin' ? 'bg-surface font-semibold text-text shadow-sm' : 'font-medium text-text-muted hover:text-text'
               )}
             >
               {t.signIn}
@@ -196,8 +196,8 @@ export default function AuthView() {
                 setError(undefined);
               }}
               className={cn(
-                'flex-1 rounded-full px-3 py-2 text-[13.5px] font-semibold transition-colors',
-                mode === 'signup' ? 'bg-accent-600 text-accent-foreground' : 'text-text-muted hover:text-text'
+                'h-10 flex-1 rounded-[10px] px-3 text-[13.5px] transition-transform duration-100 active:scale-97',
+                mode === 'signup' ? 'bg-surface font-semibold text-text shadow-sm' : 'font-medium text-text-muted hover:text-text'
               )}
             >
               {t.signUp}
@@ -220,9 +220,9 @@ export default function AuthView() {
           </div>
 
           <div className="mb-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-border" />
+            <div className="h-px flex-1 bg-surface-3" />
             <span className="text-xs text-text-faint">{t.or}</span>
-            <div className="h-px flex-1 bg-border" />
+            <div className="h-px flex-1 bg-surface-3" />
           </div>
 
           <form onSubmit={handleFormSubmit} className="flex flex-col gap-4">
@@ -258,7 +258,7 @@ export default function AuthView() {
                 </button>
               </div>
               {mode === 'signin' && (
-                <Link to="/reset-password" className="self-end text-xs font-medium text-accent-600 hover:text-accent-700">
+                <Link to="/reset-password" className="self-end text-xs font-medium text-accent hover:underline">
                   {t.forgotPassword}
                 </Link>
               )}
@@ -275,19 +275,18 @@ export default function AuthView() {
                   required
                 />
                 {confirmPassword.length > 0 && confirmPassword !== password && (
-                  <p className="text-xs text-danger">{t.passwordMismatch}</p>
+                  <p className="text-xs text-danger-ink">{t.passwordMismatch}</p>
                 )}
               </Field>
             )}
 
-            {error && <p className="text-[13px] text-danger">{error}</p>}
+            {error && <p className="text-[13px] text-danger-ink">{error}</p>}
 
             <Button
               type="submit"
-              disabled={loading || !form.canSubmit}
+              disabled={!form.canSubmit} loading={loading}
               className="mt-1 w-full"
             >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {mode === 'signin' ? t.signIn : t.createAccount}
             </Button>
           </form>
@@ -314,15 +313,14 @@ export default function AuthView() {
                 onPaste={handleOtpPaste}
                 inputMode="numeric"
                 maxLength={1}
-                className="h-12 w-11 rounded-lg border border-border-strong bg-surface-2 text-center text-lg font-semibold text-text outline-none focus:border-text-faint focus:bg-surface"
+                className="h-14 w-12 rounded-field border border-border bg-surface-2 text-center text-xl font-semibold text-text outline-none transition-colors focus:border-border-strong focus:bg-surface"
               />
             ))}
           </div>
 
-          {error && <p className="text-[13px] text-danger">{error}</p>}
+          {error && <p className="text-[13px] text-danger-ink">{error}</p>}
 
-          <Button onClick={handleVerifyOtp} disabled={code.verifying || !otpComplete} className="w-full">
-            {code.verifying && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button onClick={handleVerifyOtp} disabled={!otpComplete} loading={code.verifying} className="w-full">
             {t.verify}
           </Button>
 
@@ -368,7 +366,7 @@ function SocialButton({
       type="button"
       onClick={onClick}
       disabled={loading}
-      className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-border bg-surface text-[13.5px] font-semibold text-text transition-colors hover:bg-surface-2 disabled:opacity-60"
+      className="flex h-13 w-full items-center justify-center gap-2.5 rounded-button border border-border bg-surface text-[15px] font-medium text-text transition-[transform,background-color] duration-100 hover:bg-surface-2 active:scale-97 disabled:opacity-60"
     >
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin text-text-muted" />

@@ -1,9 +1,11 @@
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Text } from '../../components/ui/text';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSubjectTopics } from '@edu-ai/core/hooks/useSubjectTopics';
 import { errorMessage } from '@edu-ai/core/api/rest/apiError';
 import { TopicGroup } from '../../components/learning/TopicGroup';
 import { PracticeButton } from '../../components/learning/PracticeButton';
+import { SubjectIcon } from '../../components/learning/SubjectIcon';
 import { Loaded, Skeleton } from '../../components/ui/loaded';
 import { Notice } from '../../components/ui/notice';
 import { getAppLang } from '../../lib/appLanguage';
@@ -48,15 +50,15 @@ export default function Subject() {
       <ScrollView className="flex-1 bg-bg" contentInsetAdjustmentBehavior="automatic" contentContainerClassName="gap-2.5 px-3.5 pb-8 pt-2" contentContainerStyle={[{ gap }, pageColumn(tablet)]}>
         {subject && (
           <View className="flex-row items-end justify-between gap-3 rounded-2xl p-4.5" style={tint.fill}>
-            <View>
+            <View className="gap-2">
+              <SubjectIcon subjectKey={key} lang={lang} size={48} onTint />
               <Text className="font-title-medium text-[52px] leading-[56px] tracking-tight" style={[tint.ink, { fontVariant: ['tabular-nums'] }]}>
                 {subject.learned}
               </Text>
               <Text className="font-body text-sm" style={tint.ink}>{t.learned}</Text>
             </View>
             <View className="items-end gap-2.5">
-              <Text className="font-body-medium text-sm" style={tint.ink}>{t.topics(subject.topics)}</Text>
-              <PracticeButton scope={{ subjectKey: key }} what={name} lang={lang} onTint />
+              <PracticeButton entry={{ from: 'subject', subjectKey: key }} what={name} lang={lang} onTint />
             </View>
           </View>
         )}

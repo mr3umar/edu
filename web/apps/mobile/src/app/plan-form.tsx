@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Text } from '../components/ui/text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { sheetBottom, sheetMaxHeight } from '../lib/sheet';
+import { useSheetBottom, sheetMaxHeight } from '../lib/sheet';
 import { SheetFrame } from '../components/ui/sheet-frame';
 import { useMyBooks, useTargets, type LearningTarget, type TargetBookInfo, type TargetDurationUnit } from '@edu-ai/core/api/learning';
 import { usePlanForm } from '@edu-ai/core/hooks/usePlanForm';
@@ -17,6 +18,8 @@ import { Field, Input } from '../components/ui/field';
 import { getAppLang } from '../lib/appLanguage';
 import { useScreenLayout } from '../lib/layout';
 import { useThemeColors } from '../lib/theme';
+import { useRowPress } from '../components/ui/row-press';
+import { textDirStyle } from '../lib/textDir';
 
 // A new plan, or editing one (`?edit=<uid>`): look H's new-plan sheet
 // (FinalTarget), a native sheet. What's asked, checked and saved is core's
@@ -29,12 +32,8 @@ export default function PlanForm() {
   const targets = useTargets();
   const library = useMyBooks();
   const books = (library.data ?? []) as TargetBookInfo[];
-  // Editing: the plan with its book (the library's copy if it came without).
-  const editing = useMemo((): LearningTarget | undefined => {
-    const found = edit ? targets.data?.find(item => item.uid === edit) : undefined;
-    if (!found || found.book?.pages?.length || !found.bookUid) return found;
-    return { ...found, book: books.find(book => book.uid === found.bookUid) ?? found.book };
-  }, [edit, targets.data, books]);
+  // Editing: the plan, with its book (core joins it from the library).
+  const editing = edit ? targets.data?.find(item => item.uid === edit) : undefined;
 
   // A plan to edit that isn't there (deleted, or not loaded after a reload): close.
   useEffect(() => {
@@ -47,23 +46,26 @@ export default function PlanForm() {
 }
 
 function Form({ books, editing }: { books: TargetBookInfo[]; editing?: LearningTarget }) {
+  // (a row's press, the platform's standard: components/ui/row-press)
+  const rowPress = useRowPress();
   const lang = getAppLang();
   const t = PLAN_WORDS[lang];
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const { tablet } = useScreenLayout();
+  const sheetEnd = useSheetBottom(tablet);   // (above the collapsed deck)
   const { height: windowHeight } = useWindowDimensions();
   const form = usePlanForm({ books, editing, lang, onSaved: () => router.canGoBack() && router.back() });
   const [choosing, setChoosing] = useState(false);
   const { book } = form;
 
   return (
-    <SheetFrame>
+    <SheetFrame form={{ dirty: form.dirty, lang }}>
     <ScrollView
       className="bg-surface"
       style={{ maxHeight: sheetMaxHeight(tablet, windowHeight) }}
       contentContainerClassName="gap-4.5 px-4.5 pt-7"
-      contentContainerStyle={{ paddingBottom: sheetBottom(insets.bottom, tablet) }}
+      contentContainerStyle={{ paddingBottom: sheetEnd }}
       keyboardShouldPersistTaps="handled"
     >
       <View className="gap-1">
@@ -73,12 +75,15 @@ function Form({ books, editing }: { books: TargetBookInfo[]; editing?: LearningT
         <Text className="font-body text-[13px] leading-5 text-text-muted">{t.dialogText}</Text>
       </View>
 
-      {form.choices.length === 0 ? (
+      {form.choices.length === 0 && form.pagesEditable ? (
         <Text className="font-body text-sm text-text-muted">{t.noBooks}</Text>
       ) : (
         <>
           {/* The book: a row (its initial on the accent's tint, its title, a
-              chevron); a tap lists the others under it. Fixed when editing. */}
+              chevron); a tap lists the others under it. Fixed when editing.
+              With its pages; neither for a plan made with sections, topics or
+              several books (only how long changes: core's pagesEditable). */}
+          {form.pagesEditable && (<>
           <Field label={t.book}>
             <Pressable
               accessibilityRole="button"
@@ -88,7 +93,7 @@ function Form({ books, editing }: { books: TargetBookInfo[]; editing?: LearningT
               className="h-13 flex-row items-center gap-2.5 rounded-field border border-border bg-surface px-3.5 active:scale-[0.99]"
             >
               <BookMark title={book?.title} />
-              <Text numberOfLines={1} className="flex-1 font-body-medium text-[15px] text-text" style={{ writingDirection: textDirection(book?.title ?? '') }}>
+              <Text numberOfLines={1} className="flex-1 font-body-medium text-[15px] text-text" style={textDirStyle(textDirection(book?.title ?? ''))}>
                 {book?.title || book?.uid}
               </Text>
               {!editing && <ChevronDownIcon color={colors['text-faint']} />}
@@ -104,10 +109,12 @@ function Form({ books, editing }: { books: TargetBookInfo[]; editing?: LearningT
                       form.chooseBook(choice.uid);
                       setChoosing(false);
                     }}
-                    className={`min-h-12 flex-row items-center gap-2.5 px-3.5 py-2.5 active:bg-surface-2 ${i > 0 ? 'border-t border-border' : ''}`}
+                    android_ripple={rowPress.android_ripple}
+                    className={`min-h-12 flex-row items-center gap-2.5 px-3.5 py-2.5 ${rowPress.className} ${i > 0 ? 'border-t border-border' : ''}`}
+                    style={rowPress.style}
                   >
                     <BookMark title={choice.title} />
-                    <Text className="flex-1 font-body text-[14.5px] text-text" style={{ writingDirection: textDirection(choice.title ?? '') }}>
+                    <Text className="flex-1 font-body text-[14.5px] text-text" style={textDirStyle(textDirection(choice.title ?? ''))}>
                       {choice.title || choice.uid}
                     </Text>
                     {choice.uid === book?.uid && <CheckIcon color={colors.text} size={16} />}
@@ -129,6 +136,7 @@ function Form({ books, editing }: { books: TargetBookInfo[]; editing?: LearningT
               </Field>
             </View>
           </View>
+          </>)}
 
           {/* How long: − n + and the unit. */}
           <View className="gap-1.5">

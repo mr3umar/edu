@@ -1,5 +1,8 @@
 import { ItemPK, MetaData } from '@dija/taj-data-services';
 import { UID_SCHEMA } from '../config.js';
+import { PdfPageContentType } from '../types.js';
+import { LanguageBreakdown } from '../python/types.js';
+import { Page } from '../openai/analyze-book-text-step-1/types.js';
 
 export type PageE = {
     pk: ItemPK;
@@ -8,8 +11,11 @@ export type PageE = {
         width: number;
         height: number;
         fileSize: number;
-        sectionId?: string;
+        sectionIndex?: number;
         textExtracted?: boolean;
+        pdfContentType?: PdfPageContentType
+        languages?: LanguageBreakdown[]
+        pageType?: Page["pageType"];
     };
     meta: MetaData
     links: {
@@ -38,10 +44,12 @@ export const mapPage = (entity: PageE, host: string) => {
     const bookUid = UID_SCHEMA.books.toUid(entity.pk.parent!)
     const map: PageM = {
         ...entity.data,
+        ...entity.meta,
         uid: `${bookUid}/${entity.pk.id}`,
         id: entity.pk.id,
         index: Number(entity.pk.id),
         imageUrl: `${host}/book/${bookUid}/page/${entity.pk.id}`,
+        sectionIndex: entity.data.sectionIndex ?? Number((entity.data as any).sectionId), // temp workaround
         analysisTaskUid: entity.links?.analysisTask ? UID_SCHEMA.tasks.toUid(entity.links?.analysisTask) : undefined,
 
     };

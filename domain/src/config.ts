@@ -13,6 +13,14 @@ export const STT_MODE: 'separate' | 'gemini' = 'separate'
 
 export const DEFAULT_COUNTRY_CODE = 'SA'
 
+export const SYS_USER = 'edu-ai'
+
+export const BOARD_WIDTH = 350
+export const BOARD_HEIGHT = 200
+
+export const EMBEDDING_MODEL = "text-embedding-3-small";
+export const EMBEDDING_DIMENSIONS = 1536;
+
 export const DATA_SCHEMA = {
     collections: {
         books: 'books',
@@ -83,8 +91,7 @@ export const UID_SCHEMA = {
     pageText: createUidSchema([DATA_SCHEMA.collections.pageText], {
         mode: 'uuid-v7'
     }),
-    sections: createUidSchema([DATA_SCHEMA.collections.sections], {
-        mode: 'uuid-v7'
+    sections: createUidSchema([DATA_SCHEMA.collections.sections, DATA_SCHEMA.collections.books], {
     }),
     uploads: createUidSchema([DATA_SCHEMA.collections.uploads], {
         mode: 'uuid-v7'
@@ -271,3 +278,10 @@ export const SUBJECTS = [
       "description": "Learning programs that integrate knowledge and methods from multiple academic subjects or fields."
     }
   ]
+
+
+export const TASK_ACTORS: {
+  'analyze-page': 'gemini' | 'reducto'
+} = {
+  'analyze-page': 'reducto'
+}

@@ -3,8 +3,8 @@ import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-servi
 import he from "he";
 import { Context } from '../../../context.js';
 import { PreTTSInput, TextStepInput, TextStepOutput, TTSPrepareInput, ValidateBoardInput } from '../../../entities/Task.js';
-import { hasLettersOrNumbers } from '../../../functions/others.js';
-import { SocketNewStepMessage } from '../../../types.js';
+import { hasLettersOrNumbers, removeTashkeel } from '../../../functions/others.js';
+import { SocketNewAudioStreamMessage, SocketNewStepMessage } from '../../../types.js';
 import { CreateTask } from '../../create/index.js';
 import { GetTask } from '../../get/index.js';
 import { StartTask } from '../../start/index.js';
@@ -51,7 +51,7 @@ export const createService = (
         const {task, taskGroup} = (await depends.getTask({uid: params.taskUid, include: ["taskGroup"]}, scope)).data
 
         const input = task.input as TextStepInput
-        let htmlForBoard = input.boardContent?.richHtmlWithSVGAndMathML
+        let htmlForBoard = input.boardContent?.content?.html as string
 
         const processedLines: TextStepOutput["processedLines"] = []
         
@@ -60,6 +60,90 @@ export const createService = (
         //TODO: enable this
         const htmlValidateEnabled = false
         
+        if (htmlForBoard) {
+
+                const optionsIsEmpty = options.length == 0
+                htmlForBoard = htmlForBoard.replace(
+                        wordRegexWithPrefixAndXmlTag,
+                        (_, attrs, wordText) => {
+
+                                return wordText;
+                        }
+                );
+                htmlForBoard = htmlForBoard.replace(
+                        labelRegexWithPrefixAndXmlTag,
+                        (_, attrs, wordText) => {
+
+                                return wordText;
+                        }
+                );
+                htmlForBoard = htmlForBoard.replace(
+                        optionRegexWithPrefixAndXmlTag,
+                        (_, attrs, text) => {
+                                // const attributes: Record<string, string> = {};
+
+                                // let match;
+                                // while ((match = attrRegex.exec(attrs)) !== null) {
+                                //   attributes[match[1]] = match[2];
+                                // }
+
+                                // if (attributes.id) {
+                                // }
+
+                                if (optionsIsEmpty) {
+                                        text = he.decode(text);
+                                        options.push(text);
+                                }
+
+                                return '';
+                        }
+                );
+
+                htmlForBoard = removeTashkeel(htmlForBoard)
+        }
+        if(htmlValidateEnabled && htmlForBoard) {
+                const nextInput: ValidateBoardInput = {
+                        html: htmlForBoard
+                }
+                const taskRes = (await depends.createTask({
+                        taskGroupUid: task.taskGroupUid,
+                        predecessorUids: [task.uid],
+                        type: 'validate-board',
+                        when: 'next',
+                        input: nextInput,
+                }, scope)).data
+                await depends.startTask({
+                        taskUid: taskRes.uid
+                }, scope)
+        }
+        if(!htmlValidateEnabled) {
+
+                const boardType = input.boardContent?.type ?? 'general'
+
+                const msg: SocketNewStepMessage = {
+                        event: "new-step",
+                        requestId: taskGroup?.clientRequestId!,
+                        stepId: input.stepId,
+                        stepIndex: input.stepIndex,
+                        linesIds: input.lines.map(l => l.lineId),
+                        boardData: {
+                                type: boardType,
+                                ...(
+                                        boardType == "general" ? {
+                                                content: {
+                                                        html: htmlForBoard
+                                                }
+                                        } : {
+                                                content: input.boardContent?.content
+                                        }
+                                )
+                                
+                        }
+                }
+                await context.sendToClient(scope, msg);
+        }
+
+
         for(let lineI=0; lineI<input.lines.length; lineI++) {
                 const line = input.lines[lineI]
 
@@ -149,81 +233,43 @@ export const createService = (
                         }
                 );
 
-                if (htmlForBoard) {
-
-                        const optionsIsEmpty = options.length == 0
-                        htmlForBoard = htmlForBoard.replace(
-                                wordRegexWithPrefixAndXmlTag,
-                                (_, attrs, wordText) => {
-
-                                        return wordText;
-                                }
-                        );
-                        htmlForBoard = htmlForBoard.replace(
-                                labelRegexWithPrefixAndXmlTag,
-                                (_, attrs, wordText) => {
-
-                                        return wordText;
-                                }
-                        );
-                        htmlForBoard = htmlForBoard.replace(
-                                optionRegexWithPrefixAndXmlTag,
-                                (_, attrs, text) => {
-                                        // const attributes: Record<string, string> = {};
-
-                                        // let match;
-                                        // while ((match = attrRegex.exec(attrs)) !== null) {
-                                        //   attributes[match[1]] = match[2];
-                                        // }
-
-                                        // if (attributes.id) {
-                                        // }
-
-                                        if (optionsIsEmpty) {
-                                                text = he.decode(text);
-                                                options.push(text);
-                                        }
-
-                                        return '';
-                                }
-                        );
-                }
                 console.log(`wordsIds: ${wordsIds}, textToSay: ${textToSay}\n=======\n`)
 
 
                 if(textToSay) {
-
-
-                        textToSay = decimalToArabicSpeech(textToSay); // should be here before tts-preparse convert ٠،٩٩٤٢ to فاصلة ٩٩٣٢
                         
                         // const needNormalization = input.stepIndex !== 0 || lineI > 0
                         // const needNormalization = needsTextNormalization2(textToSay)
                         const needNormalization = input.stepIndex !== 0 || lineI > 0 && needsTextNormalization2(textToSay)
+                        const textToSayArDecimal = decimalToArabicSpeech(textToSay); // should be here before tts-preparse convert ٠،٩٩٤٢ to فاصلة ٩٩٣٢
 
-                        if(needNormalization) {
-                                const nextInput: TTSPrepareInput = {
-                                        lineId: line.lineId,
-                                        text: textToSay,
-                                }
-                                const taskRes = (await depends.createTask({
-                                        taskGroupUid: task.taskGroupUid,
-                                        predecessorUids: [task.uid],
-                                        type: 'tts-prepare',
-                                        when: 'next',
-                                        input: nextInput,
-                                }, scope)).data
-                                await depends.startTask({
-                                        taskUid: taskRes.uid
-                                }, scope)
+                        if(hasLettersOrNumbers(textToSay)) {
+                                if(needNormalization) {
 
-                                if(htmlValidateEnabled && htmlForBoard) {
-                                        const nextInput: ValidateBoardInput = {
-                                                html: htmlForBoard
+                                        const nextInput: TTSPrepareInput = {
+                                                lineId: line.lineId,
+                                                text: textToSayArDecimal,
                                         }
                                         const taskRes = (await depends.createTask({
                                                 taskGroupUid: task.taskGroupUid,
                                                 predecessorUids: [task.uid],
-                                                type: 'validate-board',
+                                                type: 'tts-prepare',
+                                                when: 'next',
+                                                input: nextInput,
+                                        }, scope)).data
+                                        await depends.startTask({
+                                                taskUid: taskRes.uid
+                                        }, scope)
+                                }
+                                else {
+                                        const nextInput: PreTTSInput = {
+                                                lineId: line.lineId,
+                                                text: textToSayArDecimal,
+                                        }
+                                        const taskRes = (await depends.createTask({
+                                                taskGroupUid: task.taskGroupUid,
+                                                predecessorUids: [task.uid],
+                                                type: 'pre-tts',
                                                 when: 'next',
                                                 input: nextInput,
                                         }, scope)).data
@@ -232,26 +278,26 @@ export const createService = (
                                         }, scope)
                                 }
                         }
-                        else {
-                                const nextInput: PreTTSInput = {
+                        else { // to send non words, like >, < ..
+
+                                const msg: SocketNewAudioStreamMessage = {
+                                        event: "new-audio-stream",
+                                        requestId: taskGroup?.clientRequestId!,
+                                        stepId: input.stepId,
                                         lineId: line.lineId,
+                                        lang: line!.lang,
+                                        // text: preTTSOutput.cc,
                                         text: textToSay,
+                                        wordsIds: [],
+                                        lineClassName: line!.className,
+                                        partId: line!.partId,
+                                        showVisualOfStepId: line!.showVisualOfStepId,
+                                        effects: line!.effects,
+                                        textOnly: true,
                                 }
-                                const taskRes = (await depends.createTask({
-                                        taskGroupUid: task.taskGroupUid,
-                                        predecessorUids: [task.uid],
-                                        type: 'pre-tts',
-                                        when: 'next',
-                                        input: nextInput,
-                                }, scope)).data
-                                await depends.startTask({
-                                        taskUid: taskRes.uid
-                                }, scope)
+                                await context.sendToClient(scope, msg);
                         }
 
-                }
-
-                if(textToSay && hasLettersOrNumbers(textToSay)) {
                         processedLines.push({
                                 lineId: line.lineId,
                                 textToSay,
@@ -260,37 +306,17 @@ export const createService = (
                 }
         }
 
-        if(!htmlValidateEnabled) {
-
-                const boardType = input.boardContent?.type ?? 'general'
-
-                const msg: SocketNewStepMessage = {
-                        event: "new-step",
-                        requestId: taskGroup?.clientRequestId!,
-                        stepId: input.stepId,
-                        stepIndex: input.stepIndex,
-                        linesIds: input.lines.map(l => l.lineId),
-                        boardData: {
-                                type: boardType,
-                                ...(
-                                        boardType == "general" ? {
-                                                content: {
-                                                        html: input.boardContent?.content?.html!
-                                                }
-                                        } : {
-                                                content: input.boardContent?.content
-                                        }
-                                )
-                                
-                        }
-                }
-                await context.sendToClient(scope, msg);
-        }
 
         // const streamId = generateStreamId()
         const output: TextStepOutput = {
                 processedLines,
                 options,
+                boardContent: input.boardContent ? {
+                        type: input.boardContent?.type,
+                        content: htmlForBoard ? {
+                                html: htmlForBoard
+                        } : undefined
+                } : undefined
         }
 
         await depends.updateTask({
@@ -299,12 +325,9 @@ export const createService = (
                 output,
         }, scope)
 
-        if(processedLines.length == 0) {
-           
-                await depends.checkCompletion({
-                        taskUid: params.taskUid
-                }, scope)     
-        }
+        await depends.checkCompletion({
+                taskUid: params.taskUid
+        }, scope)
 
         return {
                 // output: {

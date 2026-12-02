@@ -1,34 +1,3 @@
-docker build -t claude-dev .
-
-
-cd ~/Documents/edu-ai-2
-
-docker volume create claude-config
-
-cd ./web
-
-docker run -it \
-  --name claude-dev \
-  --network=bridge \
-  --security-opt=no-new-privileges \
-  -v "$PWD:/workspace" \
-  -v claude-config:/root/.claude \
-  -w /workspace \
-  claude-dev
-
-
-docker start -ai claude-dev
-
-
-docker run -it \
-  --name claude-dev-v2 \
-  --network=bridge \
-  --security-opt=no-new-privileges \
-  -v "$PWD:/workspace" \
-  -v claude-config:/home/claude/.claude \
-  -w /workspace \
-  --user claude \
-  claude-dev
 
 npm ci
 npm run android -w @edu-ai/mobile

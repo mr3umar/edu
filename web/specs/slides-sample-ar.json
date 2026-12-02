@@ -1,0 +1,302 @@
+{
+  "title": "جمع الكسور",
+  "steps": [
+    {
+      "stepId": "s1",
+      "boardContent": {
+        "type": "general",
+        "richHtmlWithSVGAndMathML": "<div style='display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center'>\n<div class='later title' id='title' style='font-size: 1.6em'>جمع الكسور ذات المقامات المختلفة</div>\n<div class='later big' id='problem' style='padding: 14px 18px; border-radius: 14px; background: var(--soft)'><math><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>+</mo><mfrac><mn>1</mn><mn>3</mn></mfrac><mo>=</mo><mi>؟</mi></math></div>\n<div class='later note' id='hint'>لا نستطيع جمع البسطين مباشرة</div>\n</div>"
+      },
+      "lines": [
+        {
+          "lineId": "l1",
+          "lang": "ar",
+          "textToSay": "اليوم سنتعلم جمع كسرين مقاماهما مختلفان.",
+          "effects": [
+            {
+              "elementId": "title",
+              "animation": {
+                "type": "rise"
+              }
+            }
+          ]
+        },
+        {
+          "lineId": "l2",
+          "lang": "ar",
+          "textToSay": "لنأخذ هذا المثال: نصف زائد ثلث، كم يساوي؟",
+          "effects": [
+            {
+              "elementId": "problem",
+              "animation": {
+                "type": "zoom"
+              },
+              "atWord": "المثال"
+            },
+            {
+              "elementId": "problem",
+              "animation": {
+                "type": "callout",
+                "text": "المقامان مختلفان",
+                "color": "warn"
+              },
+              "atWord": "كم"
+            }
+          ]
+        },
+        {
+          "lineId": "l3",
+          "lang": "ar",
+          "textToSay": "انتبه، لا نستطيع جمع البسطين مباشرة لأن المقامين مختلفان.",
+          "effects": [
+            {
+              "elementId": "hint",
+              "animation": {
+                "type": "fade"
+              }
+            },
+            {
+              "elementId": "hint",
+              "animation": {
+                "type": "underline",
+                "color": "warn"
+              },
+              "atWord": "مباشرة"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stepId": "s2",
+      "boardContent": {
+        "type": "general",
+        "richHtmlWithSVGAndMathML": "<div style='display: flex; flex-direction: column; gap: 18px'>\n<div class='title' id='title'>الخطوة الأولى: نوحّد المقامين</div>\n<div style='display: flex; gap: 28px; align-items: center; justify-content: center'>\n<div class='big' id='problem' style='padding: 14px 18px; border-radius: 14px; background: var(--soft)'><math><mfrac><mn>1</mn><mn id='d2'>2</mn></mfrac><mo>+</mo><mfrac><mn>1</mn><mn id='d3'>3</mn></mfrac></math></div>\n<div class='later big' id='lcd' style='padding: 14px 18px; border-radius: 14px; background: var(--accent-tint)'>المقام المشترك <span class='c-accent'>٦</span></div>\n</div>\n<ol class='later steps' id='how'>\n<li>نبحث عن أصغر عدد يقبل القسمة على ٢ وعلى ٣</li>\n<li>مضاعفات ٢: ٢، ٤، <b>٦</b> ومضاعفات ٣: ٣، <b>٦</b></li>\n<li>إذن المقام المشترك هو ٦</li>\n</ol>\n</div>"
+      },
+      "lines": [
+        {
+          "lineId": "l1",
+          "lang": "ar",
+          "textToSay": "الخطوة الأولى أن نجعل المقامين متساويين.",
+          "effects": [
+            {
+              "elementId": "d2",
+              "animation": {
+                "type": "circle"
+              },
+              "atWord": "المقامين"
+            },
+            {
+              "elementId": "d3",
+              "animation": {
+                "type": "circle"
+              },
+              "atWord": "متساويين"
+            }
+          ]
+        },
+        {
+          "lineId": "l2",
+          "lang": "ar",
+          "textToSay": "نبحث عن أصغر عدد يقبل القسمة على اثنين وعلى ثلاثة، نعدّ مضاعفاتهما.",
+          "effects": [
+            {
+              "elementId": "how",
+              "animation": {
+                "type": "build"
+              }
+            }
+          ]
+        },
+        {
+          "lineId": "l3",
+          "lang": "ar",
+          "textToSay": "أول عدد مشترك هو ستة، وهو المقام المشترك.",
+          "effects": [
+            {
+              "elementId": "lcd",
+              "animation": {
+                "type": "slide",
+                "from": "start"
+              }
+            }
+          ]
+        },
+        {
+          "lineId": "l4",
+          "lang": "ar",
+          "textToSay": "لاحظ كيف يقودنا كل مقام إلى العدد ستة.",
+          "effects": [
+            {
+              "elementId": "d3",
+              "animation": {
+                "type": "arrow",
+                "to": "lcd",
+                "text": "× ٢"
+              }
+            },
+            {
+              "elementId": "lcd",
+              "animation": {
+                "type": "pulse"
+              },
+              "atWord": "ستة"
+            }
+          ]
+        }
+      ],
+      "transition": "morph"
+    },
+    {
+      "stepId": "s3",
+      "boardContent": {
+        "type": "general",
+        "richHtmlWithSVGAndMathML": "<div style='display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center'>\n<div class='title' id='title'>الخطوة الثانية: نحوّل ثم نجمع</div>\n<div class='big' id='work' style='padding: 14px 18px; border-radius: 14px; background: var(--soft)'><math><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>+</mo><mfrac><mn>1</mn><mn>3</mn></mfrac></math></div>\n<div class='later text' id='result' style='padding: 12px 18px; border-radius: 14px; background: var(--good-tint)'>النتيجة <span class='later big c-good' id='answer'>٥</span> من ستة أجزاء</div>\n</div>"
+      },
+      "lines": [
+        {
+          "lineId": "l1",
+          "lang": "ar",
+          "textToSay": "نحوّل كل كسر إلى كسر مقامه ستة: نصف يصبح ثلاثة أسداس، وثلث يصبح سدسين.",
+          "effects": [
+            {
+              "elementId": "work",
+              "animation": {
+                "type": "replace",
+                "newElement": "<math><mfrac><mn>3</mn><mn>6</mn></mfrac><mo>+</mo><mfrac><mn>2</mn><mn>6</mn></mfrac></math>"
+              },
+              "atWord": "نحوّل"
+            }
+          ]
+        },
+        {
+          "lineId": "l2",
+          "lang": "ar",
+          "textToSay": "الآن المقامان متساويان، فنجمع البسطين فقط: ثلاثة زائد اثنين تساوي خمسة.",
+          "effects": [
+            {
+              "elementId": "work",
+              "animation": {
+                "type": "replace",
+                "newElement": "<math><mfrac><mn>3</mn><mn>6</mn></mfrac><mo>+</mo><mfrac><mn>2</mn><mn>6</mn></mfrac><mo>=</mo><mfrac><mn>5</mn><mn>6</mn></mfrac></math>"
+              },
+              "atWord": "خمسة"
+            }
+          ]
+        },
+        {
+          "lineId": "l3",
+          "lang": "ar",
+          "textToSay": "إذن الناتج خمسة أسداس.",
+          "effects": [
+            {
+              "elementId": "result",
+              "animation": {
+                "type": "rise"
+              }
+            },
+            {
+              "elementId": "answer",
+              "animation": {
+                "type": "count",
+                "countFrom": 0
+              }
+            },
+            {
+              "elementId": "result",
+              "animation": {
+                "type": "check"
+              },
+              "atWord": "الناتج"
+            }
+          ]
+        }
+      ],
+      "transition": "morph"
+    },
+    {
+      "stepId": "s4",
+      "boardContent": {
+        "type": "general",
+        "richHtmlWithSVGAndMathML": "<div style='display: flex; flex-direction: column; gap: 18px'>\n<div class='title' id='title'>خطأ شائع</div>\n<div style='display: flex; gap: 40px; align-items: center; justify-content: center'>\n<div style='display: flex; flex-direction: column; gap: 16px'>\n<div class='later big' id='wrong' style='padding: 12px 18px; border-radius: 14px; background: var(--bad-tint)'><math><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>+</mo><mfrac><mn>1</mn><mn>3</mn></mfrac><mo>=</mo><mfrac><mn>2</mn><mn>5</mn></mfrac></math></div>\n<div class='later big' id='right' style='padding: 12px 18px; border-radius: 14px; background: var(--good-tint)'><math><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>+</mo><mfrac><mn>1</mn><mn>3</mn></mfrac><mo>=</mo><mfrac><mn>5</mn><mn>6</mn></mfrac></math></div>\n</div>\n<svg id='pie' class='later' viewBox='0 0 220 220' width='220' height='220'>\n<circle cx='110' cy='110' r='96' style='fill: var(--soft); stroke: var(--ink); stroke-width: 3'/>\n<path d='M110 110 L110 14 A96 96 0 0 1 193.1 158 Z' style='fill: var(--accent-tint); stroke: var(--accent); stroke-width: 3'/>\n<path d='M110 110 L193.1 158 A96 96 0 0 1 26.9 158 Z' style='fill: var(--good-tint); stroke: var(--good); stroke-width: 3'/>\n<line x1='110' y1='110' x2='110' y2='14' style='stroke: var(--ink); stroke-width: 3'/>\n<line x1='110' y1='110' x2='193.1' y2='158' style='stroke: var(--ink); stroke-width: 3'/>\n<line x1='110' y1='110' x2='26.9' y2='158' style='stroke: var(--ink); stroke-width: 3'/>\n</svg>\n</div>\n</div>"
+      },
+      "lines": [
+        {
+          "lineId": "l1",
+          "lang": "ar",
+          "textToSay": "بعض الطلاب يجمعون البسطين ويجمعون المقامين، فيحصلون على خُمسين، وهذا خطأ.",
+          "effects": [
+            {
+              "elementId": "wrong",
+              "animation": {
+                "type": "fade"
+              }
+            },
+            {
+              "elementId": "wrong",
+              "animation": {
+                "type": "cross"
+              },
+              "atWord": "خطأ"
+            }
+          ]
+        },
+        {
+          "lineId": "l2",
+          "lang": "ar",
+          "textToSay": "والصحيح خمسة أسداس كما وجدنا.",
+          "effects": [
+            {
+              "elementId": "right",
+              "animation": {
+                "type": "wipe"
+              }
+            },
+            {
+              "elementId": "right",
+              "animation": {
+                "type": "check"
+              },
+              "atWord": "خمسة"
+            }
+          ]
+        },
+        {
+          "lineId": "l3",
+          "lang": "ar",
+          "textToSay": "انظر إلى الدائرة: النصف والثلث معًا يملآن خمسة أجزاء من ستة.",
+          "effects": [
+            {
+              "elementId": "pie",
+              "animation": {
+                "type": "draw"
+              },
+              "atWord": "الدائرة"
+            }
+          ]
+        },
+        {
+          "lineId": "l4",
+          "lang": "ar",
+          "textToSay": "تذكّر دائمًا: نوحّد المقامات أولًا ثم نجمع البسوط.",
+          "effects": [
+            {
+              "elementId": "right",
+              "animation": {
+                "type": "spotlight"
+              }
+            },
+            {
+              "elementId": "wrong",
+              "animation": {
+                "type": "dim"
+              },
+              "atWord": "نجمع"
+            }
+          ]
+        }
+      ],
+      "transition": "fade"
+    }
+  ]
+}

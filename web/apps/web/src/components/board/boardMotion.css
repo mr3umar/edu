@@ -1,0 +1,103 @@
+/* The board's animations (docs/slides.md; boardMotion.ts plays them), in its
+   frame after the board's own styles. Durations short and eased
+   (design-system.md, motion); `data-board-instant` (HtmlBoard) turns them
+   all off: a board put back, reduced motion. */
+
+/* The marks' layer (and the spotlight's shade) is placed from the body. */
+body { position: relative; transform-origin: 0 0; }
+html[data-board-focus] body { transition: transform 900ms cubic-bezier(0.2, 0, 0, 1); }
+
+[data-board-overlay] { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; }
+[data-board-overlay] > svg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; }
+
+/* Entrances: hidden until theirs */
+[data-wait], [data-build-wait] { opacity: 0 !important; }
+[data-inline-motion] { display: inline-block; }
+[data-enter] { animation-duration: 600ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); animation-fill-mode: backwards; }
+@keyframes s-fade { from { opacity: 0; } }
+@keyframes s-rise { from { opacity: 0; translate: 0 0.6em; } }
+@keyframes s-slide { from { opacity: 0; translate: var(--dx, 0) var(--dy, 0); } }
+@keyframes s-zoom { 0% { opacity: 0; scale: 0.6; } 70% { opacity: 1; scale: 1.04; } 100% { scale: 1; } }
+@keyframes s-wipe-ltr { from { clip-path: inset(-10% 100% -10% -10%); } to { clip-path: inset(-10% -10% -10% -10%); } }
+@keyframes s-wipe-rtl { from { clip-path: inset(-10% -10% -10% 100%); } to { clip-path: inset(-10% -10% -10% -10%); } }
+[data-enter='fade'] { animation-name: s-fade; animation-duration: 700ms; }
+[data-enter='rise'] { animation-name: s-rise; }
+[data-enter='slide'] { animation-name: s-slide; animation-duration: 700ms; }
+[data-enter='zoom'] { animation-name: s-zoom; animation-duration: 650ms; }
+[data-enter='wipe'][data-enter-dir='ltr'] { animation-name: s-wipe-ltr; animation-duration: 900ms; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+[data-enter='wipe'][data-enter-dir='rtl'] { animation-name: s-wipe-rtl; animation-duration: 900ms; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+svg [data-enter] { transform-box: fill-box; transform-origin: center; }
+
+/* draw: a drawing's lines drawn, its fills after them */
+@keyframes s-draw { 0% { stroke-dashoffset: 1; fill-opacity: 0; } 70% { stroke-dashoffset: 0; fill-opacity: 0; } }
+@keyframes s-draw-text { 0%, 60% { opacity: 0; } }
+[data-drawing] { stroke-dasharray: 1; animation: s-draw 1200ms cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+[data-drawing-text] { animation: s-draw-text 1200ms ease-out backwards; }
+
+/* Emphasis: for its line (highlight is the board's own, HtmlBoard) */
+@keyframes s-pulse { 0%, 100% { scale: 1; } 25%, 75% { scale: 1.08; } 50% { scale: 1; } }
+[data-pulse] { animation: s-pulse 1200ms ease-in-out both; transform-box: fill-box; transform-origin: center; }
+.board-shade { fill: rgba(255, 255, 255, 0.78); fill-rule: evenodd; opacity: 0; transition: opacity 450ms ease; }
+.board-shade[data-on] { opacity: 1; }
+
+/* Changes: they stay */
+[data-color], [data-dim], [data-gone] { transition: color 600ms ease, fill 600ms ease, opacity 500ms ease, scale 500ms ease; }
+[data-color='accent'] { color: var(--accent) !important; fill: var(--accent); }
+[data-color='good'] { color: var(--good) !important; fill: var(--good); }
+[data-color='warn'] { color: var(--warn) !important; fill: var(--warn); }
+[data-color='bad'] { color: var(--bad) !important; fill: var(--bad); }
+[data-dim] { opacity: 0.35 !important; }
+[data-dim='strike'] { opacity: 0.55 !important; }
+[data-gone] { opacity: 0 !important; scale: 0.96; }
+
+/* Marks: drawn by hand, then they stay */
+.ink { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.ink[data-new] { stroke-dasharray: 1; animation: s-ink 700ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes s-ink { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.ink-label { font: 600 0.75em 'Readex Pro', 'IBM Plex Sans Arabic', sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.ink-label[data-new] { animation: s-fade 400ms ease-out 500ms both; }
+.c-ink-accent { stroke: var(--accent); fill: var(--accent); }
+.c-ink-good { stroke: var(--good-fill); fill: var(--good); }
+.c-ink-warn { stroke: var(--warn-fill); fill: var(--warn); }
+.c-ink-bad { stroke: var(--bad-fill); fill: var(--bad); }
+.ink.c-ink-accent, .ink.c-ink-good, .ink.c-ink-warn, .ink.c-ink-bad { fill: none; }
+
+.board-callout {
+  position: absolute;
+  width: max-content;
+  max-width: 260px;
+  padding: 5px 11px;
+  border-radius: 12px;
+  font: 500 0.75em/1.4 'Readex Pro', 'IBM Plex Sans Arabic', sans-serif;
+  translate: -50% 0;
+  box-shadow: 0 4px 14px rgba(18, 20, 28, 0.12);
+}
+.board-callout::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  translate: -50% 0;
+  rotate: 45deg;
+}
+.board-callout[data-side='above']::after { bottom: -5px; }
+.board-callout[data-side='below']::after { top: -5px; }
+.board-callout.c-accent { background: var(--accent-tint); }
+.board-callout.c-good { background: var(--good-tint); }
+.board-callout.c-warn { background: var(--warn-tint); }
+.board-callout.c-bad { background: var(--bad-tint); }
+@keyframes s-pop { 0% { opacity: 0; scale: 0.7; } 70% { opacity: 1; scale: 1.05; } 100% { scale: 1; } }
+.board-callout[data-new] { animation: s-pop 450ms cubic-bezier(0.2, 0, 0, 1) both; }
+
+/* Boards changing (a step's transition, in place: HtmlBoard's swapBoard) */
+@keyframes s-out { to { opacity: 0; } }
+@keyframes s-push-in { from { translate: calc(var(--push) * 100%) 0; } }
+@keyframes s-push-out { to { translate: calc(var(--push) * -100%) 0; } }
+[data-board-leaving] { position: absolute; left: 0; top: 0; pointer-events: none; }
+[data-board-leaving='morph'] { animation: s-out 400ms ease-in both; }
+[data-board-leaving='push'] { animation: s-push-out 650ms cubic-bezier(0.2, 0, 0, 1) both; }
+[data-board-coming='push'] { animation: s-push-in 650ms cubic-bezier(0.2, 0, 0, 1) both; }
+[data-morph-in] { animation: s-fade 500ms ease-out 350ms both; }
+[data-morph-glide] { transition: transform 850ms cubic-bezier(0.2, 0, 0, 1); transform-origin: 0 0; }

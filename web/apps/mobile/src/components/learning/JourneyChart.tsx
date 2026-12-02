@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../ui/text';
 import type { HistoryGranularity, LearningHistory } from '@edu-ai/core/api/learning';
 import { journeyBars } from '@edu-ai/core/hooks/useLearningPage';
 import type { AppLang } from '@edu-ai/core/lang';
@@ -31,7 +32,7 @@ export function JourneyChart({ history, granularity, lang, selected, onSelect, c
           const content = (
             <>
               {!compact && (
-                <Text className={`mb-1 h-4 font-body-semibold text-[11px] ${bar.on ? 'text-text' : 'text-text-muted'}`} style={{ fontVariant: ['tabular-nums'] }}>
+                <Text className={`mb-1 h-4 font-body-semibold text-11 ${bar.on ? 'text-text' : 'text-text-muted'}`} style={{ fontVariant: ['tabular-nums'] }}>
                   {bar.empty ? '' : bar.learned}
                 </Text>
               )}
@@ -61,8 +62,8 @@ export function JourneyChart({ history, granularity, lang, selected, onSelect, c
       </View>
       {!compact && (
         <View className="flex-row justify-between">
-          <Text className="font-body text-[11px] text-text-faint">{label(bars[0].start)}</Text>
-          <Text className="font-body text-[11px] text-text-faint">{label(bars[bars.length - 1].start)}</Text>
+          <Text className="font-body text-11 text-text-faint">{label(bars[0].start)}</Text>
+          <Text className="font-body text-11 text-text-faint">{label(bars[bars.length - 1].start)}</Text>
         </View>
       )}
     </View>

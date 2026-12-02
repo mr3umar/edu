@@ -2,7 +2,7 @@ import { createRestService } from './rest/createRestService';
 import { unwrap } from './auth';
 import { ApiError } from './rest/apiError';
 import type {
-  AnswerQuizQuestion, CreateFlashcardsPractice, CreateQuizPractice, FinishPractice, GetPractice, ListPractices,
+  AnswerQuizQuestion, CreateFlashcardsPractice, CreateQuizPractice, FinishFlashcardsPractice, FinishQuizPractice, GetPractice, ListPractices,
   RateFlashcard, RestartFlashcardsPractice, RestartQuizPractice, RichText, ServiceDef, SkipQuizQuestion,
   DistributiveOmit, FlashcardE, FlashcardRating, PracticeFocus, PracticeKind, PracticeScope, PracticeStatus,
   QuizAnswer, QuizOption, QuizQuestionContent, QuizQuestionE, QuizQuestionType, QuizSolution,
@@ -24,7 +24,11 @@ import type { KnowledgeItem, KnowledgeLevel, KnowledgeTopic } from './knowledgeI
 // The domain's own types, where they hold no MetaData.
 export type { FlashcardRating, PracticeFocus, PracticeKind, PracticeScope, PracticeStatus, QuizAnswer, QuizOption, QuizQuestionContent, QuizQuestionType, QuizSolution };
 // QuizResult and FlashcardFace aren't exported: taken from where they're used.
-export type QuizResult = NonNullable<QuizQuestionE['data']['result']>;
+// The result as the screens read it: the server's (score, correct, parts,
+// explanation), with the question's solution put on it (withResult; the
+// server sends the solution on the question, not in the result, since
+// 2026-11-09).
+export type QuizResult = NonNullable<QuizQuestionE['data']['result']> & { solution?: QuizSolution };
 export type FlashcardFace = FlashcardE['data']['front'];
 
 export type Flashcard = {
@@ -57,6 +61,9 @@ export type QuizQuestion = {
 };
 
 // Per item: its level before and after the session.
+
+// An item's level before the session and after it (the session's
+// `knowledgeItemsStates`): the summary's before → after.
 export type PracticeItemChange = { knowledgeItemUid: string; from?: KnowledgeLevel; to?: KnowledgeLevel };
 
 // The session's numbers (and its cards or questions), in `extra`.
@@ -66,16 +73,12 @@ export type FlashcardsExtra = {
   done: number;
   // First ratings, not repeats.
   ratings?: Record<FlashcardRating, number>;
-  items: PracticeItemChange[];
-  newlyLearned: number;
 };
 export type QuizExtra = {
   quizQuestions?: QuizQuestion[];
   total: number;
   done: number;
   score?: number;
-  items: PracticeItemChange[];
-  newlyLearned: number;
 };
 
 export type PracticeSession<ExtraT = FlashcardsExtra | QuizExtra> = {
@@ -95,6 +98,11 @@ export type PracticeSession<ExtraT = FlashcardsExtra | QuizExtra> = {
   error?: { code: 'NoItems' | 'GenerationFailed'; description: string };
   // Seconds from start to the last answer.
   durationSeconds: number;
+  // The items this session made learned (medium or high).
+  learnedItemUids?: string[];
+  // Each item's level before it and after (after: once it's been practised).
+  // ('not-begin': not started on it.)
+  knowledgeItemsStates?: { uid: string; before?: KnowledgeLevel | 'not-begin' | null; after?: KnowledgeLevel | 'not-begin' | null }[];
   createdAt?: string;
   extra?: ExtraT;
 };
@@ -113,11 +121,19 @@ const listPracticesService = post<ListPractices>('listPractices');
 const rateFlashcardService = post<RateFlashcard>('rateFlashcard');
 const answerQuizQuestionService = post<AnswerQuizQuestion>('answerQuizQuestion');
 const skipQuizQuestionService = post<SkipQuizQuestion>('skipQuizQuestion');
-const finishPracticeService = post<FinishPractice>('finishPractice');
+// Ending a session: one service a kind (2026-11-09; was finishPractice).
+const finishFlashcardsService = post<FinishFlashcardsPractice>('finishFlashcardsPractice');
+const finishQuizService = post<FinishQuizPractice>('finishQuizPractice');
 const restartFlashcardsService = post<RestartFlashcardsPractice>('restartFlashcardsPractice');
 const restartQuizService = post<RestartQuizPractice>('restartQuizPractice');
 
 // Defaults the backend documents: 20 cards, 10 questions (max 50).
+// The scope to practise one or more topics (the scope takes `topicUids`, a
+// list, since 2026-11-06), within a subject when given.
+export function topicsScope(topicUids: string[], subjectKey?: string): PracticeScope {
+  return { ...(subjectKey && { subjectKey }), topicUids };
+}
+
 export const FLASHCARDS_COUNT = 20;
 export const QUIZ_COUNT = 10;
 
@@ -161,7 +177,7 @@ export async function getPractice(uid: string): Promise<PracticeDetails> {
 
 // Newest first; e.g. status ['ready', 'inProgress'] for one to resume.
 // `offset`: the `next` of the page before (the next page).
-export async function listPractices(userUid: string, filter: { kind?: PracticeKind; status?: PracticeStatus[] } & Omit<PracticeScope, 'knowledgeItemUids' | 'fromPageIndex' | 'toPageIndex'> = {}, limit = 20, offset?: string): Promise<{ items: PracticeSession[]; next?: string }> {
+export async function listPractices(userUid: string, filter: { kind?: PracticeKind; status?: PracticeStatus[]; subjectKey?: string; bookUid?: string; targetUid?: string; topicUids?: string[] } = {}, limit = 20, offset?: string): Promise<{ items: PracticeSession[]; next?: string }> {
   const data = await unwrap(listPracticesService({ userUid, query: { filter, limit, ...(offset ? { offset } : {}) } }, {}));
   return { items: data.items as PracticeSession[], next: data.next };
 }
@@ -187,9 +203,11 @@ export async function skipQuizQuestion(uid: string): Promise<QuizSession> {
   return data.practice as QuizSession;
 }
 
-// Ends a session early (the last card or question also ends it).
-export async function finishPractice(uid: string): Promise<PracticeSession> {
-  const data = await unwrap(finishPracticeService({ uid }, {}));
+// Ends a session early (the last card or question also ends it), by its kind.
+export async function finishPractice(uid: string, kind: PracticeKind): Promise<PracticeSession> {
+  const data = kind === 'flashcards'
+    ? await unwrap(finishFlashcardsService({ uid }, {}))
+    : await unwrap(finishQuizService({ uid }, {}));
   return data.item as PracticeSession;
 }
 

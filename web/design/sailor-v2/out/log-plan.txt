@@ -1,0 +1,18 @@
+… sea (1024x1536) × 2
+  ✓ sea: 2 saved
+… isle-tropical (1024x1024, transparent) × 2
+  ✓ isle-tropical: 2 saved
+… isle-forest (1024x1024, transparent) × 2
+  ✓ isle-forest: 2 saved
+… isle-desert (1024x1024, transparent) × 2
+  ✓ isle-desert: 2 saved
+… isle-snow (1024x1024, transparent) × 2
+  ✓ isle-snow: 2 saved
+… isle-volcano (1024x1024, transparent) × 2
+  ✓ isle-volcano: 2 saved
+… isle-finish (1024x1024, transparent) × 2
+  ✓ isle-finish: 2 saved
+… chest (1024x1024, transparent) × 2
+  ✓ chest: 2 saved
+… badges (1536x1024, transparent) × 2
+  ✓ badges: 2 saved

@@ -1,5 +1,6 @@
 import { forwardRef, useState, type ReactNode } from 'react';
-import { Pressable, Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
+import { Pressable, View, type TextInputInstance, type TextInputProps } from 'react-native';
+import { Text, TextInput } from './text';
 import { useThemeColors } from '../../lib/theme';
 
 // A labelled field: label, the control, then an optional hint or error.

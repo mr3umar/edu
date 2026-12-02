@@ -15,6 +15,13 @@ export type UserE = {
 
 
         usageAnchorAt?: DateTime;
+
+        booksState?: {[bookUid: string]: {
+            lastReadPosition?: {
+                pageIndex: number;
+                at: DateTime
+            }
+        }}
     };
     meta: MetaData
     links: {

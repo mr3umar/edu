@@ -33,8 +33,14 @@ import type { SpeechProgress } from "../lib/captionTiming";
 
 
 export type Message<T> = {
-  type: 'transcript' | 'options' | 'user',
+  type: 'transcript' | 'options' | 'user' | 'text',
   data: T
+}
+
+// A line the companion only writes (a text-only line: no voice), shown in its bubble as options are.
+export type MessageTextData = {
+  text: string;
+  lang?: 'ar' | 'en';
 }
 
 export type MessageOptionsData = {
@@ -56,7 +62,8 @@ export type StepId = string | number
 // What the whiteboard shows. Sent with a lesson step ('new-step'); `type`
 // says how to read `content` ('general': HTML).
 export type BoardData =
-  | { type: 'general', content: { html: string } }
+  // `transition`: how it comes in after the board before it (lib/boardVisuals).
+  | { type: 'general', content: { html: string }, transition?: BoardTransition }
   | { type: 'math.longDivision', content: LongDivisionContent }
   | { type: 'longMultiplication', content: LongMultiplicationContent }
 
@@ -69,7 +76,49 @@ export type BoardLines = {
   classNames: (string | undefined)[]
   // The line being heard.
   activeIndex: number
+  // What its lines have done to the board's elements so far, in order (see
+  // lib/boardVisuals): applied on top of the board as sent.
+  effects?: BoardEffect[]
+  // Elements that come in later (an entrance effect of a line still to
+  // come): hidden until then (`parts`: a build's, its children), with those
+  // of the kit's class `later`. Said only while lines play.
+  waiting?: { id: string, parts?: boolean }[]
 }
+
+// A change a line makes to an element of a 'general' board, by its id (see
+// lib/boardVisuals).
+// docs/slides.md: four kinds (lib/boardVisuals' BOARD_ANIMATIONS):
+// entrances (hidden until then), emphasis (its line only), marks (drawn on
+// the board, they stay) and changes (they stay).
+export type BoardAnimation =
+  | { type: 'appear' | 'fade' | 'rise' | 'zoom' | 'wipe' | 'type' | 'draw' | 'build' }
+  | { type: 'slide', from?: 'start' | 'end' | 'top' | 'bottom' }
+  | { type: 'count', countFrom?: number }
+  | { type: 'highlight' | 'pulse' | 'spotlight' | 'focus' }
+  | { type: 'underline' | 'circle' | 'check' | 'cross' | 'strike', color?: BoardColor }
+  | { type: 'callout', text: string, color?: BoardColor }
+  | { type: 'arrow', to: string, text?: string, color?: BoardColor }
+  | { type: 'color', color?: BoardColor }
+  | { type: 'dim' | 'hide' }
+  | { type: 'replace', newElement: string }
+  | { type: 'move', x: number, y: number }
+
+export type BoardAnimationType = BoardAnimation['type']
+
+// A colour by meaning (the board kit's).
+export type BoardColor = 'accent' | 'good' | 'warn' | 'bad'
+
+// A short sound some effects make (lib/boardVisuals' effectSound).
+export type BoardSound = 'right' | 'wrong' | 'pop' | 'whoosh' | 'done'
+
+// How a board comes in after the one before it: fade (as boards always
+// have), push (in the reading direction), morph (elements with the same id
+// on both glide to their new place), none.
+export type BoardTransition = 'fade' | 'push' | 'morph' | 'none'
+
+// `at`: how far into its line it starts (0–1 of the line's audio; from the
+// line's `atWord`, else MID_LINE). `sound`: instead of the usual one, or none.
+export type BoardEffect = BoardAnimation & { elementId: string, at?: number, sound?: BoardSound | 'none' }
 
 // What the AI is doing. "ready" and "listening" are both idle: listening
 // when the mic is on, ready when it's off. The mic has its own button.

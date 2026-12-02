@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+# Text to speech (KittenTTS 2, app/tts_server.py) on vLLM's image. The
+# version must be the one kittenml[vllm] requires (vllm==0.31.0 for
+# kittenml 0.9.4+): on another, pip quietly falls back to kittenml 0.9.3,
+# which has no vLLM backend and ignores backend="vllm" (plain PyTorch).
+# The code is mounted at /app.
+FROM vllm/vllm-openai:v0.31.0
+# kittenml pinned: app/tts_server.py's batched streaming uses its internals.
+
+# espeak-ng: phonemizer fallback some text front ends use.
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng libsndfile1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# kittenml[vllm] without replacing the image's torch: torch and torchaudio
+# are pinned to the installed torch version (vLLM is built against it).
+RUN --mount=type=cache,target=/root/.cache/pip \
+    v=$(python3 -c "import torch; print(torch.__version__.split('+')[0])") \
+    && printf 'torch==%s\ntorchaudio==%s\n' "$v" "$v" > /tmp/constraints.txt \
+    && pip install -c /tmp/constraints.txt "kittenml[vllm]==0.9.8" soundfile \
+    && python3 -c "import vllm, kittenml.kittentts2.vllm.backend; print('vllm', vllm.__version__)"
+
+WORKDIR /app
+EXPOSE 8000
+# The vLLM image's entrypoint starts vLLM's server; this runs ours.
+ENTRYPOINT []
+CMD ["uvicorn", "app.tts_server:app", "--host", "0.0.0.0", "--port", "8000"]

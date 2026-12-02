@@ -1,9 +1,9 @@
 
 export const PLANS = {
         free: {
-                weeklyLimit: 0.5
+                weeklyLimit: 5
         },
         pro: {
-                weeklyLimit: 5
+                weeklyLimit: 10
         }
 }

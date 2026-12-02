@@ -6,10 +6,10 @@ export type AgentLine = {
   lang: 'ar' | 'en';
   textToSay: string;
   boardContent?: {
-      type: BoardContentType,
-      richHtmlWithSVGAndMathML: string;
+    type: BoardContentType,
+    richHtmlWithSVGAndMathML: string;
   };
-};  export type AgentLines = {
+}; export type AgentLines = {
   stepId: string;
   lines: {
     lineId: string;
@@ -17,10 +17,23 @@ export type AgentLine = {
     textToSay: string;
     className: string;
     partId?: string;
+    effects?: {
+      elementId: string
+      animation: ({
+        type: "replace";
+        newElement: string;
+      } | {
+        type: "highlight";
+      } | {
+        type: "move";
+        x: number;
+        y: number;
+      })
+    }[]
   }[];
   boardContent?: {
-      type: BoardContentType,
-      richHtmlWithSVGAndMathML?: string;
-      content?: any;
+    type: BoardContentType,
+    richHtmlWithSVGAndMathML?: string;
+    content?: any;
   };
 };

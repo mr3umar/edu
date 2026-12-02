@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Text } from '../../components/ui/text';
 import { router, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,7 +24,9 @@ import { Notice } from '../../components/ui/notice';
 import { getAppLang } from '../../lib/appLanguage';
 import { requireConnection } from '../../lib/connection';
 import { useScreenLayout } from '../../lib/layout';
-import { useThemeColors } from '../../lib/theme';
+import { useSailorColors, useSailorTheme, useThemeColors } from '../../lib/theme';
+import { useSailorRing } from '../../lib/sailor';
+import { CompanionFace } from '../../components/sailor/SeaMarks';
 
 // A practice session (docs/practice.md; the canvas's Practice* artboards), a
 // screen of its own over the stack (a tablet's: a centred card over the
@@ -39,6 +42,8 @@ export default function PracticeScreen() {
   const lang = getAppLang();
   const t = PRACTICE_WORDS[lang];
   const colors = useThemeColors();
+  // The kids' theme (the web's PracticeView `big`): bigger buttons, Explain on violet with the companion's face.
+  const sailorBig = useSailorTheme(), sailorPairs = useSailorColors().pairs, sailorRingB = useSailorRing();
   const insets = useSafeAreaInsets();
   const { tablet } = useScreenLayout();
   // The session shown: the route's, then a restarted copy's in its place
@@ -185,15 +190,16 @@ export default function PracticeScreen() {
           {p.answered ? (
             <View className="flex-row gap-2">
               {!!question.knowledgeItemUids[0] && (
-                <Button variant="tonal" className="bg-accent-tint" onPress={() => explainItem(question.knowledgeItemUids[0])}>
-                  <SparkleIcon color={colors.accent} size={16} />
-                  <Text className="font-body-semibold text-[15px] text-accent">{t.explain}</Text>
+                // (the kids' theme: on violet with the companion's face)
+                <Button variant="tonal" big={sailorBig} className={sailorBig ? '' : 'bg-accent-tint'} style={sailorBig ? { backgroundColor: sailorPairs['violet-tint'] } : undefined} onPress={() => explainItem(question.knowledgeItemUids[0])}>
+                  {sailorBig ? <CompanionFace size={26} /> : <SparkleIcon color={colors.accent} size={16} />}
+                  <Text className={`font-body-semibold ${sailorBig ? 'text-[17px]' : 'text-[15px] text-accent'}`} style={sailorBig ? { color: sailorPairs['violet-ink'] } : undefined}>{t.explain}</Text>
                 </Button>
               )}
-              <Button className="flex-1" onPress={p.next}>{last ? t.seeResult : t.next}</Button>
+              <Button big={sailorBig} className="flex-1" onPress={p.next}>{last ? t.seeResult : t.next}</Button>
             </View>
           ) : (
-            <Button loading={p.busy === 'check'} disabled={!p.canCheck} onPress={() => void p.check()}>
+            <Button big={sailorBig} loading={p.busy === 'check'} disabled={!p.canCheck} onPress={() => void p.check()}>
               {p.busy === 'check' ? t.checking : t.check}
             </Button>
           )}
@@ -201,11 +207,12 @@ export default function PracticeScreen() {
       )}
       {p.phase === 'done' && p.session && (
         <Actions>
-          <Button onPress={() => router.back()}>{t.done}</Button>
-          {/* The same session again, cleared: «أعد التمرين» opened from a list, «تدرّب مرة أخرى» just finished. */}
-          <Button variant="secondary" onPress={redo}>
+          <Button big={sailorBig} onPress={() => router.back()}>{t.done}</Button>
+          {/* The same session again, cleared: «أعد التمرين» opened from a list, «تدرّب مرة أخرى» just finished
+              (the kids' theme: the hairline instead of the edge). */}
+          <Button variant="secondary" big={sailorBig} className={sailorBig ? 'border-0' : ''} style={sailorBig && sailorRingB ? { boxShadow: sailorRingB } : undefined} onPress={redo}>
             <RotateBackIcon color={colors.text} size={18} />
-            <Text className="font-body-medium text-[15px] text-text">{p.endedBefore ? t.redo : t.again}</Text>
+            <Text className={sailorBig ? 'font-body-semibold text-[17px] text-text' : 'font-body-medium text-[15px] text-text'}>{p.endedBefore ? t.redo : t.again}</Text>
           </Button>
         </Actions>
       )}

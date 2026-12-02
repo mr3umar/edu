@@ -7,18 +7,36 @@ export type Def = {
         // instructions?: string, 
         // mode?: 'normal' | 'options'
     };
-    Data: AnalyzePageKnowledgeOutput & {
+    Data: {
         textToSay: string;
         lang: string;
         partId?: string;
-        continuationPlan?: {
+        action?: {
+            type: "showExistingVisual",
+            stepId: string;
+            effects: {
+                elementId: string
+                animation: ({
+                    type: "replace";
+                    newElement: string;
+                } | {
+                    type: "highlight";
+                } | {
+                    type: "move";
+                    x: number;
+                    y: number;
+                })
+            }[]
+        } | {
+            type: "continuationPlan",
             strategy: 'quick-discovery' | 'teach-and-test' | 'step-by-step';
-            partId?: string;
             visiual?: 'general' | 'math.longDivision';
-        },
-        options?: string[]; 
+        } | {
+            type: "options",
+            options?: string[]; 
+        }
         assessments?: TextStepsOutput["assessments"]
-        // conceptsAssessments?: TextStepsOutput["conceptsAssessments"]
+        title?: string
     };
     ErrorCodes: never;
 };

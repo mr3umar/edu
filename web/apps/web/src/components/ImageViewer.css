@@ -155,3 +155,73 @@
     animation: none;
   }
 }
+
+/* The docked sheet's images (ImageSheet): the title row as the knowledge
+   sheet's, the image framed in the sheet's room, ‹ › on its sides, dots under. */
+.image-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 14px;
+}
+.image-sheet-count {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.image-sheet-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: min(30dvh, 260px);
+  border-radius: 18px;
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+.image-sheet-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  animation: image-viewer-image-in 220ms ease both;
+}
+.image-sheet-nav {
+  position: absolute;
+  top: calc(50% - 22px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-e2, 0 4px 12px rgb(0 0 0 / 18%));
+  transition: transform 100ms;
+}
+.image-sheet-nav:active { transform: scale(0.97); }
+.image-sheet-nav svg { width: 20px; height: 20px; }
+.image-sheet-nav.previous { inset-inline-start: 8px; }
+.image-sheet-nav.next { inset-inline-end: 8px; }
+.image-sheet-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.image-sheet-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-border-strong);
+  transition: width 200ms;
+}
+.image-sheet-dots span.on {
+  width: 16px;
+  background: var(--color-text);
+}

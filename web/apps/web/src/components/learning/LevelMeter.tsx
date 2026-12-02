@@ -1,13 +1,10 @@
 import type { AppLang } from '../../lib/appLanguage';
 import type { KnowledgeLevel } from '@edu-ai/core/api/knowledgeItem';
+import { LEVEL_NAMES } from '@edu-ai/core/lib/learningNames';
 import { cn } from '../../lib/utils';
 
-const LEVEL_LABELS: Record<KnowledgeLevel | 'none', Record<AppLang, string>> = {
-  none: { en: 'Not started', ar: 'لم يبدأ' },
-  low: { en: 'Beginning', ar: 'مبتدئ' },
-  medium: { en: 'Getting there', ar: 'متوسط' },
-  high: { en: 'Mastered', ar: 'متقن' },
-};
+// The names are core's (the same on every platform).
+const LEVEL_LABELS = LEVEL_NAMES;
 
 const STEPS: Record<KnowledgeLevel, number> = { low: 1, medium: 2, high: 3 };
 

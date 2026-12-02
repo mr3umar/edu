@@ -43,8 +43,8 @@ export const mapKnowledge = (item: KnowledgeE) => {
 
     // const terms = (item.childs?.terms ?? []).map(mapTerm)
     // const concepts = (item.childs?.concepts ?? []).map(mapConcept)
-    const topics = (item.childs?.topics ?? []).map(mapKnowledgeTopic)
     const items = (item.childs?.items ?? []).map(mapKnowledgeItem)
+    const topics = (item.childs?.topics ?? []).map(mapKnowledgeTopic)
 
     const map: KnowledgeM = {
         ...item.data,

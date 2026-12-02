@@ -22,12 +22,12 @@ export const createService = (
         if (params.name !== undefined) {
             props.name = params.name;
         }
-        if (params.description !== undefined) {
-            props.description = params.description;
+        if (params.summary !== undefined) {
+            props.summary = params.summary;
         }
-        if (params.pageIndexes !== undefined) {
-            props.pageIndexes = params.pageIndexes;
-        }
+        // if (params.pageReferences !== undefined) {
+        //     props.pageReferences = params.pageReferences;
+        // }
         if(Object.keys(props).length === 0){ 
             throw errorout({
                 code: 'NoChanges'

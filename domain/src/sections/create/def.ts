@@ -6,6 +6,7 @@ export type Def = {
         bookUid: string;
         sectionIndex: number;
         title: SectionE["data"]["title"];
+        parentSectionIndex?: SectionE["data"]["parentSectionIndex"];
     };
     Data: {
         uid: string;

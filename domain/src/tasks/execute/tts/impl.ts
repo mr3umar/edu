@@ -85,24 +85,30 @@ export const createService = (
                         wordsIds: processedLine!.wordsIds,
                         lineClassName: line!.className,
                         partId: line!.partId,
+                        showVisualOfStepId: line!.showVisualOfStepId,
+                        effects: line!.effects,
                 }
                 await context.sendToClient(scope, msg);
+
+                const uploadUid = (await depends.createAssistantAudioFile({}, scope)).data.uid
 
                 const { chunks } = (
                         await depends.grokTTS({
                                 taskUid: params.taskUid,
+                                uploadUid,
                         }, scope)).data
 
-                const fileSize = calculateBuffers(chunks)
-                const uploadUid = (await depends.createAssistantAudioFile({
-                        fileSize
-                }, scope)).data.uid
 
-                await Promise.all(
-                        chunks.map(async (chunk, i) => {
-                                await context.appendFile(scope, "assistant-audio", uploadUid, undefined, undefined, i == chunks.length - 1, i, chunk)
-                        })
-                )
+                // replaced to save file while streaming, to fix partial file save when request aborted
+                // const fileSize = calculateBuffers(chunks)
+                // const uploadUid = (await depends.createAssistantAudioFile({
+                //         fileSize
+                // }, scope)).data.uid
+                // await Promise.all(
+                //         chunks.map(async (chunk, i) => {
+                //                 await context.appendFile(scope, "assistant-audio", uploadUid, undefined, undefined, i == chunks.length - 1, i, chunk)
+                //         })
+                // )
 
                 const output: TTSOutput = {
                         uploadUid,

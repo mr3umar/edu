@@ -1,3 +1,4 @@
+import { pageKey } from '@edu-ai/core/lib/pageKey';
 import {
   useEffect,
   useLayoutEffect,
@@ -8,6 +9,7 @@ import {
             
       import { PageProvider } from '../api/book-page/provider';
 import { useBook } from '../api/book/hook';
+import type { PageM } from '@edu-ai/core/domain';
 import ReaderPage from './ReaderPage';
 import { PANEL_SPACE_CHANGE_EVENT, PANEL_SPACE_SHRINK_EVENT } from '../lib/panelSpace';
 import { onLaserShown } from '../api/books';
@@ -507,7 +509,7 @@ import { bookDirection } from '@edu-ai/core/lib/bookDirection';
                 setZoomed(true);
               },
               zoomBack: () => setZoomed(false),
-              show: force => checkSoon(retries, force),
+              show: () => checkSoon(retries),
             },
             { zoomOnSpotlight: () => window.matchMedia(PHONE_QUERY).matches },
           );
@@ -650,11 +652,11 @@ import { bookDirection } from '@edu-ai/core/lib/bookDirection';
             onScroll={onScroll}
             onWheel={onUserMove}
           >
-            {book.pages.map((page, index) => (
+            {book.pages.map((page: PageM, index: number) => (
 
-        <PageProvider key={page.pageNumber} pageNumber={page.pageNumber} pageUid={page.uid} analysisTaskUid={page.analysisTaskUid} analysisRevision={analysisRevisions[index] ?? 0} isActive={index === activePage}>
+        <PageProvider key={pageKey(page)} pageNumber={pageKey(page)} pageUid={page.uid} analysisTaskUid={page.analysisTaskUid} analysisRevision={analysisRevisions[index] ?? 0} isActive={index === activePage}>
           <ReaderPage
-            key={page.pageNumber}
+            key={pageKey(page)}
             ref={pageRefFor(index)}
             page={page}
             isActive={index === activePage}

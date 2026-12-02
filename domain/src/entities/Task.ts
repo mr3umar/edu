@@ -2,15 +2,17 @@ import { ItemPK, MetaData } from '@dija/taj-data-services';
 import { UID_SCHEMA } from '../config.js';
 import { mapStep, StepE, StepM } from './Step.js';
 import { AgentLine, BoardContentType } from '../server/types.js';
-import { KnowledgeItemE, KnowledgeItemType } from './KnowledgeItem.js';
+import { KnowledgeItemE } from './KnowledgeItem.js';
 import { FlashcardE } from './Flashcard.js';
 import { QuizOption, QuizQuestionContent, QuizQuestionType, QuizSolution } from './QuizQuestion.js';
-import { DistributiveOmit } from '../types.js';
+import { DistributiveOmit, Lang } from '../types.js';
+import { KnowledgeItem, Page, Section, Topic } from '../openai/analyze-book-text-step-1/types.js';
+import { BlockType } from '../reducto/reducto-parts.js';
 
 export type TaskE<InputT = Record<string, any>, OutputT = Record<string, any>> = {
     pk: ItemPK;
     data: {
-        type: 'text-steps' | 'step-processing' | 'tts-prepare' | 'validate-board' | 'pre-tts' | 'tts' | 'uploaded-image' | 'analyze-page' | 'validate-page-part-analysis' | 'analyze-page-knowledge' | 'generate-flashcards' | 'generate-quiz'
+        type: 'text-steps' | 'step-processing' | 'tts-prepare' | 'validate-board' | 'pre-tts' | 'tts' | 'uploaded-image' | 'analyze-page' | 'validate-page-part-analysis' | 'analyze-page-knowledge' | 'generate-flashcards' | 'generate-quiz' | 'analyze-book-text'
         when: "next" | "immediate"
         status: 'pending' | 'running' | 'completed' | 'canceled' | 'failed'
         predecessorUids?: string[]
@@ -60,6 +62,7 @@ export const mapTask = (item: TaskE) => {
 
 
 export type TextStepsInput = {
+    lang?: Lang;
     bookUid?: string
     pageIndex?: number
     stepUid?: string
@@ -69,12 +72,18 @@ export type TextStepsInput = {
     instructions?: string
     assistant?: string
     mode?: 'options'
+    partId?: string
+    knowledgeTopicUid?: string;
+    knowledgeItemUid?: string;
+    flashcardUid?: string;
+    quizQuestionUid?: string;
 }
 
 export type TextStepsOutput = {
     steps: TextStepOutputChunk[];
     options?: string[];
-    title?: string
+    title?: string;
+    strategy?: 'quick-discovery' | 'teach-and-test' | 'step-by-step';
     assessments?: {
         knowledgeItemId: string;
         understandingLevel: 'not-begin' | 'low' | 'medium' | 'high';
@@ -96,6 +105,23 @@ export type TextStepOutputChunk = {
       textToSay?: string;
       className?: string;
       partId?: string;
+      /**
+       * to switch to an existing visual of another step.
+       */
+      showVisualOfStepId?: string;
+      effects?: {
+          elementId: string
+          animation: ({
+              type: "replace";
+              newElement: string;
+          } | {
+              type: "highlight";
+          } | {
+              type: "move";
+              x: number;
+              y: number;
+          })
+      }[]
     }[];
     boardContent?: {
         type: BoardContentType,
@@ -113,6 +139,10 @@ export type TextStepOutput = {
         wordsIds: string[]
     }[];
     options: string[], 
+    boardContent?: {
+        type: BoardContentType,
+        content?: any
+    },
 }
 
 
@@ -135,6 +165,7 @@ export type PreTTSInput = {
 export type PreTTSOutput = {
     text: string;
     cc: string;
+    correctionPatches: any,
 }
 
 export type TTSInput = {
@@ -163,7 +194,8 @@ export type AnalyzePageInput = {
 export type AnalyzePageOutput = {
     parts: {
         id: string;
-        type: "question" | "question_group";
+        type: "question" | "question_group" | "unknown";
+        blockType: BlockType
         content: string;
         lines?: {
             content: string;
@@ -182,7 +214,7 @@ export type AnalyzePageOutput = {
             validCount?: number;
         }[]
         dir: "rtl" | "ltr"
-        parentId?: string;
+        parentId?: string | null;
         coordinates: {
             x: number;
             y: number;
@@ -246,15 +278,15 @@ export type AnalyzePageKnowledgeOutput = {
         id: string;
         subjectKey: string;
         name: string;
-        description: string;
+        summary: string;
     }[];
     knowledgeItems: {
         subjectKey: string;
         topicId: string;
         id: string;
-        type: KnowledgeItemType;
+        type: KnowledgeItem["type"];
         name: string;
-        description: string;
+        presentation: string;
         importance: KnowledgeItemE["data"]["importance"];
         // matchesTo?: string;
     
@@ -315,4 +347,25 @@ export type GenerateQuizOutput = {
         }
 
     }[];
+}
+
+
+export type AnalyzeBookTextStep1Input = {
+    bookUid: string;
+    
+}
+export type AnalyzeBookTextStep1Output = {
+    language: Lang;
+    bookTitle: string;
+    bookSubtitle: string;
+    sections: Section[];
+    pages: Page[];
+}
+
+export type AnalyzeBookTextStep2Input = {
+    bookUid: string;
+    
+}
+export type AnalyzeBookTextStep2Output = {
+    topics: Topic[];
 }

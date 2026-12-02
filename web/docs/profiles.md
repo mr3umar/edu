@@ -7,7 +7,11 @@
 - **Active profile:** localStorage `active-profile-uid` (`packages/core/src/api/rest/token.ts`); `undefined` = main account. Reset on sign-in/out and when the uid is no longer in `additionalProfileUids`.
 - **Fields:** `name`, `birthdYear` (YYYY, per `domain.d.ts` — the old `birthdate` doesn't exist), `gender`. `domain.d.ts` types `name` as the gender enum (generator typo); fixed locally via `ProfileInfo`.
 
+- **The look per profile**: the account sheet's «النمط» (القياسي / البحّار), after المظهر, is per profile (kids-theme.md); session-only until the backend keeps it (waiting.md).
+
 ## User Story: see profiles and switch
+(Since 2026-10-30 the web's profile menu and profile page are one account sheet, as the phone's: profiles.md. What follows describes what it holds and does.)
+
 - Home header avatar = active profile's initial (accent = main, neutral = additional). Click → menu.
 - Menu lists main account first (name + "Main account" label, no email), then additional profiles (`getUser`, cached; skeleton while loading). Active one has a check.
 - Picking another profile (`useSwitchProfile`):
@@ -28,7 +32,7 @@
 
 ## User Story: See my energy balance
 In the account sheet (the phone, 2026-10-30), the options list starts with «رصيد الطاقة» (before Edit profile and Change password, in the same row style): a battery icon and the name, nothing more there (the numbers are the sheet's). A tap opens its own sheet: «رصيد الطاقة», this week's left large ("58% متبقٍّ"), its bar, and "You've used 42% of this week's energy" (or "running low"). It loads as it opens (a placeholder only after a moment, no flicker; it changes with every use); an error shows with Try again. More details will go in the sheet later.
-- `getUserBalance({ userUid })` → `{ weeklyUsagePercent }` (core `api/balance.ts`, `useUserBalance`; words, what's left and the low mark in `lib/balanceWords.ts`). **One balance shared** by the account and all its profiles (decided 2026-10-30): asked for the main account's uid; the row shows for every profile. The bar is orange at 20% or less left. The word: **رصيد الطاقة** (Energy balance; decided 2026-10-30). Phone: `app/balance.tsx` (the sheet), `components/Balance.tsx` (`BalanceView`). The web: later (the user's call).
+- `getUserBalance({ userUid })` → `{ weeklyUsagePercent }` (core `api/balance.ts`, `useUserBalance`; words, what's left and the low mark in `lib/balanceWords.ts`). **One balance shared** by the account and all its profiles (decided 2026-10-30): asked for the main account's uid; the row shows for every profile. The bar is orange at 20% or less left. The word: **رصيد الطاقة** (Energy balance; decided 2026-10-30). Phone: `app/balance.tsx` (the sheet), `components/Balance.tsx` (`BalanceView`). The web (2026-10-30): the same, the account sheet's first option row opening `components/h/account/BalanceSheet.tsx` (an H sheet) in its place.
 
 ## API calls while a profile is active
 - Header `g-profile-uid: <uid>` (`profileHeaders()` in `token.ts`) on JSON calls (`http.ts`, incl. 401 retries), uploads (`uploadHttp.ts`), step audio (`stepAudio.ts`). Not sent for the main account.

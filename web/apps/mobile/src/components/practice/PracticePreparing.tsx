@@ -1,5 +1,11 @@
+import { SvgLayer } from '../ui/svg-layer';
 import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { I18nManager, View } from 'react-native';
+import { Text } from '../ui/text';
+import Svg, { Path } from 'react-native-svg';
+import { useSailor } from '../../lib/appStyle';
+import { useSailorColors } from '../../lib/theme';
+import { Boat, CompanionFace } from '../sailor/SeaMarks';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 
 // One sweep down the lines, then the next (ms).
@@ -28,6 +34,35 @@ export function PracticePreparing({ title, line }: { title: string; line: string
     sweep.value = withRepeat(withTiming(1, { duration: reduced ? SWEEP_MS * 2 : SWEEP_MS, easing: Easing.linear }), -1);
   }, [reduced, sweep]);
 
+  const sailor = useSailor(), p = useSailorColors().practice;
+  // The kids' theme (docs/kids-theme.md, Practice): being written, the companion over the sea, a bubble of dots, the
+  // boat rocking (still with reduced motion).
+  const dot = (k: number) => { 'worklet'; return { opacity: 0.3 + 0.7 * Math.max(0, Math.sin((sweep.value - k * 0.15) * Math.PI * 2)) }; };
+  const d0 = useAnimatedStyle(() => dot(0)), d1 = useAnimatedStyle(() => dot(1)), d2 = useAnimatedStyle(() => dot(2));
+  const rock = useAnimatedStyle(() => ({ transform: [{ rotate: `${reduced ? 0 : Math.sin(sweep.value * Math.PI * 2) * 4}deg` }, { scaleX: I18nManager.isRTL ? 1 : -1 }] }));
+  if (sailor) {
+    return (
+      <View className="flex-1 gap-3.5 pt-4">
+        <View className="h-56 items-center overflow-hidden rounded-[28px]" style={{ backgroundColor: p['scene-sky-to'] }}>
+          <View className="mt-6 flex-row items-center gap-3">
+            <CompanionFace size={64} />
+            <View className="flex-row gap-1.5 rounded-full bg-surface px-3.5 py-3">
+              {[d0, d1, d2].map((st, k) => <Animated.View key={k} className="size-2.5 rounded-full" style={[{ backgroundColor: p['wave-3'] }, st]} />)}
+            </View>
+          </View>
+          <SvgLayer viewBox="0 0 358 70" preserveAspectRatio="none" place={{ top: undefined, height: 80 }}>
+            <Path d="M0 22 C50 10 90 34 140 22 S230 10 270 24 S330 30 358 20 V70 H0Z" fill={p['wave-2']} />
+            <Path d="M0 42 C60 32 100 52 160 42 S250 32 300 44 S340 46 358 40 V70 H0Z" fill={p['wave-3']} />
+          </SvgLayer>
+          <Animated.View className="absolute bottom-10" style={rock}><Boat width={52} /></Animated.View>
+        </View>
+        <View accessibilityLiveRegion="polite" className="items-center gap-1 pt-1.5">
+          <Text className="text-center font-title text-[17px] text-text">{title}</Text>
+          <Text className="text-center font-body text-[15px] text-text-muted">{line}</Text>
+        </View>
+      </View>
+    );
+  }
   return (
     <View className="flex-1 gap-3.5 pt-4">
       <View className="gap-3.5 rounded-2xl bg-surface p-5">

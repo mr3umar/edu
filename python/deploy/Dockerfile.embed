@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1
+# Text embeddings (app/embed_server.py) on the llm service's vLLM image, for
+# its CUDA PyTorch (RTX 50xx included) and transformers: no new large
+# download. sentence-transformers is added without replacing either.
+# The code is mounted at /app.
+FROM vllm/vllm-openai:v0.11.0
+
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python3 -c "import torch, transformers; print(f'torch=={torch.__version__.split(\"+\")[0]}\ntransformers=={transformers.__version__}')" > /tmp/constraints.txt \
+    && pip install -c /tmp/constraints.txt "sentence-transformers>=5.1,<6" \
+    && python3 -c "import sentence_transformers as s; print('sentence-transformers', s.__version__)"
+
+WORKDIR /app
+EXPOSE 8000
+# The vLLM image's entrypoint starts vLLM's server; this runs ours.
+ENTRYPOINT []
+CMD ["uvicorn", "app.embed_server:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,5 +1,5 @@
 import { inlineHtml } from '../lib/inlineHtml';
-import { overlinedTextHtml } from '../lib/mathRtl';
+import { mathRtlHtml, overlinedTextHtml } from '../lib/mathRtl';
 
 // HTML the phone can't draw by itself (MathML, simple drawings, overlined
 // digits) as a page of its own, for the mobile app's web views (built into
@@ -71,12 +71,32 @@ const post = () => {
 };
 new ResizeObserver(post).observe(box);
 void document.fonts.ready.then(post);
+// Drawn: once its fonts are in and two frames have painted it, 'drawn' (the
+// app shows it only then, its plain text until: shown at its size, it
+// could still be blank for a frame, and the line flickered).
+// (A timer too: a web view the app holds almost unseen may get no frames.)
+let drawnFor = 0;
+const postDrawn = () => {
+  const mine = ++drawnFor;
+  let sent = false;
+  const send = () => {
+    if (sent || mine !== drawnFor) return;
+    sent = true;
+    window.ReactNativeWebView?.postMessage('drawn');
+  };
+  void document.fonts.ready.then(() => {
+    requestAnimationFrame(() => requestAnimationFrame(send));
+    setTimeout(send, 80);
+  });
+};
 
 window.renderHtml = props => {
   const { content } = props;
   box.innerHTML =
     'html' in content
-      ? inlineHtml(content.html, { keepLines: content.keepLines })
+      // Right to left (an Arabic line or option): its maths too, fixed as on
+      // the board (the web's MathText).
+      ? (props.dir === 'rtl' ? mathRtlHtml(inlineHtml(content.html, { keepLines: content.keepLines }), true) : inlineHtml(content.html, { keepLines: content.keepLines }))
       : (overlinedTextHtml(content.text, content.rtl) ?? escape(content.text));
   Object.assign(box.style, {
     color: props.color,
@@ -98,5 +118,6 @@ window.renderHtml = props => {
   box.dir = props.dir ?? 'auto';
   box.className = [props.maxLines ? 'clamp' : '', props.fitWidth ? 'fit' : ''].filter(Boolean).join(' ');
   post();
+  postDrawn();
 };
 window.ReactNativeWebView?.postMessage('ready');

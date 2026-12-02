@@ -1,4 +1,5 @@
 import { MessageM } from '../../entities/Message.js';
+import { Lang } from '../../types.js';
 
 export const serviceName = 'compactForTextSteps';
 /**
@@ -15,11 +16,13 @@ export type Def = {
             addedAt: string;
             bookUid?: string;
             pageIndex?: number;
-            type: "page-image" | "page-analysis" | "user-text" | "instructions" | "assistant" | 'user-audio' | 'user-upload-image' | 'page-knowledge' | 'user-info'
+            type: "page-image" | "page-analysis" | "user-text" | "instructions" | "assistant" | 'user-audio' | 'user-upload-image' | 'page-knowledge' | 'user-info' | 'knowledge-item' | 'knowledge-topic' | 'quiz-question' | 'flashcard' | 'section'
             content?: string;
+            userTextLang?: Lang;
             imageUid?: string;
             imageBase64?: string;
             stepsCount?: number;
+            partId?: string;
         }[];
     };
     ErrorCodes: never;

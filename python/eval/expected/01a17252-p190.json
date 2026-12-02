@@ -1,0 +1,53 @@
+{
+ "page": "01a17252-p190",
+ "status": "draft: written from the page image, to be checked by a person",
+ "page_fields": {
+  "page_type": "section_start",
+  "printed_page": "١٩١",
+  "running_footer": "مرجعيات الطالب"
+ },
+ "items": [
+  {
+   "id": "s1",
+   "type": "title",
+   "number": null,
+   "text": "مرجعيات الطالب",
+   "parent": null
+  },
+  {
+   "id": "l1",
+   "type": "list_item",
+   "number": null,
+   "text": "الأدوات العلمية",
+   "parent": "s1"
+  },
+  {
+   "id": "l2",
+   "type": "list_item",
+   "number": null,
+   "text": "أجهزة جسم الإنسان",
+   "parent": "s1"
+  },
+  {
+   "id": "l3",
+   "type": "list_item",
+   "number": null,
+   "text": "المصطلحات",
+   "parent": "s1"
+  },
+  {
+   "id": "ft1",
+   "type": "footer",
+   "number": null,
+   "text": "مرجعيات الطالب",
+   "parent": null
+  },
+  {
+   "id": "ft2",
+   "type": "footer",
+   "number": null,
+   "text": "١٩١",
+   "parent": null
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../ui/text';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import type { PartAction } from '@edu-ai/core/api/books';
 import { partMenu } from '@edu-ai/core/lib/partActions';
@@ -7,6 +8,7 @@ import type { AnalyzePageOutput } from '@edu-ai/core/domain';
 import { useThemeColors } from '../../lib/theme';
 import { SparkleIcon } from '../companion/icons';
 import { takeTap } from '../../lib/tapGuard';
+import { useRowPress } from '../ui/row-press';
 import { useCounterZoom } from './PageStrip';
 
 type PagePart = AnalyzePageOutput['parts'][number];
@@ -41,6 +43,8 @@ export function PartMarkers({
   lang: 'ar' | 'en';
   onAsk: (partId: string, action: PartAction) => void;
 }) {
+  // (a row's press, the platform's standard: components/ui/row-press)
+  const rowPress = useRowPress();
   const colors = useThemeColors();
   const [open, setOpen] = useState<string>();
   // One style undoing the zoom, shared by every marker (a hook each, a page
@@ -96,7 +100,9 @@ export function PartMarkers({
                 setOpen(undefined);
                 onAsk(String(menuFor.part.id), item.action);
               }}
-              className="min-h-11 flex-row items-center gap-2.5 rounded-md px-3 active:bg-surface-2"
+              android_ripple={rowPress.android_ripple}
+              className={`min-h-11 flex-row items-center gap-2.5 rounded-md px-3 ${rowPress.className}`}
+              style={rowPress.style}
             >
               <SparkleIcon color={colors.accent} size={16} />
               <Text className="font-body-medium text-[14px] text-text">{item[lang]}</Text>

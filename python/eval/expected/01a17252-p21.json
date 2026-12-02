@@ -1,0 +1,60 @@
+{
+ "page": "01a17252-p21",
+ "status": "draft: written from the page image, to be checked by a person",
+ "page_fields": {
+  "page_type": "content",
+  "printed_page": "٢٢",
+  "running_footer": "التهيئة"
+ },
+ "items": [
+  {
+   "id": "n0",
+   "type": "note",
+   "number": null,
+   "text": "رابط الدرس الرقمي www.ien.edu.sa",
+   "parent": null
+  },
+  {
+   "id": "s0",
+   "type": "title",
+   "number": null,
+   "text": "الدرس الأول",
+   "parent": null
+  },
+  {
+   "id": "s1",
+   "type": "title",
+   "number": null,
+   "text": "نظرية الخلية",
+   "parent": null
+  },
+  {
+   "id": "b1",
+   "type": "box",
+   "number": null,
+   "text": "أنظر وأتساءل",
+   "parent": "s1"
+  },
+  {
+   "id": "b1a",
+   "type": "text",
+   "number": null,
+   "text": "قد تتفاجأ أن هناك شيئا تشترك فيه مع الطلائعيات، ومنها هذه الطحالب الخضراء؛ فجميع المخلوقات الحية تتكون من خلايا. ترى، كيف يبدو شكل الخلايا؟",
+   "parent": "b1"
+  },
+  {
+   "id": "ft1",
+   "type": "footer",
+   "number": null,
+   "text": "التهيئة",
+   "parent": null
+  },
+  {
+   "id": "ft2",
+   "type": "footer",
+   "number": null,
+   "text": "٢٢",
+   "parent": null
+  }
+ ]
+}

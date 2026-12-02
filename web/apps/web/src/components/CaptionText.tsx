@@ -15,6 +15,9 @@ export function CaptionWords({ text, getProgress }: { text: string; getProgress?
   const rtl = textDirection(text) === 'rtl';
   // The word being said (core's, shared with the mobile app).
   const { tokens, active } = useCaptionWord(text, getProgress ?? mic?.getSpeechProgress);
+  // A line with MathML in it: whole, drawn as maths (split into words, its
+  // markup was cut apart), without the word being said.
+  if (/<math[\s>]/i.test(text)) return <MathText text={text} rtl={rtl} />;
 
   return (
     <>

@@ -1,0 +1,4 @@
+… home-day (1536x1024) × 2
+  ✓ home-day: 2 saved
+… home-day-b (1536x1024) × 2
+  ✓ home-day-b: 2 saved

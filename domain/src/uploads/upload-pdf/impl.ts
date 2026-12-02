@@ -7,11 +7,14 @@ import { Def, serviceName } from './def.js';
 import { BookLinkKeys } from '../../entities/Book.js';
 import { ProcessPdf } from '../process-pdf/index.js';
 import { CreateBook } from '../../books/index.js';
+import { AnalyzePdf } from '../../python/index.js';
+import { getUploadPythonPdfPath } from '../../functions/get-upload-path.js';
 
 export const createService = (
     context: {
         appendFile: Context.AppendFile;
         pdfToImages: Context.PdfToImages;
+        // checkPdfContentType: Context.checkPdfContentType;
     },
     depends: {
         tajData: {
@@ -22,6 +25,7 @@ export const createService = (
         };
         createBook: Service<CreateBook>
         processPdf: Service<ProcessPdf>
+        analyzePdf: Service<AnalyzePdf>
     },
 ) =>
     createBaseService<Def>(serviceName, ["uploadUid", "fileName", "fileSize"], async (params, scope, errorout, warn) => {

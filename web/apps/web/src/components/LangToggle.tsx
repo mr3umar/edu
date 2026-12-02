@@ -33,10 +33,10 @@ export function LangToggle({ lang, onChange }: { lang: AppLang; onChange: (lang:
   };
 
   return (
-    <div dir="ltr" className="relative flex items-center rounded-full border border-border bg-surface-2 p-0.5">
+    <div dir="ltr" className="relative flex items-center rounded-full bg-surface-2 p-1">
       <span
         aria-hidden="true"
-        className="absolute inset-y-0.5 start-0.5 w-[calc(50%-2px)] rounded-full bg-accent-600 transition-transform ease-out motion-reduce:transition-none"
+        className="absolute inset-y-1 start-1 w-[calc(50%-4px)] rounded-full bg-surface shadow-sm transition-transform ease-[var(--ease-enter)] motion-reduce:transition-none"
         style={{ transitionDuration: `${SLIDE_MS}ms`, transform: shown === 'en' ? 'translateX(100%)' : 'none' }}
       />
       {(['ar', 'en'] as const).map(option => (
@@ -46,8 +46,8 @@ export function LangToggle({ lang, onChange }: { lang: AppLang; onChange: (lang:
           onClick={() => pick(option)}
           aria-pressed={shown === option}
           className={cn(
-            'relative z-10 w-10 rounded-full py-1 text-xs font-semibold transition-colors',
-            shown === option ? 'text-accent-foreground' : 'text-text-muted hover:text-text',
+            'relative z-10 h-8 w-11 rounded-full text-xs transition-colors',
+            shown === option ? 'font-semibold text-text' : 'font-medium text-text-muted hover:text-text',
           )}
           style={{ transitionDuration: `${SLIDE_MS}ms` }}
         >

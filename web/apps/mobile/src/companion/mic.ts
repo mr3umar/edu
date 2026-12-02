@@ -1,5 +1,5 @@
 import { AudioManager, AudioRecorder } from 'react-native-audio-api';
-import { createRecordingSender, createStreamingResampler } from '@edu-ai/core/lib/recordingSender';
+import { createRecordingSender, createStreamingResampler, type RecordingType } from '@edu-ai/core/lib/recordingSender';
 import { createAutoGain } from '@edu-ai/core/lib/autoGain';
 import type { Socket } from '@edu-ai/core/socket';
 import type { StepId } from '@edu-ai/core/types/book';
@@ -22,6 +22,13 @@ import type { StepId } from '@edu-ai/core/types/book';
 // the mic raw, with no gain control, and questions came near silence (about
 // -54 dBFS on average); the web's browser levels its own. The speech is found
 // on the raw level (against the room's noise).
+
+// How the phone records (core's RecordingType; the user, 2026-12-01): 'record', record then send — recording from the
+// mic's tap until Send (the question goes) or Discard (dropped), in 5s chunks, nothing ended by a pause; the web is
+// 'live'. The loudness detection below (finding each question by itself) is kept, off, for 'live' later.
+export const RECORDING_TYPE: RecordingType = 'record';
+// The record type's safety cap: sent as on Send after 2 minutes.
+const MAX_RECORD_FRAMES = 1200;
 
 const SAMPLE_RATE = 24000;
 const FRAME_MS = 100;
@@ -67,6 +74,11 @@ type Callbacks = {
   onSpeechStart: () => void;
   // `sent`: a question went (else it was a blip, called off).
   onSpeechEnd: (sent: boolean) => void;
+  // The mic turned itself off (the record type's cap reached, its question sent).
+  onStopped: () => void;
+  // The record type: the recorder's real sound has started (its first frames can be silence while it starts up, and
+  // a question spoken before then was lost, 2026-12-01): the recording starts here, and the bar says to speak.
+  onReady: () => void;
 };
 
 // DIAGNOSTIC (development only, the Metro log): what the recorder really
@@ -98,10 +110,21 @@ const dbfsOf = (samples: Float32Array) => {
 export function createCompanionMic(socket: Socket, callbacks: Callbacks): CompanionMic {
   let recorder: AudioRecorder | undefined;
   let on = false;
+  // Off; a question being spoken is sent (`discard`: dropped).
+  const stop = async (discard?: boolean) => {
+    if (!on || !recorder) return;
+    on = false;
+    endSpeech(discard);
+    sender.reset();
+    await recorder.stop();
+    recorder.clearOnAudioReady();
+  };
   // The loudness test's start includes its first frames: the preroll is
   // them and the 100ms before.
+  const record = RECORDING_TYPE === 'record';
   const sender = createRecordingSender(socket, {
     prerollFrames: PREROLL_FRAMES + START_FRAMES,
+    recordingType: RECORDING_TYPE,
     playingStepId: callbacks.playingStepId,
   });
   const autoGain = createAutoGain();
@@ -138,8 +161,10 @@ export function createCompanionMic(socket: Socket, callbacks: Callbacks): Compan
   const endSpeech = (discard = false) => {
     if (!speaking) return;
     speaking = false;
-    const real = spokenFrames >= MIN_SPEECH_FRAMES && !discard;
+    // (The record type: sent on Send whatever its length, dropped on Discard.)
+    const real = (record || spokenFrames >= MIN_SPEECH_FRAMES) && !discard;
     if (real) sender.speechEnded();
+    else if (record) sender.discard();
     else sender.misfire();
     if (__DEV__ && utterance) {
       const u = utterance;
@@ -157,13 +182,30 @@ export function createCompanionMic(socket: Socket, callbacks: Callbacks): Compan
   // One 100ms frame: is it speech, and what follows.
   const frame = (samples: Float32Array) => {
     const dbfs = dbfsOf(samples);
-    history.push(dbfs);
+    // (The recorder's start-up silence isn't the room's noise.)
+    if (dbfs > MIN_DBFS) history.push(dbfs);
     if (history.length > NOISE_FRAMES) history.shift();
-    const noise = Math.min(...history);
+    const noise = history.length ? Math.min(...history) : MIN_DBFS;
     if (callbacks.companionSpeaking()) companionAt = Date.now();
     const echo = Date.now() - companionAt < ECHO_TAIL_MS;
 
     if (__DEV__ && speaking && utterance) measure(utterance, samples);
+    // The record type: all of it goes, from the recorder's first real sound to Send (loudness only for the gain and
+    // the chunks' speech marks); the start-up's digital silence before it, not.
+    if (record) {
+      if (!speaking) {
+        if (dbfs <= MIN_DBFS) return;
+        startSpeech();
+        callbacks.onReady();
+      }
+      spokenFrames += 1;
+      const loud = dbfs > noise + START_OVER_NOISE;
+      const levelled = autoGain.apply(samples, loud);
+      if (__DEV__ && utterance) measure(utterance.sent, levelled);
+      sender.frame(levelled, loud ? 1 : 0);
+      if (spokenFrames >= MAX_RECORD_FRAMES) void stop(false).then(callbacks.onStopped);
+      return;
+    }
     if (!speaking) {
       const loud = !echo && history.length >= 3 && dbfs > noise + START_OVER_NOISE;
       sender.frame(autoGain.apply(samples, loud), loud ? 1 : 0);
@@ -235,16 +277,10 @@ export function createCompanionMic(socket: Socket, callbacks: Callbacks): Compan
         return 'failed';
       }
       on = true;
+      // (The record type starts recording with the recorder's first real sound, see `frame`.)
       return 'granted';
     },
-    stop: async discard => {
-      if (!on || !recorder) return;
-      on = false;
-      endSpeech(discard);
-      sender.reset();
-      await recorder.stop();
-      recorder.clearOnAudioReady();
-    },
+    stop: (discard?: boolean) => stop(discard),
     isOn: () => on,
   };
 }

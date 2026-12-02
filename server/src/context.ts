@@ -32,7 +32,7 @@ export const createContext = (depends: {  }, fetch: Fetch, cacheRepo: Context.Ca
             return Promise.resolve(value);
         },
         ENV: ENV_TARGET as 'PROD',
-        fetch: createServiceFetch(),
+        fetch,//: createServiceFetch(),
         decrypt,
         encrypt,
         // getConfig: async (scope: Scope) => {

@@ -12,6 +12,7 @@ import { LocalDate } from '../../types.js';
 import { ListUserKnowledgeAssessments } from '../list-by-user/index.js';
 import { Def, serviceName } from './def.js';
 import { GetBook } from "../../books/index.js";
+import { notEmpty } from "../../functions/not-empty.js";
 
 export const createService = (
     context: {
@@ -56,11 +57,11 @@ export const createService = (
             })
         )
 
-
         const bySubject = groupBy(learnedUnique, it => {
             const knowldge = knowledges.find(k => k.uid == it.knowledgeUid)
             const kItem = knowldge?.items.find(i => i.uid == it.knowledgeItemUid)
-            return kItem?.subjectKey!
+            const topic = knowldge?.topics.find(t => t.id == kItem?.topicId)
+            return topic?.subjectKey!
         })
         // const byTopics = groupBy(learnedUnique, it => {
         //     const knowldge = knowledges.find(k => k.uid == it.knowledgeUid)
@@ -149,32 +150,36 @@ export const createService = (
             const book = (await depends.getBook({uid: last.knowledgeUid}, scope)).data.item
             const knowldge = knowledges.find(k => k.uid == last.knowledgeUid)
             const kItem = knowldge?.items.find(i => i.uid == last.knowledgeItemUid)
-            if(kItem?.pageIndexes && kItem?.pageIndexes?.length > 0) {
+            if(kItem?.pageReferences && kItem?.pageReferences?.length > 0) {
 
                 _continue = {
                     resourceUid: last.knowledgeUid,
                     resourceTitle: book.title ?? '',
                     at: last.createdAt!,
-                    pageIndex: kItem?.pageIndexes.sort()[kItem?.pageIndexes.length - 1]
+                    pageIndex: kItem?.pageReferences.sort((a, b) => a.pageIndex < b.pageIndex? -1 : 1)[kItem?.pageReferences.length - 1].pageIndex
                 }
             }
         }
+
         
         return {
             learned: learnedUnique.length,
-            subjects: Object.keys(bySubject).map(k => {
+            subjects: Object.keys(bySubject)
+                .filter(notEmpty) // remove assessment of deleted knwoeldges
+                .filter(k => k != "undefined") // remove assessment of deleted knwoeldges
+                .map(k => {
 
-                const topicIds = new Set(bySubject[k].map(it => {
-                    const knowldge = knowledges.find(k => k.uid == it.knowledgeUid)
-                    const kItem = knowldge?.items.find(i => i.uid == it.knowledgeItemUid)
-                    return kItem?.topicId!
-                }))
+                    const topicIds = new Set(bySubject[k].map(it => {
+                        const knowldge = knowledges.find(k => k.uid == it.knowledgeUid)
+                        const kItem = knowldge?.items.find(i => i.uid == it.knowledgeItemUid)
+                        return kItem?.topicId!
+                    }))
 
-                return {
-                    learned: bySubject[k].length,
-                    subjectKey: k,
-                    topics: topicIds.size
-                }
+                    return {
+                        learned: bySubject[k].length,
+                        subjectKey: k,
+                        topics: topicIds.size
+                    }
             }),
             
             resources: knowledges.map(k => ({

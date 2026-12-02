@@ -7,7 +7,7 @@ export const serviceName = 'listPractices';
 export type Def = {
     Params: {
         userUid: string;
-        query?: ListQueryParams<ListPracticeSessionsFilter, 'createdAt'>;
+        query?: ListQueryParams<ListPracticesFilter, 'createdAt'>;
     };
     Data: {
         items: PracticeM<any>[];
@@ -17,12 +17,12 @@ export type Def = {
 };
 
 
-type ListPracticeSessionsFilter = {
-        kind?: PracticeKind;
+
+    type ListPracticesFilter = {
+        kind?: PracticeKind
         status?: PracticeStatus[];
         subjectKey?: string;
-        topicUid?: string;
-        resourceUid?: string;
+        bookUid?: string;
         targetUid?: string;
+        topicUids?: string[];
     };
-    

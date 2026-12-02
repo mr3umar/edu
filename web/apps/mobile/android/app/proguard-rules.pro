@@ -11,4 +11,8 @@
 -keep class com.swmansion.reanimated.** { *; }
 -keep class com.facebook.react.turbomodule.** { *; }
 
+# expo-gl: its C++ calls GLContext.flush() by name (JNI); R8 renamed or dropped it and the 3D map crashed on its
+# first frame in release builds. (Also in app.json, expo-build-properties' extraProguardRules, for prebuild.)
+-keep class expo.modules.gl.** { *; }
+
 # Add any project specific keep options here:

@@ -9,6 +9,7 @@ import type { KnowledgeItem } from '../api/knowledgeItem';
 import type { AppLang } from '../lang';
 import { setCompanionResting, setCompanionThinking } from '../lib/companionRest';
 import { answerOf, emptyDraft, isComplete, type QuizDraft } from '../lib/quizDraft';
+import { useViewContext } from '../lib/viewContext';
 import { practiceErrorText } from './usePracticeStart';
 
 // A practice session on screen (docs/practice.md), for every platform: it
@@ -37,7 +38,7 @@ const firstQuestion = (questions: QuizQuestion[]) => questions.findIndex(questio
 // lists stop offering it to carry on.
 function settle(session: PracticeSession, ended: boolean) {
   if (!ended || session.status === 'finished' || session.status === 'abandoned') return;
-  finishPractice(session.uid).then(
+  finishPractice(session.uid, session.kind).then(
     () => practicesChanged(),
     (err: unknown) => console.warn('[practice] finish (settling) failed', err),
   );
@@ -61,8 +62,14 @@ export function usePracticeSession(uid: string, lang: AppLang) {
   const [attempt, setAttempt] = useState(0);
   // Opened already ended (from a list): its summary to look back at.
   const [endedBefore, setEndedBefore] = useState(false);
+  // Still showing (an answer arriving after it's gone is dropped). Set again
+  // on each mount: React's development double mount ran the cleanup once,
+  // leaving it false for good (every answer dropped: a rated card stuck).
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
 
   // Where a session's state puts the screen.
   const show = useCallback((details: Pick<PracticeDetails, 'session'> & Partial<PracticeDetails>) => {
@@ -131,6 +138,15 @@ export function usePracticeSession(uid: string, lang: AppLang) {
   const question = phase === 'question' ? questions[index] : undefined;
   const answered = !!question && questionDone(question);
 
+  // What the learner's looking at, sent with what they ask the companion
+  // (lib/viewContext): a question once answered (until the next shows); a
+  // card once turned, else the one just rated (until the next is turned).
+  const [lastRated, setLastRated] = useState<string>();
+  useViewContext({
+    quizQuestionUid: answered ? question?.uid : undefined,
+    flashcardUid: card && turned ? card.uid : lastRated,
+  });
+
   // Resting while the learner works it out alone; awake otherwise, and when
   // the screen goes.
   const resting = (phase === 'card' && !turned) || (phase === 'question' && !answered);
@@ -174,11 +190,15 @@ export function usePracticeSession(uid: string, lang: AppLang) {
   // there is meanwhile).
   const complete = () => {
     setPhase('done');
-    finishPractice(uid).then(
+    if (!session) return;
+    finishAndLoad(session.kind).then(
       ended => { if (alive.current) setSession(ended); },
       (err: unknown) => console.warn('[practice] finish failed', err),
     );
   };
+
+  // Ends it: the server answers with the session, finished.
+  const finishAndLoad = (kind: PracticeSession['kind']): Promise<PracticeSession> => finishPractice(uid, kind);
 
   // --- Cards ------------------------------------------------------------------------
 
@@ -192,13 +212,21 @@ export function usePracticeSession(uid: string, lang: AppLang) {
   const rate = (rating: FlashcardRating) => card && run('rate', async () => {
     const { session: next, repeat } = await rateFlashcard(card.uid, rating);
     if (!alive.current) return;
+    setLastRated(card.uid);
     setSession(next);
     const fromServer = cardsOf(next);
-    const list = fromServer.length
-      ? fromServer
-      : [...cards.map(c => (c.uid === card.uid ? { ...c, rating } : c)), ...(repeat ? [repeat] : [])];
+    // The card just rated counts as rated whatever the session sent back
+    // (it may not have it yet), and a repeat it gave is in the list.
+    const base = fromServer.length ? fromServer : cards;
+    const withRepeat = repeat && !base.some(c => c.uid === repeat.uid) ? [...base, repeat] : base;
+    const list = withRepeat.map(c => (c.uid === card.uid && !c.rating ? { ...c, rating } : c));
     setCards(list);
-    const at = list.findIndex((c, i) => i > index && !c.rating);
+    // The next one not yet rated: after this card where it now is in the
+    // list (its order may have moved with a repeat), else any left before it
+    // (never this one again: it was stuck showing it).
+    const pos = list.findIndex(c => c.uid === card.uid);
+    let at = list.findIndex((c, i) => i > pos && !c.rating && c.uid !== card.uid);
+    if (at < 0) at = list.findIndex(c => !c.rating && c.uid !== card.uid);
     if (at < 0) complete();
     else {
       setIndex(at);
@@ -269,8 +297,8 @@ export function usePracticeSession(uid: string, lang: AppLang) {
   // --- Ending ---------------------------------------------------------------------------
 
   // Ended early: what's left stays unanswered; the summary.
-  const finish = () => run('finish', async () => {
-    const ended = await finishPractice(uid);
+  const finish = () => session && run('finish', async () => {
+    const ended = await finishAndLoad(session.kind);
     if (!alive.current) return;
     setSession(ended);
     setPhase('done');

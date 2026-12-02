@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "services/*"
   ],
   "scripts": {
     "dev": "npm run dev -w @edu-ai/web",
@@ -13,12 +14,16 @@
     "preview": "npm run preview -w @edu-ai/web",
     "certs": "npm run certs -w @edu-ai/web",
     "typecheck:core": "tsc -p packages/core",
-    "mobile": "npm run start -w @edu-ai/mobile"
+    "mobile": "npm run start -w @edu-ai/mobile",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "expo": "~58.0.19",
     "expo-build-properties": "~58.0.11",
     "react": "19.3.0",
     "react-native": "0.88.0"
+  },
+  "devDependencies": {
+    "patch-package": "^8.0.0"
   }
 }

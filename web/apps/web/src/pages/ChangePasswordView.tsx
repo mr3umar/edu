@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
-import { Button } from '../components/ui/button';
-import { Field, inputClass } from '../components/ui/field';
+import { Button } from '../components/h/Button';
+import { Field, fieldClass as inputClass } from '../components/h/Field';
 import { cn } from '../lib/utils';
 import { useChangePassword } from '@edu-ai/core/hooks/useChangePassword';
 import { PROFILE_WORDS } from '@edu-ai/core/lib/profileWords';
@@ -30,26 +30,26 @@ export default function ChangePasswordView() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
-      <PageHeader title={t.title} onBack={() => navigate('/profile')} />
+      <PageHeader title={t.title} onBack={() => navigate('/')} />
 
-      <main className="mx-auto w-full max-w-[440px] flex-1 px-6 py-10">
+      <main className="mx-auto w-full max-w-[440px] flex-1 px-6 pb-16 pt-2">
         {done ? (
           <div className="flex flex-col items-center gap-4 rounded-lg bg-surface p-7 text-center shadow-card">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success-bg text-success">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-live-tint text-live-ink">
               <CheckCircle2 className="h-6 w-6" strokeWidth={2} />
             </div>
             <div>
               <p className="text-[16px] font-semibold text-text">{t.doneTitle}</p>
               <p className="mt-1.5 text-[13.5px] text-text-muted">{t.doneSubtitle}</p>
             </div>
-            <Button onClick={() => navigate('/profile')} className="w-full">
+            <Button onClick={() => navigate('/')} className="w-full">
               {t.backToProfile}
             </Button>
           </div>
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="flex flex-col gap-4 rounded-lg bg-surface p-7 shadow-card"
+            className="flex flex-col gap-4 rounded-2xl bg-surface p-5 sm:p-6"
           >
             <Field label={t.currentPassword}>
               <input
@@ -93,14 +93,13 @@ export default function ChangePasswordView() {
                 required
               />
               {confirmPassword.length > 0 && confirmPassword !== newPassword && (
-                <p className="text-xs text-danger">{t.passwordMismatch}</p>
+                <p className="text-xs text-danger-ink">{t.passwordMismatch}</p>
               )}
             </Field>
 
-            {error && <p className="text-[13px] text-danger">{error}</p>}
+            {error && <p className="text-[13px] text-danger-ink">{error}</p>}
 
-            <Button type="submit" disabled={loading || !canSubmit} className="mt-1 w-full">
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+            <Button type="submit" disabled={!canSubmit} loading={loading} className="mt-1 w-full">
               {t.save}
             </Button>
           </form>

@@ -7,7 +7,7 @@ import type { AiAgentStatus } from '@edu-ai/core/types/book';
 import tokens from '@edu-ai/tokens/tokens.json';
 import { AI_ICON_PAGE_HTML } from './aiIconPage.generated';
 import { AiIconStatic } from './AiIconStatic';
-import { useAppScheme } from '../../lib/theme';
+import { useAppScheme, useSailorTheme } from '../../lib/theme';
 
 const WebView: ComponentType<WebViewProps & { ref?: React.Ref<WebViewType> }> | undefined = TurboModuleRegistry.get('RNCWebViewModule')
   ? // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -44,7 +44,8 @@ export function AiIcon({
   status: AiAgentStatus | 'offline';
   control?: IconControl;
   alone?: boolean;
-  // Alone at another size than the corner's (home's banner: 56).
+  // Another size than the corner's or the bar's: alone, home's banner (56);
+  // in the panel, the icons above it (52, 40 while searching).
   size?: number;
   levels?: () => { mic: number; tutor: number };
 }) {
@@ -59,7 +60,9 @@ export function AiIcon({
   const [ready, setReady] = useState(false);
   const size = asked ?? (alone ? tokens.ai.iconSize.collapsed : tokens.ai.iconSize.bar);
   const room = alone ? ROOM_ALONE : ROOM;
-  const icon = JSON.stringify({ status, control, rtl: I18nManager.isRTL, theme: scheme, alone, size: alone ? asked : undefined, resting });
+  // (the kids' theme: the companion the sun by day, the moon by night: the web's, drawn by the page)
+  const sailor = useSailorTheme();
+  const icon = JSON.stringify({ status, control, rtl: I18nManager.isRTL, theme: scheme, sailor, alone, size: asked, resting });
 
   useEffect(() => {
     if (ready) view.current?.injectJavaScript(`window.setIcon && window.setIcon(${icon}); true;`);

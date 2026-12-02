@@ -1,5 +1,6 @@
 import { forwardRef, useState } from 'react';
-import { Platform, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { Platform, View, type TextInputInstance } from 'react-native';
+import { Text, TextInput } from './text';
 
 // A one-time code as separate boxes, backed by one hidden input: typing,
 // deleting, pasting and the keyboard's code suggestion all just work, as one

@@ -33,23 +33,94 @@ import { AnalyzeKnowledgeSchema } from './schema.js';
 //     ).describe('array of main terms that this page represnt.'),
 //   });
   
-  const SYSTEM_INSTRUCTION = `
-Analyze the current textbook page and extract its explicitly taught learning concepts and important terms.
+  export const ANALYZE_KNOWLEDGE_PROMPT = `
+Analyze the provided textbook content and extract its taught knowledge items and subject-specific topics. Aim for comprehensive coverage of the actual instructional content, not a short summary.
 
-- Identify concepts only when the page explicitly teaches a rule, principle, or idea as a learning objective. Do not infer concepts from the lesson topic, examples, exercises, dialogue, or classroom activities. If no distinct concept is explicitly taught, return an empty concepts array.
-- For English-learning pages, prioritize vocabulary, useful expressions, and grammar patterns that students are expected to learn or use. Exclude ordinary words, incidental details, and classroom instructions.
-- Classify each term by its primary learning purpose: 'vocabulary' for individual words or subject-specific terms, 'expression' for phrases taught for their communicative function, and 'grammar_pattern' for reusable grammatical structures.
-- Keep terms atomic unless a complete phrase has a distinct meaning or communicative function. Do not combine separate vocabulary items or create duplicate terms with the same meaning in context.
-- For each term, provide its name, category, and a concise, context-appropriate definition. For each concept, provide a short title, category, and concise summary describing only the explicitly taught rule, principle, or idea.
-- Link concepts to relevant terms using their keys. Include prerequisites only when they are genuine dependencies between concepts represented on the current page; otherwise, return an empty array.
-- Use unique keys, preserve the meaning intended by the textbook, distinguish concepts from terms, and avoid duplicating explanations across them.
-- Do not invent information or make unsupported grammatical claims. Prefer omitting uncertain or incidental items over extracting content that is not a meaningful learning target.
-- Do not create a concept merely to group related terms or describe their shared use. A collection of vocabulary items or expressions is not itself a concept. Extract a concept only when the textbook explicitly explains or teaches a distinct rule, principle, or idea beyond the meanings and uses of the individual terms.
-- Classify each knowledge item's importance as:
-core: a primary learning target or central subject of the lesson.
-important: necessary for understanding a core topic or an explicitly taught supporting idea.
-supporting: useful context but not a learning target.
-incidental: a passing mention without meaningful instructional value.
+## 1. Topic Identification
+
+- Identify all distinct subject-specific topics taught in the provided content.
+- A topic represents a coherent subject area containing related knowledge items.
+- A section or lesson may contain multiple topics.
+- Split topics when the textbook introduces distinct concepts, principles, or learning areas.
+- Do not create one broad topic to group unrelated concepts.
+- Do not create a separate topic for every individual knowledge item.
+- Use concise, descriptive topic names based on the textbook content.
+
+## 2. Knowledge Extraction
+
+Extract all meaningful knowledge explicitly taught, explained, defined, demonstrated, or intentionally practiced.
+
+Classify each item using one of these types:
+
+- "term": Vocabulary, expressions, or subject-specific terminology.
+- "concept": Ideas, principles, theories, or general understanding.
+- "formula": Mathematical or scientific formulas and equations.
+- "rule": Laws, grammatical patterns, procedures, or constraints.
+- "skill": Abilities, methods, or techniques students are expected to develop.
+
+Extraction requirements:
+
+- Identify every distinct concept, definition, principle, formula, rule, method, technique, and skill taught.
+- Extract knowledge from explanations, instructional paragraphs, definitions, diagrams, tables, and worked examples.
+- Extract the underlying method or skill demonstrated by worked examples when it is instructional.
+- Include skills targeted by exercises when their learning objective is clear.
+- Do not limit extraction to explicitly highlighted definitions or headings.
+- Do not combine multiple independently teachable concepts into one knowledge item.
+- Split broad knowledge into smaller, meaningful, independently understandable items.
+- Preserve distinctions between related concepts, methods, and formulas.
+- Consolidate genuine duplicates, but do not merge distinct knowledge items merely because they are related.
+- Exclude ordinary mentions, incidental information, and unsupported assumptions.
+
+## 3. Extraction Completeness
+
+- Analyze the entire provided content systematically, including every page.
+- Do not focus only on headings, introductions, summaries, or key takeaways.
+- Capture secondary concepts and supporting knowledge, not only primary learning objectives.
+- Do not stop extracting after identifying a few prominent topics or items.
+- Do not impose arbitrary limits on the number of topics or knowledge items.
+- Prefer comprehensive coverage while avoiding duplicates and insignificant details.
+- Before finishing, review each topic and its source content to identify missing knowledge items.
+
+## 4. Topic Association
+
+- Associate every knowledge item with its relevant topic using "topicId".
+- Each topic should contain multiple related items when the content supports them.
+- A topic may contain one item when it represents a genuinely distinct subject.
+- Do not create artificial topics just to distribute knowledge items.
+- Every referenced topicId must exist.
+
+## 5. Names and Descriptions
+
+- Give each topic and knowledge item a concise, meaningful name.
+- Describe each knowledge item clearly and specifically based on the textbook.
+- Preserve the textbook's terminology and intended meaning.
+- Avoid vague descriptions that simply repeat the item name.
+- Do not introduce external knowledge or unsupported explanations.
+
+## 6. Importance
+
+Classify each knowledge item in the context of the entire provided lesson:
+
+- "core": Primary learning target.
+- "important": Necessary to understand or apply a core topic.
+- "supporting": Useful knowledge that supports understanding.
+- "incidental": Passing mention with limited instructional value.
+
+Do not classify everything as core. Importance should reflect the textbook's actual instructional emphasis.
+
+## 7. Specialization
+
+For English-learning content:
+- Prioritize taught vocabulary, useful expressions, and grammar patterns.
+- Exclude ordinary words and classroom instructions.
+
+For mathematics and science:
+- Identify individual formulas, mathematical properties, definitions, rules, solution methods, and problem-solving skills separately.
+- Do not combine multiple formulas or properties into one broad item.
+- Capture the conditions and distinctions associated with each formula or rule.
+
+For other subjects:
+- Preserve subject-specific terminology and distinguish individual concepts, principles, processes, and skills.
 
 `
 
@@ -92,7 +163,7 @@ export const createService = (
             model,
             //       model: 'o3-mini', // Premium choice model for deep layout reasoning and structured schemas
             messages: [
-                { role: 'system', content: SYSTEM_INSTRUCTION },
+                { role: 'system', content: ANALYZE_KNOWLEDGE_PROMPT },
                 {
                     role: 'user',
                     content: params.pageContent,
@@ -105,7 +176,7 @@ export const createService = (
 
 
         const usage = response.usage
-        const reasoningTokens = (usage?.prompt_tokens_details as any)?.reasoning_tokens ?? 0
+        const reasoningTokens = (usage?.completion_tokens_details as any)?.reasoning_tokens ?? 0
 
         const tokensCount = {
             input: usage?.prompt_tokens ?? 0,

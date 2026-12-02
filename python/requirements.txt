@@ -1,0 +1,15 @@
+fastapi
+pydantic
+uvicorn
+pymupdf==1.28.2
+pytesseract
+Pillow
+py3langid
+ftfy
+qalam
+# /extract-pdf with model "markitdown" (Microsoft MarkItDown, PDF support).
+markitdown[pdf]
+
+# Large, rarely changing packages (PaddleOCR, torch, transformers,
+# diacritization model backends).
+-r requirements-stable.txt

@@ -3,7 +3,9 @@ import { setViewedStepId } from '../api/books';
 import { resetConversation, switchConversation } from '../api/conversation';
 import { onThinkingStarted } from '../lib/aiThinking';
 import { liveAnswerAsked } from '../lib/conversationEvents';
-import type { HistoryStep } from '../lib/conversationEntries';
+import { stepWithBoard, type HistoryStep } from '../lib/conversationEntries';
+import { visualLeft } from '../lib/boardVisuals';
+import type { BoardEffect } from '../types/book';
 import type { BoardData } from '../types/book';
 
 // The companion's panel, what it shows and how that moves, for every
@@ -17,19 +19,19 @@ import type { BoardData } from '../types/book';
 // The tabs each keep where they were: the board its step (none: live), the
 // conversations the list or the conversation.
 
-export type PanelTab = 'board' | 'chats' | 'knowledge';
+// 'search': the search tab. 'notes': the notes tab (coming soon: its words
+// only, lib/notesWords).
+export type PanelTab = 'board' | 'chats' | 'knowledge' | 'search' | 'notes';
 export type ConversationTab = 'chat' | 'files';
-export type PanelView = 'live' | 'list' | 'conversation' | 'step' | 'knowledge';
+export type PanelView = 'live' | 'list' | 'conversation' | 'step' | 'knowledge' | 'search' | 'notes';
 
 export type PanelFlowInput = {
   // The live answer: its board (`boardWrites` counts every write, the same
-  // board again too), whether it's up, whether it's an earlier step's (the
-  // one heard has none), and the options it ends on (`optionsKey` tells one
+  // board again too), whether it's up, and the options it ends on (`optionsKey` tells one
   // set from the next: the web's message count).
   boardContent: BoardData | undefined;
   boardWrites: number;
   isBoardOpen: boolean;
-  boardStale: boolean;
   optionsShown: boolean;
   optionsKey: number;
   // Something else live shows (captions while muted, the companion's tasks).
@@ -47,10 +49,32 @@ export type PanelFlowInput = {
   // Reader with the companion): a tab's icon only switches, Back goes back
   // within it only, and nothing hides it. Unpinned, it hides.
   pinnedOpen?: boolean;
+  // Options go in the companion's bubble over its icon (the platform's
+  // choice, see lib/useCompanionBubble), not the board's place: they leave
+  // the board as it is and don't open the area.
+  optionsInBubble?: boolean;
+  // A text-only line is the answer's last message: always in the companion's bubble (it has no place in the board's
+  // slot), on any tab but the open conversation's chat, which shows it in the answer (2026-12-01).
+  textShown?: boolean;
+  // A caption to show (captions on, a line being heard), not counted in
+  // `showMain`, for the platform that puts captions in the companion's
+  // bubble (`captionsInBubble`): there unless the live board is up and
+  // showing (the board tab, open), under the board then. Only with a board
+  // up does a caption open the area. Without `captionsInBubble`, always in
+  // the area, as `showMain`.
+  captionUp?: boolean;
+  captionsInBubble?: boolean;
+  // Whether a conversation is open (the platform's current one): without
+  // one, the conversations' tab opens on their list, not an empty chat.
+  // Undefined: as it was left.
+  hasConversation?: boolean;
 };
 
 export function usePanelFlow(input: PanelFlowInput) {
-  const { boardContent, boardWrites, isBoardOpen, boardStale, optionsShown, optionsKey, showMain, chatSteps, openBookUid, openPageIndex } = input;
+  const { boardContent, boardWrites, isBoardOpen, optionsShown, optionsKey, chatSteps, openBookUid, openPageIndex } = input;
+  // A caption counts as live in the area only where it can go there.
+  const captionUp = !!input.captionUp;
+  const showMain = input.showMain || (captionUp && (!input.captionsInBubble || isBoardOpen));
   const pinned = !!input.pinnedOpen;
   const resetTutor = useRef(input.resetTutor);
   resetTutor.current = input.resetTutor;
@@ -67,21 +91,74 @@ export function usePanelFlow(input: PanelFlowInput) {
     lastBoard.current = { content: boardContent, writes: boardWrites };
     if (boardContent) supersededOptions.current = optionsKey;
   }
-  const optionsInSlot = optionsShown && supersededOptions.current !== optionsKey;
+  const optionsUp = optionsShown && supersededOptions.current !== optionsKey;
+  const optionsInSlot = optionsUp && !input.optionsInBubble;
+  // The same options, in the bubble instead.
+  const optionsInBubble = optionsUp && !!input.optionsInBubble;
   // The board's place in use: by the board, or by options.
   const slotOpen = isBoardOpen || optionsInSlot;
   const visibleCount = Number(slotOpen) + Number(showMain);
 
   const [isMinimized, setIsMinimized] = useState(visibleCount === 0);
-  const [panelTab, setPanelTab] = useState<PanelTab>('board');
-  const [chatsView, setChatsView] = useState<'list' | 'conversation'>('conversation');
+  // The first tab to start with: the conversations (the reader's knowledge
+  // is a sheet of its own now, not a tab: lib/knowledgeCard). An answer
+  // still brings up the board.
+  const [panelTab, setPanelTab] = useState<PanelTab>('chats');
+  // The conversations' tab: a conversation, or their list. With none started
+  // yet (a fresh session), the list (not an empty chat); once one starts
+  // (the first message, or one picked), it.
+  const [chatsView, setChatsView] = useState<'list' | 'conversation'>(() => (input.hasConversation === false ? 'list' : 'conversation'));
+  const hadConversation = useRef(input.hasConversation);
+  useEffect(() => {
+    if (input.hasConversation && hadConversation.current === false) {
+      setChatsView('conversation');
+      // Loaded afresh (it's this new one).
+      setHistoryLoadKey(key => key + 1);
+    }
+    hadConversation.current = input.hasConversation;
+  }, [input.hasConversation]);
   const [conversationTab, setConversationTab] = useState<ConversationTab>('chat');
   // The step showing in the board tab: one picked from the chat, or none
   // for the live one (what the companion is explaining now).
-  const [boardStep, setBoardStep] = useState<HistoryStep>();
+  const [boardStep, setBoardStepNow] = useState<HistoryStep>();
+  // The board kept up for a step without one, by its key: the one showing
+  // when Previous / Next (or playing on) went to it (see boardOwner).
+  const keptOwner = useRef(new Map<string, HistoryStep>());
+  // And what was done to it by then (its own step's lines, and those of the
+  // steps without a board it was kept up for since), by the same key.
+  const keptEffects = useRef(new Map<string, BoardEffect[]>());
+  // Going to another step from the one shown (Previous / Next, playing on):
+  // one without a board shows the last board before it in the conversation
+  // (2026-11-01, the user's call; not the one showing, which going back
+  // was a later step's), as everything since left it: its own step's lines'
+  // replacements and moves, then those of each step without a board between
+  // (not one that switched away).
+  const setBoardStep = (next: HistoryStep | undefined) => {
+    if (next) {
+      keptOwner.current.delete(next.key);
+      keptEffects.current.delete(next.key);
+      if (!next.board) {
+        let at = chatSteps.findIndex(step => step.key === next.key);
+        if (at < 0 && next.stepId) at = chatSteps.findIndex(step => step.stepId === next.stepId);
+        const effects: BoardEffect[][] = [];
+        for (let i = at - 1; i >= 0; i--) {
+          const earlier = chatSteps[i];
+          if (earlier.board) {
+            keptOwner.current.set(next.key, earlier);
+            keptEffects.current.set(next.key, [...visualLeft(earlier.lineVisuals), ...effects.reverse().flat()]);
+            break;
+          }
+          effects.push(visualLeft(earlier.lineVisuals));
+        }
+      }
+    }
+    setBoardStepNow(next);
+  };
   const view: PanelView =
     panelTab === 'chats' ? chatsView
     : panelTab === 'knowledge' ? 'knowledge'
+    : panelTab === 'search' ? 'search'
+    : panelTab === 'notes' ? 'notes'
     : boardStep ? 'step' : 'live';
   // The step showing follows the chat's copy of it: a step opened while it
   // was streaming in is replaced by the saved one once the chat has it (by
@@ -90,13 +167,29 @@ export function usePanelFlow(input: PanelFlowInput) {
     if (!boardStep) return;
     const current = chatSteps.find(step => step.key === boardStep.key)
       ?? (boardStep.stepId ? chatSteps.find(step => step.stepId === boardStep.stepId) : undefined);
-    if (current && current !== boardStep) setBoardStep(current);
+    if (current && current !== boardStep) {
+      const kept = keptOwner.current.get(boardStep.key);
+      if (kept) keptOwner.current.set(current.key, kept);
+      const effects = keptEffects.current.get(boardStep.key);
+      if (effects) keptEffects.current.set(current.key, effects);
+      setBoardStepNow(current);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatSteps]);
   // Bumped each time the chat / files / list opens, so it loads afresh.
   const [historyLoadKey, setHistoryLoadKey] = useState(0);
   const [filesLoadKey, setFilesLoadKey] = useState(0);
   const [listLoadKey, setListLoadKey] = useState(0);
+  // Whatever the conversations' tab shows, showing, has loaded at least once
+  // (however it came to show it: a tab, the start, a conversation starting),
+  // never left waiting on a load that wasn't asked for. Beside the page
+  // (pinned) it shows from the start, though never un-minimized: its first
+  // load asked then too (it waited for a tab switch, 2026-11-21).
+  useEffect(() => {
+    if (panelTab !== 'chats' || (isMinimized && !pinned)) return;
+    if (chatsView === 'conversation' && historyLoadKey === 0) setHistoryLoadKey(1);
+    if (chatsView === 'list' && listLoadKey === 0) setListLoadKey(1);
+  }, [panelTab, isMinimized, pinned, chatsView, historyLoadKey, listLoadKey]);
 
   const selectConversationTab = (next: ConversationTab) => {
     if (next === 'files' && conversationTab !== 'files') setFilesLoadKey(key => key + 1);
@@ -147,14 +240,26 @@ export function usePanelFlow(input: PanelFlowInput) {
     setStepFromChat(false);
     if (next === panelTab) {
       if (pinned) return;
+      // Opening on the conversations with none open: their list (the tab
+      // already chosen, the area closed; as switching to it does, below).
+      if (!areaOpen && next === 'chats' && input.hasConversation === false && chatsView !== 'list') {
+        setChatsView('list');
+        setListLoadKey(key => key + 1);
+      }
       setIsMinimized(areaOpen);
       if (!areaOpen && next === 'board') setBoardEmptyAsked(true);
       return;
     }
+    // No conversation open: the conversations' tab opens on their list.
+    const toList = next === 'chats' && input.hasConversation === false && chatsView !== 'list';
+    if (toList) {
+      setChatsView('list');
+      setListLoadKey(key => key + 1);
+    }
     // The chat loads the first time it's opened; after that it follows the
     // conversation, keeping its place.
-    if (next === 'chats' && chatsView === 'conversation' && historyLoadKey === 0) setHistoryLoadKey(1);
-    if (next === 'chats' && chatsView === 'list' && listLoadKey === 0) setListLoadKey(1);
+    if (next === 'chats' && !toList && chatsView === 'conversation' && historyLoadKey === 0) setHistoryLoadKey(1);
+    if (next === 'chats' && !toList && chatsView === 'list' && listLoadKey === 0) setListLoadKey(1);
     if (next === 'board') setBoardEmptyAsked(true);
     setPanelTab(next);
     setIsMinimized(false);
@@ -174,7 +279,9 @@ export function usePanelFlow(input: PanelFlowInput) {
   // A step picked from the chat opens in the board tab.
   const openHistoryStep = (step: HistoryStep) => {
     setStepFromChat(panelTab === 'chats' && chatsView === 'conversation');
-    setBoardStep(step);
+    keptOwner.current.delete(step.key);
+    keptEffects.current.delete(step.key);
+    setBoardStepNow(step);
     setPanelTab('board');
   };
   // A new board from the companion replaces a step being looked at in the
@@ -188,15 +295,22 @@ export function usePanelFlow(input: PanelFlowInput) {
   }, [boardContent]);
   // A new question: its answer shows in the board tab, from whichever tab
   // was open, once something of it comes (a board, options, captions).
+  // Except from the conversation's chat, open (the user, 2026-11-20): it
+  // stays there, following the answer as it plays; its board's maximize
+  // goes to the board, and the board tab's icon shows the board at work.
   const answerStarting = useRef(false);
+  // The conversation's chat on screen (set below, where it's worked out).
+  const chatShown = useRef(false);
   useEffect(() => onThinkingStarted(() => { answerStarting.current = true; }), []);
   useEffect(() => {
     if (visibleCount > 0) {
       setIsMinimized(false);
       if (answerStarting.current) {
         answerStarting.current = false;
-        setBoardStep(undefined);
-        setPanelTab('board');
+        if (!(chatShown.current)) {
+          setBoardStep(undefined);
+          setPanelTab('board');
+        }
       }
     }
   }, [visibleCount]);
@@ -244,27 +358,33 @@ export function usePanelFlow(input: PanelFlowInput) {
     else if (!pinned) setIsMinimized(true);
   };
 
-  // Leaving the reader on the knowledge tab goes to the board.
   const inReader = openBookUid !== undefined;
+  // The old knowledge tab (no longer offered: the reader's knowledge is a
+  // sheet) left for the conversations.
   useEffect(() => {
-    if (!inReader && panelTab === 'knowledge') setPanelTab('board');
-  }, [inReader, panelTab]);
+    if (panelTab === 'knowledge') setPanelTab('chats');
+  }, [panelTab]);
 
-  // The step whose board a picked step shows: its own, or if it has none,
-  // the last one before it in the conversation, as live keeps the last
-  // board up.
-  const boardOwner = (step: HistoryStep): HistoryStep | undefined => {
-    if (step.board) return step;
-    let i = chatSteps.findIndex(other => other.key === step.key);
-    if (i < 0 && step.stepId) i = chatSteps.findIndex(other => other.stepId === step.stepId);
-    for (i--; i >= 0; i--) {
-      if (chatSteps[i].board) return chatSteps[i];
-    }
-    return undefined;
+  // The step whose board a step in the step view shows: its own. One with
+  // none (2026-10-31, the user's rules): opened from the chat, no board;
+  // gone to from another step (Previous / Next, playing on), the board that
+  // was showing stays, as live keeps the last board. One whose lines switch
+  // to another step's board shows that instead (see stepBoardAt).
+  const boardOwner = (step: HistoryStep): HistoryStep | undefined => (step.board
+    ? step
+    : step.lineVisuals?.some(visual => visual?.stepId) ? undefined : keptOwner.current.get(step.key));
+  // What's been done to the board kept up for a step (see keptEffects): the
+  // drawing step's lines' and those of the steps after it it stood in for.
+  const boardEffects = (step: HistoryStep): BoardEffect[] => {
+    const owner = boardOwner(step);
+    if (!owner || owner === step) return [];
+    return keptEffects.current.get(step.key) ?? visualLeft(owner.lineVisuals);
   };
-  // A step open in the step view: messages say its step, the one whose board
-  // shows (an earlier step's, for one without a board; its own when there's
-  // none before it either).
+  // Another step of the conversation, by its step id (any answer's, its
+  // own answer's first): the one whose board a line switches to (its
+  // `showVisualOfStepId`, see lib/boardVisuals).
+  const stepById = (step: HistoryStep, stepId: string): HistoryStep | undefined => stepWithBoard(chatSteps, step, stepId);
+  // A step open in the step view: messages say its step.
   const viewedStep = view === 'step' && (pinned || !isMinimized) && boardStep ? boardOwner(boardStep) ?? boardStep : undefined;
   const viewedStepId = viewedStep?.stepId;
   useEffect(() => {
@@ -281,9 +401,6 @@ export function usePanelFlow(input: PanelFlowInput) {
   else if (view === 'live' || onBoardTab) stepSource.current = undefined;
   const shownStep = stepSource.current;
   const shownBoardOwner = shownStep ? boardOwner(shownStep) : undefined;
-  // The step heard (live) or shown has no board of its own, the board up
-  // being an earlier step's: dimmed, so it doesn't read as this step's.
-  const boardIsEarlier = shownStep ? !!shownBoardOwner && shownBoardOwner !== shownStep : boardStale;
 
   // The step's page, when the answer says which and it's not the one open
   // (another page, another book, or not reading): the platform offers to go
@@ -299,8 +416,8 @@ export function usePanelFlow(input: PanelFlowInput) {
     && (shownStep.bookUid !== openBookUid || shownStep.pageIndex !== openPageIndex);
 
   // Previous/Next (and the count, and playing on) go through all the
-  // conversation's steps, those without a board too (they show the board
-  // before them, dimmed, as live). A step that streamed in is found again by
+  // conversation's steps, those without a board too (the board showing
+  // stays up for them, see boardOwner). A step that streamed in is found again by
   // its step id once the saved one has replaced it.
   const stepIndex = shownStep
     ? (() => {
@@ -315,11 +432,25 @@ export function usePanelFlow(input: PanelFlowInput) {
   // are passed over).
   const nextStepWithAudio = stepIndex >= 0 ? chatSteps.slice(stepIndex + 1).find(step => step.audio?.length) : undefined;
 
+  // Where the caption shows: under the board while the live board is on
+  // screen (the user, 2026-11-20, kept over the bubble), else in the bubble
+  // (see `captionsInBubble`), else in the area's main part. Nowhere with the
+  // conversation open: its chat follows the line being said.
+  const conversationShown = view === 'conversation' && areaOpen;
+  chatShown.current = conversationShown && conversationTab === 'chat';
+  // The options' bubble: not with the conversation open (the user,
+  // 2026-11-20): its chat shows them, last in the answer.
+  const optionsInBubbleShown = optionsInBubble && !conversationShown;
+  const textInBubble = !!input.textShown && !chatShown.current;
+  const captionInBubble = captionUp && !!input.captionsInBubble && !conversationShown && !(view === 'live' && areaOpen && isBoardOpen);
+  const captionInMain = captionUp && !captionInBubble;
+
   return {
+    captionInBubble, captionInMain, textInBubble,
     view, panelTab, chatsView, conversationTab, boardStep, isMinimized: isMinimized && !pinned, areaOpen, panelDepth,
-    optionsInSlot, slotOpen, hasLive, visibleCount, boardTabEmpty, inReader,
+    optionsInSlot, optionsInBubble: optionsInBubbleShown, slotOpen, hasLive, visibleCount, boardTabEmpty, inReader,
     historyLoadKey, filesLoadKey, listLoadKey,
-    shownStep, shownBoardOwner, boardIsEarlier, boardOwner, stepPage, stepOnOtherPage,
+    shownStep, shownBoardOwner, boardOwner, boardEffects, stepById, stepPage, stepOnOtherPage,
     stepIndex, previousStep, nextStep, nextStepWithAudio,
     setIsMinimized, setBoardStep, setPanelTab, setChatsView, setBoardEmptyAsked,
     selectPanelTab, selectConversationTab, openConversationView, showLive, openHistoryStep,

@@ -11,7 +11,8 @@ export type Def = {
         timeZone?: TimeZone;
         query?: ListQueryParams<ListTargetsFilter, never>;
         
-        include?: ('books' | 'progress')[]
+        // include?: ('books' | 'progress')[]
+        include?: ('progress')[]
     };
     Data: {
         items: TargetM[];
@@ -23,9 +24,9 @@ export type Def = {
     WarningCodes: never;
 };
 
-
 type ListTargetsFilter = {
     status?: TargetStatus[];
-    resourceUid?: string;
     archived?: boolean;
+    bookUid?: string;
+    subjectKey?: string;
 };

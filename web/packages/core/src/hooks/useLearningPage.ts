@@ -1,3 +1,4 @@
+import { itemSubjectKey } from '../api/knowledgeItem';
 import { useMemo } from 'react';
 import {
   useKnowledgeItems,
@@ -91,7 +92,7 @@ export function useLearningPage(params: LearningParams, update: (changes: Partia
     if (!subjectKey) return [];
     const counts = new Map<string, number>();
     for (const item of topicsSource.items) {
-      if (item.subjectKey !== subjectKey || !item.topicUid) continue;
+      if (!item.topicUid || itemSubjectKey(item, topicsSource.topics.get(item.topicUid)) !== subjectKey) continue;
       counts.set(item.topicUid, (counts.get(item.topicUid) ?? 0) + 1);
     }
     return [...counts].map(([uid, count]) => ({ topicUid: uid, count, topic: topicsSource.topics.get(uid) }));
@@ -103,16 +104,18 @@ export function useLearningPage(params: LearningParams, update: (changes: Partia
   const sections = useMemo((): LearnedSection[] => {
     const byTopic = new Map<string, Omit<LearnedSection, 'count'>>();
     for (const item of items.items) {
-      const key = item.topicUid ?? `${item.subjectKey}:${item.topicId ?? ''}`;
+      // Its subject: the item's, else its topic's (items don't carry it any more).
+      const subject = itemSubjectKey(item, item.topicUid ? items.topics.get(item.topicUid) : undefined) ?? '';
+      const key = item.topicUid ?? `${subject}:${item.topicId ?? ''}`;
       let section = byTopic.get(key);
       if (!section) {
-        section = { key, subjectKey: item.subjectKey, topicUid: item.topicUid, topicId: item.topicId, items: [] };
+        section = { key, subjectKey: subject, topicUid: item.topicUid, topicId: item.topicId, items: [] };
         byTopic.set(key, section);
       }
       section.items.push(item);
     }
     return [...byTopic.values()].map(section => ({ ...section, count: section.items.length }));
-  }, [items.items]);
+  }, [items.items, items.topics]);
 
   return {
     progress, history, granularity, subjects, subjectKey, topicUid, topicChips, items, sections,

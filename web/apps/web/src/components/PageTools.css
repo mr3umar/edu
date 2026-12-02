@@ -19,12 +19,13 @@
   gap: 4px;
   padding: 6px;
 
-  border-radius: 20px;
+  /* Look H: the surface, 24 corners, the floating shadow (no edge). */
+  border-radius: var(--radius-xl);
   background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: 0 0 0 1px var(--color-border), var(--shadow-e2);
+  box-shadow: var(--shadow-floating);
 
-  animation: page-tools-in 180ms ease both;
+  animation: page-tools-in 180ms var(--ease-enter) both;
 }
 
 @keyframes page-tools-in {
@@ -90,8 +91,9 @@
 .page-tools-btn.on,
 .page-tools-btn.on:hover,
 .page-tools-btn[data-state='open'] {
-  background: var(--color-accent-600);
-  color: #fff;
+  /* On: ink (H), as the panel's round buttons. */
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
 }
 
 .page-tools-divider {

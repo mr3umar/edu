@@ -52,6 +52,11 @@ function subscribeProfiles(listener: () => void): () => void {
   };
 }
 
+// An additional profile as last loaded (none until loaded).
+export function getLoadedProfile(uid: string): UserM | undefined {
+  return _profiles[uid];
+}
+
 // Concurrent callers for the same uid share one request.
 export function fetchProfile(uid: string): Promise<UserM> {
   let loading = _loading.get(uid);
@@ -119,6 +124,13 @@ export type ProfilesState = {
 
 export function useActiveProfileUid(): string | undefined {
   return useSyncExternalStore(subscribeActiveProfile, getActiveProfileUid);
+}
+
+// The uid of the profile in use: the active one, or the account itself
+// when no other profile is active (the stored active uid is then unset).
+export function useCurrentProfileUid(): string | undefined {
+  const account = useSyncExternalStore(subscribeStoredUser, getStoredUser);
+  return useActiveProfileUid() ?? account?.uid;
 }
 
 // The account, its profiles, and which one is active. Loads any additional

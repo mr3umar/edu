@@ -1,5 +1,7 @@
 import { ItemPK, MetaData } from '@dija/taj-data-services';
 import { UID_SCHEMA } from '../config.js';
+import { LanguageBreakdown } from '../python/types.js';
+import { PdfPageContentType } from '../types.js';
 
 export type PageAnalysisE1 = {
     pk: ItemPK;

@@ -1,39 +1,41 @@
 import { useEffect, useState } from 'react';
 import { explainToCompanion } from '@edu-ai/core/lib/explainToCompanion';
 import { requireConnection } from '../lib/connection';
-import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Text } from '../components/ui/text';
+import { BookOpenIcon, CalendarIcon, SparkleIcon } from '../components/companion/icons';
+import { useSailorColors, useSailorTheme, useThemeColors } from '../lib/theme';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { sheetBottom, sheetMaxHeight } from '../lib/sheet';
+import { useSheetBottom, sheetMaxHeight } from '../lib/sheet';
 import { SheetFrame } from '../components/ui/sheet-frame';
-import { explainFor } from '@edu-ai/core/api/knowledgeItem';
-import { useLibraryTitles } from '@edu-ai/core/api/learning';
-import { itemDetails, itemText, topicLabel, type ItemDetail } from '@edu-ai/core/lib/learningNames';
+import { explainFor, itemSubjectKey } from '@edu-ai/core/api/knowledgeItem';
+import { useItemPages, useLibraryTitles } from '@edu-ai/core/api/learning';
+import { ITEM_PAGE_WORDS, itemDetails, itemText, topicLabel } from '@edu-ai/core/lib/learningNames';
 import { textDirection } from '@edu-ai/core/lib/textDirection';
 import type { AppLang } from '@edu-ai/core/lang';
-import { LevelMeter } from '../components/learning/LevelMeter';
+import { DifficultyChip, GemIcon } from '../components/learning/GemIcon';
+import { itemGemFill } from '@edu-ai/core/api/bookDetails';
 import { TypeBadge } from '../components/learning/TypeBadge';
 import { Button } from '../components/ui/button';
 import { getAppLang } from '../lib/appLanguage';
 import { useScreenLayout } from '../lib/layout';
-import { plainText } from '../lib/itemLine';
-import { looksLikeHtml } from '@edu-ai/core/lib/richText';
-import { useThemeColors } from '../lib/theme';
 import { getOpenedItem } from '../lib/openedItem';
 import { useSubjectInfo } from '../lib/subjects';
-import { HtmlView } from '../components/HtmlView';
+import { PresentationView } from '../components/learning/PresentationView';
+import { ItemDetailsView } from '../components/learning/ItemDetailsView';
+import { presentationView } from '@edu-ai/core/lib/presentation';
 import { useLearnerUid } from '@edu-ai/core/api/knowledge';
-import { practiceErrorText, startPractice } from '@edu-ai/core/hooks/usePracticeStart';
+import { useViewContext } from '@edu-ai/core/lib/viewContext';
+import { practiceErrorText, startTestMe } from '@edu-ai/core/hooks/usePracticeStart';
 import { PRACTICE_WORDS } from '@edu-ai/core/lib/practiceWords';
 import { showMessage } from '../components/ui/message-dialog';
 import { openPracticeSession } from '../lib/openedPractice';
-
-// Test me's questions on one item.
-const TEST_ME_COUNT = 3;
+import { textDirStyle } from '../lib/textDir';
 
 const COPY = {
-  ar: { book: 'الكتاب', learned: 'تعلّمته في', mathInBook: 'تظهر المعادلة في صفحة الكتاب.', openPage: 'افتح الصفحة', explain: 'اشرح' },
-  en: { book: 'Book', learned: 'Learned', mathInBook: 'The formula shows on the book’s page.', openPage: 'Open page', explain: 'Explain' },
+  ar: { book: 'الكتاب', learned: 'تعلّمته في', explain: 'اشرح' },
+  en: { book: 'Book', learned: 'Learned', explain: 'Explain' },
 } as const;
 
 // An item opened, in a native sheet (the root layout's `item` screen, a form
@@ -45,14 +47,20 @@ export default function ItemSheet() {
   const lang = getAppLang();
   const subjects = useSubjectInfo(lang);
   const t = COPY[lang];
+  const colors = useThemeColors();
+  const sailorItem = useSailorTheme(), itemPairs = useSailorColors().pairs;
   const insets = useSafeAreaInsets();
   const { tablet } = useScreenLayout();
+  const sheetEnd = useSheetBottom(tablet);   // (above the collapsed deck)
   const { height: windowHeight } = useWindowDimensions();
   const opened = getOpenedItem();
   const item = opened?.item;
   const titles = useLibraryTitles(!!item?.resourceUid);
+  const pages = useItemPages(item);
   const learner = useLearnerUid();
   const [testing, setTesting] = useState(false);
+  // What the learner's looking at, sent with what they ask the companion (core's viewContext).
+  useViewContext({ knowledgeItemUid: item?.uid });
 
   // Opened with nothing to show (e.g. restored after a reload): close.
   useEffect(() => {
@@ -61,17 +69,17 @@ export default function ItemSheet() {
   if (!item) return null;
 
   const { name } = itemText(item, lang);
-  const firstPage = item.pageIndexes?.[0];
-  const openPage = () => {
-    if (!item.resourceUid || firstPage === undefined) return;
+  const view = presentationView(item);
+  const openPage = (pageIndex: number) => {
+    if (!item.resourceUid) return;
     router.dismiss();
-    router.push({ pathname: '/book/[uid]', params: { uid: item.resourceUid, at: String(firstPage) } });
+    router.push({ pathname: '/book/[uid]', params: { uid: item.resourceUid, at: String(pageIndex) } });
   };
   const title = item.resourceUid ? titles.get(item.resourceUid) : undefined;
   const testMe = async () => {
     if (!learner || testing) return;
     setTesting(true);
-    const started = await startPractice('quiz', { userUid: learner, scope: { knowledgeItemUids: [item.uid] }, count: TEST_ME_COUNT, lang }).catch((err: unknown) => {
+    const started = await startTestMe(learner, item.uid, lang).catch((err: unknown) => {
       void showMessage({ tone: 'warning', title: PRACTICE_WORDS[lang].testMe, description: practiceErrorText(err, lang) });
       return undefined;
     });
@@ -81,41 +89,57 @@ export default function ItemSheet() {
 
   return (
     <SheetFrame>
-    <ScrollView className="bg-surface" style={{ maxHeight: sheetMaxHeight(tablet, windowHeight) }} contentContainerClassName="gap-4 px-5 pt-7" contentContainerStyle={{ paddingBottom: sheetBottom(insets.bottom, tablet) }}>
+    <ScrollView className="bg-surface" style={{ maxHeight: sheetMaxHeight(tablet, windowHeight) }} contentContainerClassName="gap-4 px-5 pt-7" contentContainerStyle={{ paddingBottom: sheetEnd }}>
       <View className="gap-2.5">
         <Text className="font-body-medium text-xs text-text-muted">
-          {subjects.name(item.subjectKey)}
-          {(opened.topic || item.topicId) && ` › ${topicLabel(opened.topic, lang, item.topicId)}`}
+          {[itemSubjectKey(item, opened.topic) ? subjects.name(itemSubjectKey(item, opened.topic)!) : '', opened.topic || item.topicId ? topicLabel(opened.topic, lang, item.topicId) : '']
+            .filter(Boolean)
+            .join(' › ')}
         </Text>
         <View className="flex-row flex-wrap items-center gap-2.5">
           <TypeBadge type={item.type} lang={lang} />
-          {item.level && <LevelMeter level={item.level} lang={lang} withName />}
         </View>
-        <Text accessibilityRole="header" className="font-title text-[24px] leading-8 text-text" style={{ writingDirection: textDirection(name) }}>
-          {name}
-        </Text>
+        {/* Its name, and at its end its difficulty and its gem (its level as
+            the gem shows it, in the difficulty's colour: the web's). */}
+        <View className="flex-row items-start gap-3">
+          <Text accessibilityRole="header" className="flex-1 font-title text-[24px] leading-8 text-text" style={textDirStyle(textDirection(name))}>
+            {name}
+          </Text>
+          <View className="mt-0.5 flex-row items-center gap-1.5">
+            <DifficultyChip difficulty={item.difficulty} lang={lang} />
+            <GemIcon size={30} fill={itemGemFill(item.level)} level={item.difficulty} />
+          </View>
+        </View>
       </View>
 
+      {/* Its own view for the kinds that have one (core's
+          presentationView, the web's PresentationView); else the generic
+          shapes (itemDetails). */}
       <View className="gap-3.5 rounded-lg bg-surface-2 p-4">
-        {itemDetails(item, lang).map((detail, i) => (
-          <Detail key={i} detail={detail} lang={lang} mathInBook={t.mathInBook} />
-        ))}
+        {view ? (
+          <PresentationView view={view} lang={lang} />
+        ) : (
+          <ItemDetailsView details={itemDetails(item, lang)} lang={lang} />
+        )}
       </View>
 
+      {/* The book (its title, a book icon before it) and when it was
+          learned (a calendar icon, the word, the date at the end): the web's. */}
       {(!!title || !!item.learnedAt) && (
         <View>
           {!!title && (
-            <View className="min-h-11 flex-row items-center justify-between gap-3 border-b border-surface-3">
-              <Text className="font-body text-[13px] text-text-muted">{t.book}</Text>
-              <Text numberOfLines={1} className="shrink font-body-medium text-[13px] text-text">
+            <View accessible accessibilityLabel={`${t.book}: ${title}`} className="min-h-11 flex-row items-center gap-3">
+              <BookOpenIcon color={colors['text-faint']} size={18} />
+              <Text numberOfLines={1} className="flex-1 font-body text-[13px] text-text" style={textDirStyle(textDirection(title))}>
                 {title}
               </Text>
             </View>
           )}
           {!!item.learnedAt && (
-            <View className="min-h-11 flex-row items-center justify-between gap-3">
-              <Text className="font-body text-[13px] text-text-muted">{t.learned}</Text>
-              <Text className="font-body-medium text-[13px] text-text">
+            <View className={`min-h-11 flex-row items-center gap-3 ${title ? 'border-t border-surface-3' : ''}`}>
+              <CalendarIcon color={colors['text-faint']} size={18} />
+              <Text className="flex-1 font-body text-[13px] text-text">{t.learned}</Text>
+              <Text className="font-body text-[13px] text-text-muted">
                 {new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { day: 'numeric', month: 'short' }).format(new Date(item.learnedAt))}
               </Text>
             </View>
@@ -129,68 +153,41 @@ export default function ItemSheet() {
         {PRACTICE_WORDS[lang].testMe}
       </Button>
 
-      <View className="flex-row gap-2.5">
-        <Button
-          variant="secondary"
-          className="flex-1"
-          onPress={() => {
-            // Asked, the panel opening on the live answer (core's, the web's).
-            if (!explainToCompanion(explainFor(item), requireConnection)) return;
-            router.dismiss();
-          }}
-        >
-          {t.explain}
-        </Button>
-        {!!item.resourceUid && firstPage !== undefined && (
-          <Button className="flex-1" onPress={openPage}>
-            {t.openPage}
-          </Button>
-        )}
-      </View>
+      {/* Explain: on the accent's tint with the sparkle (the web's). */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          // Asked, the panel opening on the live answer (core's, the web's).
+          if (!explainToCompanion(explainFor(item), requireConnection)) return;
+          router.dismiss();
+        }}
+        // (the kids' theme: on violet, round-ended, a step taller: the web's)
+        className={`flex-row items-center justify-center gap-2 active:scale-97 ${sailorItem ? 'h-12 rounded-full' : 'h-13 rounded-button bg-accent-tint'}`}
+        style={sailorItem ? { backgroundColor: itemPairs['violet-tint'] } : undefined}
+      >
+        <SparkleIcon color={sailorItem ? itemPairs['violet-ink'] : colors.accent} size={18} />
+        <Text className={`font-body-semibold ${sailorItem ? 'text-[16px]' : 'text-[15px] text-accent'}`} style={sailorItem ? { color: itemPairs['violet-ink'] } : undefined}>{t.explain}</Text>
+      </Pressable>
+
+      {/* Read in the book: a button per page it's on, in book order (core's useItemPages). */}
+      {pages.length > 0 && (
+        <View className="gap-2">
+          <Text className="font-body-medium text-[13px] text-text-muted">{ITEM_PAGE_WORDS[lang].readInBook}</Text>
+          <View className="flex-row flex-wrap gap-2">
+            {pages.map(page => (
+              <Button
+                key={page.pageIndex}
+                variant="secondary"
+                accessibilityLabel={ITEM_PAGE_WORDS[lang].openPage(page.label)}
+                onPress={() => openPage(page.pageIndex)}
+              >
+                {ITEM_PAGE_WORDS[lang].page(page.label)}
+              </Button>
+            ))}
+          </View>
+        </View>
+      )}
     </ScrollView>
     </SheetFrame>
-  );
-}
-
-// One thing the item holds, under its label: a text in its own direction, a
-// formula (MathML drawn by HtmlView, the web's way; in an app built without
-// the web view, it says it's on the book's page), or numbered steps.
-function Detail({ detail, lang, mathInBook }: { detail: ItemDetail; lang: AppLang; mathInBook: string }) {
-  const colors = useThemeColors();
-  return (
-    <View className="gap-1">
-      <Text className="font-body-semibold text-[11px] text-text-faint">{detail.label[lang]}</Text>
-      {detail.kind === 'text' && (
-        <Text className="font-body text-[14.5px] leading-6 text-text" style={{ writingDirection: textDirection(detail.text) }}>
-          {looksLikeHtml(detail.text) ? plainText(detail.text) : detail.text}
-        </Text>
-      )}
-      {detail.kind === 'math' &&
-        (looksLikeHtml(detail.html) ? (
-          <HtmlView
-            content={{ html: detail.html }}
-            color={colors.text}
-            fontSize={17}
-            lineHeight={28}
-            align="center"
-            fallback={<Text className="font-body text-[13px] text-text-muted">{mathInBook}</Text>}
-          />
-        ) : (
-          <Text className="py-1 text-center font-body-medium text-[17px] text-text" style={{ writingDirection: 'ltr' }}>
-            {detail.html}
-          </Text>
-        ))}
-      {detail.kind === 'steps' &&
-        detail.steps.map((step, j) => (
-          <View key={j} className="flex-row gap-2">
-            <Text className="font-body-medium text-[14.5px] leading-6 text-text-faint" style={{ fontVariant: ['tabular-nums'] }}>
-              {j + 1}.
-            </Text>
-            <Text className="shrink font-body text-[14.5px] leading-6 text-text" style={{ writingDirection: textDirection(step) }}>
-              {step}
-            </Text>
-          </View>
-        ))}
-    </View>
   );
 }

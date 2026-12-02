@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../ui/text';
 import type { KnowledgeItem } from '@edu-ai/core/api/learning';
 import { useTopicGroup } from '@edu-ai/core/hooks/useSubjectTopics';
 import type { KnowledgeTopic } from '@edu-ai/core/api/knowledgeItem';
@@ -8,8 +9,10 @@ import { textDirection } from '@edu-ai/core/lib/textDirection';
 import { Button } from '../ui/button';
 import { ItemTile } from './ItemTile';
 import { PracticeButton } from './PracticeButton';
+import { topicsScope } from '@edu-ai/core/api/practice';
 import { TileGrid } from '../ui/tile-grid';
 import { useScreenLayout } from '../../lib/layout';
+import { textDirStyle } from '../../lib/textDir';
 
 const COPY = {
   ar: {
@@ -63,11 +66,11 @@ export function TopicGroup({
     <View accessibilityLabel={name} className="gap-3.5 rounded-xl bg-surface p-4">
       <View className="flex-row items-start justify-between gap-3">
         <View className="shrink gap-1">
-          <Text accessibilityRole="header" className="font-body-semibold text-base text-text" style={{ writingDirection: textDirection(name) }}>
+          <Text accessibilityRole="header" className="font-body-semibold text-base text-text" style={textDirStyle(textDirection(name))}>
             {name}
           </Text>
           {!!description && (
-            <Text numberOfLines={2} className="font-body text-[13px] leading-5 text-text-muted" style={{ writingDirection: textDirection(description) }}>
+            <Text numberOfLines={2} className="font-body text-[13px] leading-5 text-text-muted" style={textDirStyle(textDirection(description))}>
               {description}
             </Text>
           )}
@@ -75,7 +78,7 @@ export function TopicGroup({
         <View className="items-end gap-2">
           <Text className="pt-0.5 font-body-medium text-xs text-text-faint">{t.itemsCount(count)}</Text>
           {/* Practise the topic (on the subject page; a topic of its own uid). */}
-          {!!topicUid && <PracticeButton scope={{ subjectKey, topicUid }} what={name} lang={lang} />}
+          {!!topicUid && <PracticeButton entry={{ from: 'scope', scope: topicsScope([topicUid], subjectKey), what: name }} what={name} lang={lang} />}
         </View>
       </View>
 

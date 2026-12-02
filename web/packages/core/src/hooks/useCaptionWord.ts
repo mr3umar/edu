@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { activeWordIndex, layoutCaption, learnPace, type SpeechProgress } from '../lib/captionTiming';
+import { stripTashkeel } from '../lib/tashkeel';
 
 // Audio going back by more than this (a replay, not jitter) resets the highlight.
 const JUMP_BACK_S = 0.3;
@@ -14,6 +15,7 @@ const JUMP_BACK_S = 0.3;
 // when the word changes.
 export function useCaptionWord(text: string, getProgress: (() => SpeechProgress | undefined) | undefined) {
   const layout = useMemo(() => layoutCaption(text), [text]);
+  const bare = useMemo(() => stripTashkeel(text), [text]);
   const [active, setActive] = useState(-1);
 
   useEffect(() => {
@@ -26,7 +28,8 @@ export function useCaptionWord(text: string, getProgress: (() => SpeechProgress 
       const progress = getProgress?.();
       // Only the stream this caption belongs to (between streams, the next
       // one's audio may already be scheduled while this caption still shows).
-      if (progress && progress.caption === text) {
+      // (Its marks aside: a line shown without Arabic's marks, lib/tashkeel, is still this caption.)
+      if (progress && (progress.caption === text || (progress.caption !== undefined && stripTashkeel(progress.caption) === bare))) {
         if (progress.complete && !learned) {
           learnPace(layout, progress.total);
           learned = true;
@@ -44,7 +47,7 @@ export function useCaptionWord(text: string, getProgress: (() => SpeechProgress 
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [getProgress, text, layout]);
+  }, [getProgress, text, bare, layout]);
 
   return { tokens: layout.tokens, active };
 }

@@ -1,0 +1,198 @@
+# GPU dev environment on the instance. Run from the synced project folder:
+#   docker compose -f deploy/docker-compose.gpu.yml up -d --build
+# Ports listen on 127.0.0.1 only: reach them through the SSH tunnel
+# that deploy/dev.sh prints.
+#
+# Services: api (this service), paddle-vl-server (PaddleOCR-VL's reading
+# model under vLLM, used by /analyze-pages with "vl": true), admin (the
+# admin panel, port 8004), and three that start only when asked for
+# (`deploy/dev.sh up <service>`, or the admin panel): vlm (Qwen3-VL,
+# profile qwen), llm (a text-only model for eval/run_structure.py), tts and
+# embed (text embeddings; its models are installed and started from the
+# admin panel).
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.gpu
+      args:
+        PADDLE_CUDA: ${PADDLE_CUDA:-cu126}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ..:/app
+      - ../../server:/server
+      - ~/.paddlex:/root/.paddlex
+    environment:
+      # "vl": true reads blocks through this server (faster, several at
+      # once) instead of Paddle's built-in engine. Empty: built-in engine.
+      PADDLE_VL_SERVER_URL: http://paddle-vl-server:8118/v1
+      # /tts forwards to the tts service (profile "tts").
+      TTS_SERVER_URL: http://tts:8000
+      # /embed forwards to the embed service (profile "embed").
+      EMBED_SERVER_URL: http://embed:8000
+      # Empty: app/config.py's defaults. Set from the admin panel.
+      PADDLE_VL_MAX_CONCURRENCY: ${PADDLE_VL_MAX_CONCURRENCY:-}
+      PADDLE_VL_PAGES_PER_CALL: ${PADDLE_VL_PAGES_PER_CALL:-}
+      PADDLE_VL_USE_QUEUES: ${PADDLE_VL_USE_QUEUES:-}
+    gpus: all
+    restart: unless-stopped
+
+  paddle-vl-server:
+    # PaddleOCR's own image: PaddleOCR-VL's 0.9B reading model under vLLM.
+    # Tag "latest-nvidia-gpu" for L4/A10G (AWS), "latest-nvidia-gpu-sm120"
+    # for RTX 50xx (Blackwell, needs a driver with CUDA 12.9+). About 13 GB.
+    image: ccr-2vdh3abv-pub.cnc.bj.baidubce.com/paddlepaddle/paddleocr-genai-vllm-server:${PADDLE_VL_SERVER_TAG:-latest-nvidia-gpu}
+    command: >
+      paddleocr genai_server --model_name PaddleOCR-VL-1.6-0.9B
+      --host 0.0.0.0 --port 8118 --backend vllm --backend_config /deploy/paddle-vl-server.yml
+    ports:
+      - "127.0.0.1:8118:8118"
+    volumes:
+      # The folder, not the file: syncing replaces the file, and Docker
+      # Desktop (WSL2) then can't find a file mounted on its own.
+      - .:/deploy:ro
+      # The image runs as user "paddleocr": its model cache is here.
+      - ~/.paddlex-vl-server:/home/paddleocr/.paddlex
+    ipc: host
+    gpus: all
+    restart: unless-stopped
+
+  vlm:
+    # Off by default: start with `docker compose ... --profile qwen up -d`.
+    profiles: ["qwen"]
+    # OpenAI-compatible API for the vision-language model, on port 8001.
+    # Qwen3-VL needs vLLM 0.11 or newer.
+    image: vllm/vllm-openai:v0.11.0
+    command:
+      - --model=${VLM_MODEL:-Qwen/Qwen3-VL-8B-Instruct}
+      - --max-model-len=${VLM_MAX_LEN:-16384}
+      # Requests run at once. vLLM sets memory aside for all of them at
+      # startup, so a small GPU needs a low number.
+      - --max-num-seqs=${VLM_MAX_SEQS:-16}
+      # Cache precision: "auto" (the model's) or "fp8", which halves the
+      # cache's memory so about twice the context fits.
+      - --kv-cache-dtype=${VLM_KV_DTYPE:-auto}
+      # Share of GPU memory for the model; the rest is for PaddleOCR in
+      # the api container.
+      - --gpu-memory-utilization=${VLM_GPU_UTIL:-0.75}
+      # One image per request and no video. Without "video":0 vLLM
+      # reserves memory for a maximum-size video at startup.
+      - --limit-mm-per-prompt={"image":1,"video":0}
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - ~/.cache/huggingface:/root/.cache/huggingface
+    environment:
+      # Plain HTTP downloads: Hugging Face's "Xet" downloads stalled here,
+      # and resuming one restarts from a full-size but mostly empty file.
+      HF_HUB_DISABLE_XET: "1"
+    ipc: host
+    gpus: all
+    restart: unless-stopped
+
+  llm:
+    # Text-only model for structure steps (eval/run_structure.py): grouping
+    # blocks, page type, sections. Off by default: `deploy/dev.sh up llm`.
+    # Port 8002; from the api container: http://llm:8000/v1.
+    profiles: ["llm"]
+    image: vllm/vllm-openai:v0.11.0
+    command:
+      - --model=${LLM_MODEL:-Qwen/Qwen3-1.7B-FP8}
+      - --max-model-len=${LLM_MAX_LEN:-8192}
+      - --max-num-seqs=${LLM_MAX_SEQS:-8}
+      # 0.3 of 12 GB (~3.6 GB) fits Qwen3-1.7B beside paddle-vl-server.
+      - --gpu-memory-utilization=${LLM_GPU_UTIL:-0.3}
+      # No --reasoning-parser: it suits only models that "think" (Qwen3's
+      # hybrid models), and with others it can stop the JSON schema from
+      # being enforced. Qwen3-4B-Instruct-2507 and Gemma 3 don't think.
+    ports:
+      - "127.0.0.1:8002:8000"
+    volumes:
+      - ~/.cache/huggingface:/root/.cache/huggingface
+    environment:
+      # Plain HTTP downloads: Hugging Face's "Xet" downloads stalled here,
+      # and resuming one restarts from a full-size but mostly empty file.
+      HF_HUB_DISABLE_XET: "1"
+    ipc: host
+    gpus: all
+    restart: unless-stopped
+
+  tts:
+    # Text to speech, KittenTTS 2 (app/tts_server.py), built on vLLM's
+    # image (v0.31.0, the version kittenml's vLLM backend requires). The api's /tts forwards here. Off by default,
+    # like llm: `deploy/dev.sh up tts` / `deploy/dev.sh stop tts`. Port 8003.
+    # Needs ~8 GB of GPU memory: stop llm first on a 12 GB GPU.
+    profiles: ["tts"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.tts
+    ports:
+      - "127.0.0.1:8003:8000"
+    volumes:
+      - ..:/app:ro
+      - ~/.cache/huggingface:/root/.cache/huggingface
+    environment:
+      TTS_MODEL: ${TTS_MODEL:-KittenML/kitten-tts-2}
+      TTS_WEIGHTS: ${TTS_WEIGHTS:-}
+      # "vllm": KittenTTS 2's vLLM backend. Empty: its PyTorch default.
+      TTS_BACKEND: ${TTS_BACKEND:-}
+      HF_HUB_DISABLE_XET: "1"
+    ipc: host
+    gpus: all
+    restart: unless-stopped
+
+  embed:
+    # Text embeddings (app/embed_server.py), for the api's /embed. Off by
+    # default: start it from the admin panel (or `deploy/dev.sh up embed`).
+    # Port 8005. Its models (app/embed_models.json) are installed and
+    # started from the admin panel's Models page; the started ones are
+    # admin.env's EMBED_MODELS and load again when the service starts.
+    profiles: ["embed"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.embed
+    ports:
+      - "127.0.0.1:8005:8000"
+    volumes:
+      - ..:/app:ro
+      - ~/.cache/huggingface:/root/.cache/huggingface
+      - ${HOME}/.config/ai-services:/config:ro
+    environment:
+      EMBED_MAX_TOKENS: ${EMBED_MAX_TOKENS:-8192}
+      # Gated models (EmbeddingGemma): a Hugging Face token whose account
+      # accepted the model's license.
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_HUB_DISABLE_XET: "1"
+    ipc: host
+    gpus: all
+    restart: unless-stopped
+
+  admin:
+    # Admin panel (admin/server.py), port 8004: start / stop services, GPU
+    # memory, settings, models, usage, logs. Settings and the services to
+    # start at boot: ~/.config/ai-services (outside the project). It runs
+    # `docker compose` through the host's Docker socket, so the project is
+    # mounted at its host path (${PWD}: deploy/dev.sh runs compose from the
+    # project folder) and HOME is the host's: paths in this file then
+    # resolve as they do for deploy/dev.sh. Docker access = root on the
+    # host: the port listens on 127.0.0.1 only (SSH tunnel).
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.admin
+    ports:
+      - "127.0.0.1:8004:8004"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${PWD}:${PWD}
+      - ${HOME}/.cache/huggingface:${HOME}/.cache/huggingface:ro
+      - ${HOME}/.config/ai-services:${HOME}/.config/ai-services
+      # Data of the Try pages (e.g. the embeddings demo's SQLite database).
+      - ${HOME}/.local/share/ai-services:${HOME}/.local/share/ai-services
+    working_dir: ${PWD}
+    environment:
+      HOME: ${HOME}
+      PROJECT_DIR: ${PWD}
+      COMPOSE_PROJECT_NAME: deploy
+    restart: unless-stopped

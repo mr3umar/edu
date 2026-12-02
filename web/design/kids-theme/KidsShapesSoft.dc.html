@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>M2 · أشكال هادئة – الرئيسية</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#5B2BD0}a:hover{color:#4A1FB0}
+</style>
+</helmet>
+<div dir="rtl" style="position: relative; width: 390px; min-height: 2300px; box-sizing: border-box; font-family: 'Readex Pro', system-ui, sans-serif; color: #12141C; font-variant-numeric: tabular-nums; overflow: hidden; background: #F4F5FB; padding: 0 0 132px; display: flex; flex-direction: column">
+
+  <div style="display: flex; flex-direction: column; gap: 12px; padding: 20px 14px 0">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px">
+      <span style="font-size: 15px; font-weight: 500; color: #4F5468">مساء الخير</span>
+      <button aria-label="الحساب" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #12141C; color: #FFFFFF; font: 600 18px 'Readex Pro', sans-serif">س</button>
+    </div>
+
+    <!-- hero: name, big shapes, the companion on its circle -->
+    <div style="position: relative; height: 300px; border-radius: 32px; overflow: hidden; background: #FFE29A">
+      <span aria-hidden="true" style="position: absolute; bottom: -120px; left: -60px; width: 300px; height: 300px; border-radius: 50%; background: #CDBEFF"></span>
+      <span aria-hidden="true" style="position: absolute; top: 28px; left: 28px; width: 70px; height: 35px; border-radius: 70px 70px 0 0; background: #FFC4B2"></span>
+      <svg aria-hidden="true" width="120" height="30" viewBox="0 0 120 30" style="position: absolute; bottom: 30px; right: 20px"><path d="M4 22 L18 8 L32 22 L46 8 L60 22 L74 8 L88 22 L102 8 L116 22" fill="none" stroke="#12141C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <span aria-hidden="true" style="position: absolute; top: 120px; right: 26px; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF"></span>
+      <span style="position: absolute; top: 22px; right: 22px; font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -0.02em">سارة</span>
+      <span style="position: absolute; bottom: 52px; left: 50px; width: 132px; height: 132px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="84" height="84" viewBox="0 0 24 24" style="transform: rotate(-8deg)"><path d="M12 1c.8 5.6 5.4 10.2 11 11-5.6.8-10.2 5.4-11 11-.8-5.6-5.4-10.2-11-11C6.6 11.2 11.2 6.6 12 1z" fill="#12141C"></path></svg>
+      </span>
+    </div>
+
+    <!-- week: big number, a shape per day -->
+    <div style="background: #FFFFFF; border-radius: 32px; padding: 18px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 8px">
+        <span style="display: flex; align-items: baseline; gap: 8px">
+          <span style="font-size: 64px; font-weight: 700; line-height: 0.9; letter-spacing: -0.04em">4</span>
+          <span style="font-size: 15px; font-weight: 600">أيام هذا الأسبوع</span>
+        </span>
+        <span style="padding: 6px 12px; border-radius: 999px; background: #12141C; color: #FFFFFF; font-size: 13px; font-weight: 600">✓ الهدف 3</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+          <span style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+            <svg aria-hidden="true" width="38" height="38" viewBox="0 0 38 38"><path d="{{d.shape}}" fill="{{d.fill}}" stroke="{{d.edge}}" stroke-width="2.5" stroke-linejoin="round"></path></svg>
+            <span style="font-size: 12px; font-weight: 600; color: {{d.ink}}">{{d.label}}</span>
+          </span>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- plans -->
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 4px 0">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700">خططي</h2>
+      <a href="FinalTarget.dc.html" aria-label="خطة جديدة" style="width: 48px; height: 48px; border-radius: 24px; background: #12141C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></a>
+    </div>
+    <a href="PlanTrailSimple.dc.html" style="position: relative; overflow: hidden; text-decoration: none; color: #12141C; background: #FFC4B2; border-radius: 32px; padding: 20px; min-height: 168px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between">
+      <span aria-hidden="true" style="position: absolute; top: -40px; left: -40px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,0.28)"></span>
+      <span aria-hidden="true" style="position: absolute; bottom: 18px; left: 22px; width: 54px; height: 54px; background: #FFE29A; transform: rotate(14deg); border-radius: 10px"></span>
+      <span style="position: relative; display: flex; align-items: center; gap: 10px">
+        <span style="font-size: 22px; font-weight: 700">العلوم</span>
+        <span style="font-size: 12px; font-weight: 600; background: #FFFFFF; padding: 4px 10px; border-radius: 999px">نلحق بها؟</span>
+      </span>
+      <span style="position: relative; display: flex; align-items: baseline; gap: 6px">
+        <span style="font-size: 56px; font-weight: 700; line-height: 0.9; letter-spacing: -0.03em">14</span>
+        <span style="font-size: 18px; font-weight: 600">/ 46</span>
+        <span style="font-size: 13px; font-weight: 500; margin-inline-start: 6px">بقي 5 أيام</span>
+      </span>
+    </a>
+    <a href="PlanTrailSimple.dc.html" style="position: relative; overflow: hidden; text-decoration: none; color: #12141C; background: #FFFFFF; border-radius: 32px; padding: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <span style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 20px; font-weight: 700">الرياضيات</span>
+        <span style="font-size: 13px; color: #555A6E">على المسار · بقي 12 يوماً</span>
+      </span>
+      <span style="position: relative; width: 76px; height: 76px; flex-shrink: 0">
+        <svg aria-hidden="true" width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="38" fill="#E6F7F4"></circle><path d="M38 38 L38 0 A38 38 0 1 1 15.6 68.7 Z" fill="#A6E6DC"></path></svg>
+        <span style="position: absolute; inset: 14px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700">32</span>
+      </span>
+    </a>
+
+    <!-- library -->
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 4px 0">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700">مكتبتي</h2>
+      <a href="BookCardB.dc.html" style="font-size: 14px; font-weight: 600; text-decoration: none; padding: 12px 0; color: #12141C">عرض الكل</a>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{books}}" as="b" hint-placeholder-count="4">
+        <a href="HPanelBar.dc.html" style="position: relative; overflow: hidden; text-decoration: none; color: {{b.ink}}; background: {{b.bg}}; border-radius: 28px; aspect-ratio: 1 / 1; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end">
+          <span aria-hidden="true" style="position: absolute; top: {{b.st}}; left: {{b.sl}}; width: {{b.sw}}; height: {{b.sh}}; border-radius: {{b.sr}}; background: {{b.sc}}"></span>
+          <span style="position: relative; font-size: 18px; font-weight: 700">{{b.title}}</span>
+          <span style="position: relative; font-size: 13px; font-weight: 500">{{b.meta}}</span>
+        </a>
+      </sc-for>
+    </div>
+
+    <!-- practice -->
+    <h2 style="margin: 0; padding: 14px 4px 0; font-size: 24px; font-weight: 700">تماريني</h2>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <button style="position: relative; overflow: hidden; border: 0; background: #BCD0FF; color: #12141C; border-radius: 28px; padding: 16px; min-height: 120px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; font: inherit; text-align: start">
+        <svg aria-hidden="true" width="90" height="40" viewBox="0 0 90 40" style="position: absolute; top: 18px; left: 12px"><path d="M4 20 C14 4 24 4 34 20 S54 36 64 20 S80 4 86 14" fill="none" stroke="#12141C" stroke-width="5" stroke-linecap="round"></path></svg>
+        <span style="position: relative; font-size: 20px; font-weight: 700">بطاقات</span>
+      </button>
+      <button style="position: relative; overflow: hidden; border: 0; background: #12141C; color: #FFFFFF; border-radius: 28px; padding: 16px; min-height: 120px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; font: inherit; text-align: start">
+        <span aria-hidden="true" style="position: absolute; top: 16px; left: 16px; display: grid; grid-template-columns: repeat(4, 8px); gap: 8px"><sc-for list="{{dots}}" as="x" hint-placeholder-count="8"><span style="width: 8px; height: 8px; border-radius: 4px; background: #FFE29A"></span></sc-for></span>
+        <span style="position: relative; font-size: 20px; font-weight: 700">اختبار</span>
+      </button>
+    </div>
+
+    <!-- knowledge map: shapes sized by what's learned -->
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 4px 0">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700">خريطة معرفتي</h2>
+      <a href="Knowledge.dc.html" style="font-size: 14px; font-weight: 600; text-decoration: none; padding: 12px 0; color: #12141C">عرض الكل</a>
+    </div>
+    <a href="Knowledge.dc.html" style="position: relative; display: block; height: 290px; border-radius: 32px; overflow: hidden; background: #FFFFFF; text-decoration: none; color: #12141C">
+      <span style="position: absolute; top: 20px; right: 20px; width: 160px; height: 160px; border-radius: 50%; background: #CDBEFF; color: #12141C; display: flex; flex-direction: column; align-items: center; justify-content: center"><span style="font-size: 44px; font-weight: 700; line-height: 1">76</span><span style="font-size: 14px; font-weight: 600">الرياضيات</span></span>
+      <span style="position: absolute; top: 36px; left: 24px; width: 124px; height: 124px; border-radius: 24px; background: #A6E6DC; color: #12141C; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(-6deg)"><span style="font-size: 34px; font-weight: 700; line-height: 1">47</span><span style="font-size: 14px; font-weight: 600">العلوم</span></span>
+      <span style="position: absolute; bottom: 22px; left: 120px; width: 96px; height: 96px; border-radius: 96px 96px 0 0; background: #FFE29A; color: #12141C; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px; box-sizing: border-box"><span style="font-size: 26px; font-weight: 700; line-height: 1">13</span><span style="font-size: 12px; font-weight: 600">الجغرافيا</span></span>
+      <span style="position: absolute; bottom: 30px; right: 36px; width: 64px; height: 64px; border-radius: 50%; border: 3px dashed #B9BDCC; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #555A6E">لغتي</span>
+    </a>
+  </div>
+
+  <span aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 132px; background: linear-gradient(180deg, #F4F5FB00 0%, #F4F5FBEB 55%, #F4F5FB 100%); pointer-events: none"></span>
+  <nav aria-label="رفيقك" style="position: absolute; bottom: 16px; left: calc(50% - 115px); width: 230px; height: 70px; box-sizing: border-box; padding: 0 9px; display: flex; align-items: center; justify-content: space-between; border-radius: 35px; background: #FFFFFF; box-shadow: 0 0 0 2px #12141C, 0 14px 30px -12px rgba(18,20,28,0.35)">
+    <button aria-label="ملاحظاتي" style="width: 50px; height: 50px; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: #FFE29A; color: #12141C"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"></path><path d="M14 3v5h5"></path><path d="M8.5 13h7M8.5 17h4.5"></path></svg></button>
+    <button aria-label="تحدّث مع رفيقك" style="width: 64px; height: 64px; border: 0; padding: 0; background: transparent; display: inline-flex"><svg aria-hidden="true" width="64" height="64" viewBox="-32 -32 64 64" style="">
+  <defs>
+    <clipPath id="mdc"><path d="M31.52 0.00 L31.49 4.41 L31.40 6.99 L31.26 9.15 L31.06 11.06 L30.80 12.80 L30.48 14.41 L30.11 15.90 L29.68 17.30 L29.19 18.62 L28.64 19.86 L28.03 21.02 L27.37 22.12 L26.64 23.15 L25.86 24.11 L25.02 25.02 L24.11 25.86 L23.15 26.64 L22.12 27.37 L21.02 28.03 L19.86 28.64 L18.62 29.19 L17.30 29.68 L15.90 30.11 L14.41 30.48 L12.80 30.80 L11.06 31.06 L9.15 31.26 L6.99 31.40 L4.41 31.49 L0.00 31.52 L-4.41 31.49 L-6.99 31.40 L-9.15 31.26 L-11.06 31.06 L-12.80 30.80 L-14.41 30.48 L-15.90 30.11 L-17.30 29.68 L-18.62 29.19 L-19.86 28.64 L-21.02 28.03 L-22.12 27.37 L-23.15 26.64 L-24.11 25.86 L-25.02 25.02 L-25.86 24.11 L-26.64 23.15 L-27.37 22.12 L-28.03 21.02 L-28.64 19.86 L-29.19 18.62 L-29.68 17.30 L-30.11 15.90 L-30.48 14.41 L-30.80 12.80 L-31.06 11.06 L-31.26 9.15 L-31.40 6.99 L-31.49 4.41 L-31.52 0.00 L-31.49 -4.41 L-31.40 -6.99 L-31.26 -9.15 L-31.06 -11.06 L-30.80 -12.80 L-30.48 -14.41 L-30.11 -15.90 L-29.68 -17.30 L-29.19 -18.62 L-28.64 -19.86 L-28.03 -21.02 L-27.37 -22.12 L-26.64 -23.15 L-25.86 -24.11 L-25.02 -25.02 L-24.11 -25.86 L-23.15 -26.64 L-22.12 -27.37 L-21.02 -28.03 L-19.86 -28.64 L-18.62 -29.19 L-17.30 -29.68 L-15.90 -30.11 L-14.41 -30.48 L-12.80 -30.80 L-11.06 -31.06 L-9.15 -31.26 L-6.99 -31.40 L-4.41 -31.49 L-0.00 -31.52 L4.41 -31.49 L6.99 -31.40 L9.15 -31.26 L11.06 -31.06 L12.80 -30.80 L14.41 -30.48 L15.90 -30.11 L17.30 -29.68 L18.62 -29.19 L19.86 -28.64 L21.02 -28.03 L22.12 -27.37 L23.15 -26.64 L24.11 -25.86 L25.02 -25.02 L25.86 -24.11 L26.64 -23.15 L27.37 -22.12 L28.03 -21.02 L28.64 -19.86 L29.19 -18.62 L29.68 -17.30 L30.11 -15.90 L30.48 -14.41 L30.80 -12.80 L31.06 -11.06 L31.26 -9.15 L31.40 -6.99 L31.49 -4.41Z"></path></clipPath>
+    <radialGradient id="mdt" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="32"><stop offset="0" stop-color="rgb(38,40,52)"></stop><stop offset="1" stop-color="rgb(18,19,26)"></stop></radialGradient>
+    <radialGradient id="mdl" gradientUnits="userSpaceOnUse" cx="-4.8" cy="-30.4" r="33.6"><stop offset="0" stop-color="rgb(255,196,128)" stop-opacity="0.26"></stop><stop offset="1" stop-color="rgb(255,196,128)" stop-opacity="0"></stop></radialGradient>
+    <linearGradient id="mdf" gradientUnits="userSpaceOnUse" x1="-28.8" y1="28.8" x2="28.8" y2="-28.8"><stop offset="0" stop-color="rgb(96,225,210)"></stop><stop offset="1" stop-color="rgb(168,150,255)"></stop></linearGradient>
+  </defs>
+  <g clip-path="url(#mdc)">
+    <rect x="-32" y="-32" width="64" height="64" fill="url(#mdt)"></rect>
+    <rect x="-32" y="-32" width="64" height="64" fill="url(#mdl)"></rect>
+    <rect x="-15.12" y="-8.4" width="5.28" height="10.56" rx="2.64" fill="url(#mdf)"></rect>
+    <rect x="9.84" y="-8.4" width="5.28" height="10.56" rx="2.64" fill="url(#mdf)"></rect>
+    <path d="M-6 9 Q0 13.5 6 9" fill="none" stroke="url(#mdf)" stroke-width="2.2" stroke-linecap="round"></path>
+    <g opacity="0.6" fill="none" stroke="url(#mdf)" stroke-linecap="round">
+      <circle cx="12.48" cy="-3.12" r="9.12" stroke-width="1.68"></circle>
+      <path d="M18.72 3.6 Q23.04 18.48 32.64 20.88" stroke-width="1.06"></path>
+    </g>
+  </g>
+</svg></button>
+    <button aria-label="ابحث في كتبي" style="width: 50px; height: 50px; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 25px; background: #BCD0FF; color: #12141C"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m20 20-4.6-4.6"></path></svg></button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var learned = [true, true, false, true, true, false, false];
+    var shapes = [
+      'M19 3 a16 16 0 1 1 0 32 a16 16 0 1 1 0 -32z',
+      'M6 6 h26 v26 h-26z',
+      'M19 4 L35 33 H3z',
+      'M3 30 a16 16 0 0 1 32 0z',
+      'M19 3 L35 19 L19 35 L3 19z',
+      'M19 3 a16 16 0 1 1 0 32 a16 16 0 1 1 0 -32z',
+      'M6 6 h26 v26 h-26z'
+    ];
+    var fills = ['#CDBEFF', '#FFC4B2', '#FFE29A', '#BCD0FF', '#A6E6DC', '#CDBEFF', '#FFC4B2'];
+    var days = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'].map(function (l, i) {
+      var on = learned[i];
+      return { label: l, shape: shapes[i], fill: on ? fills[i] : 'none', edge: on ? fills[i] : '#C9CCDA', ink: on ? '#12141C' : '#7A7F93' };
+    });
+    var books = [
+      { title: 'الرياضيات', meta: 'صفحة 34', bg: '#CDBEFF', ink: '#12141C', st: '-30px', sl: '-30px', sw: '110px', sh: '110px', sr: '50%', sc: '#FFE29A' },
+      { title: 'العلوم', meta: 'صفحة 18', bg: '#A6E6DC', ink: '#12141C', st: '16px', sl: '16px', sw: '56px', sh: '56px', sr: '12px', sc: '#FFFFFF' },
+      { title: 'الجغرافيا', meta: 'انتهى', bg: '#FFFFFF', ink: '#12141C', st: '18px', sl: '14px', sw: '80px', sh: '40px', sr: '80px 80px 0 0', sc: '#BCD0FF' },
+      { title: 'لغتي', meta: 'لم تبدأ بعد', bg: '#FFE29A', ink: '#12141C', st: '-20px', sl: '30px', sw: '60px', sh: '120px', sr: '30px', sc: '#FFC4B2' }
+    ];
+    var dots = [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { return { i: i }; });
+    return { days: days, books: books, dots: dots };
+  }
+}
+</script>
+</body>
+</html>

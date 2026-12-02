@@ -4,10 +4,11 @@ import { unwrap } from './auth';
 import { listMyBooks } from './rest/services/books';
 import { BOOK_PROCESSING_POLL_MS, bookProcessingInfo } from '../lib/bookStatus';
 import { useLearnerUid } from './knowledge';
-import type { CreateTarget, DeleteTarget, GetLearningHistory, GetLearningProgress, ListMyBooks, ListTargets, ListUserKnowledgeItems, UpdateTarget } from '../domain';
+import type { CreateTarget, DeleteTarget, GetLearningHistory, GetTarget, GetLearningProgress, ListMyBooks, ListTargets, ListUserKnowledgeItems, UpdateTarget } from '../domain';
 import { sameData } from '../lib/sameData';
-import type { KnowledgeItem, KnowledgeTopic } from './knowledgeItem';
+import { itemPageIndexes, type KnowledgeItem, type KnowledgeTopic } from './knowledgeItem';
 import { listPractices, type PracticeSession } from './practice';
+import { bookSectionRanges } from '../lib/planScope';
 
 // What the learner has learned, across books: the week and streak, counts by
 // subject and book, the journey (learned per week or month), and the items
@@ -59,7 +60,17 @@ function loadOnce<T>(key: string, load: () => Promise<T>): Promise<T> {
   return request;
 }
 
-type Load<T> = {
+// One request shared and kept as useCachedLoad keeps it (the same key): for
+// a hook that asks for several at once (the plan wizard's books), so what it
+// loads is there for the screens that ask for one (a book's page).
+export function cachedRequest<T>(key: string, load: () => Promise<T>): Promise<T> {
+  return loadOnce(key, load).then(loaded => {
+    _cache.set(key, loaded);
+    return loaded;
+  });
+}
+
+export type Load<T> = {
   data?: T;
   loading: boolean;
   error?: unknown;
@@ -71,7 +82,7 @@ type Load<T> = {
 // `key` names the request; `cacheKey` (default the same) what's shown while
 // it loads: a request asked again after a change (the targets' revision)
 // keeps showing the last result rather than a placeholder.
-function useCachedLoad<T>(key: string | undefined, load: () => Promise<T>, cacheKey: string | undefined = key): Load<T> {
+export function useCachedLoad<T>(key: string | undefined, load: () => Promise<T>, cacheKey: string | undefined = key): Load<T> {
   const [state, setState] = useState<{ key?: string; data?: T; error?: unknown; loading: boolean }>(() => ({
     key,
     data: cacheKey ? (_cache.get(cacheKey) as T | undefined) : undefined,
@@ -299,14 +310,17 @@ export function useKnowledgeItems(
 
 // --- Targets -------------------------------------------------------------------
 
-// A learner's target: learn the items on a book's page range within a time
-// frame. The target itself, and apart (`include: ['progress']`) how it's
-// going, which the backend counts (`total` items on the pages, `learned` of
-// them, pace and status); its book too (`include: ['books']`), for its title
-// and pages. Written out (domain.d.ts's TargetM resolves to `any` here, as
-// KnowledgeItemM does).
+// A learner's target (a plan): learn the items in its scope within a time
+// frame. The scope (docs/plan-wizard.md): a subject, one or more books, in
+// one book its sections or a page range, and maybe only some topics. Apart
+// (`include: ['progress']`) how it's going, which the backend counts over
+// the scope (`total`, `learned`, pace and status). Its books come from the
+// learner's library (listMyBooks, cached), not the list. Written out
+// (domain.d.ts's TargetM resolves to `any` here, as KnowledgeItemM does).
 export type TargetStatus = 'ahead' | 'onTrack' | 'behind' | 'overdue' | 'done';
 export type TargetDurationUnit = 'day' | 'week' | 'month';
+export type TargetScope = CreateTarget['Params']['scope'];
+export type TargetBookScope = TargetScope['books'][number];
 export type TargetProgress = {
   targetUid: string;
   total: number;
@@ -323,11 +337,9 @@ export type TargetBookInfo = {
 export type LearningTarget = {
   uid: string;
   userUid: string;
-  type: 'book';
-  bookUid?: string;
-  // 0-based positions in the book's pages (getCurrentPageIndex), not printed numbers.
-  fromPageIndex?: number;
-  toPageIndex?: number;
+  // The learner's name for it (2026-11-07); none: named by its books (planTitle).
+  title?: string | null;
+  scope: TargetScope;
   duration: { value: number; unit: TargetDurationUnit };
   startAt: string;
   dueAt: string;
@@ -336,9 +348,17 @@ export type LearningTarget = {
   archived?: boolean;
   daysElapsed: number;
   daysLeft: number;
-  // Joined here from the list's `targetProgresses` and `books`.
+  // Joined here: its progress (`targetProgresses`) and its books (the library's).
   progress?: TargetProgress;
+  books: TargetBookInfo[];
+  // Worked out from the scope, for what shows one book's pages (the card's
+  // page line, Continue reading): with one book, it, and its pages as
+  // positions (0-based, not printed): its range, its sections' when they
+  // follow each other, all of it when whole. Several books: none.
+  bookUid?: string;
   book?: TargetBookInfo;
+  fromPageIndex?: number;
+  toPageIndex?: number;
 };
 
 const listTargetsService = createRestService<ListTargets>('listTargets', params => ({
@@ -376,25 +396,101 @@ function targetsChanged() {
   _targetsListeners.forEach(listener => listener());
 }
 
+// One book's part as positions: its range, its sections' when they follow
+// each other, all of it when whole; undefined otherwise.
+function partPositions(part: TargetBookScope, book: LibraryBook | undefined): { from: number; to: number } | undefined {
+  if (part.fromPageIndex !== undefined && part.toPageIndex !== undefined) return { from: part.fromPageIndex, to: part.toPageIndex };
+  if (!book) return undefined;
+  if (part.sectionIndexes?.length) {
+    const ranges = bookSectionRanges(book, part.sectionIndexes);
+    return ranges.length === 1 ? ranges[0] : undefined;
+  }
+  const count = book.pages?.length ?? 0;
+  return count ? { from: 0, to: count - 1 } : undefined;
+}
+
+// A plan made before the scope (2026-11-07) may come back without one, with
+// its old one-book fields (bookUid, fromPageIndex, toPageIndex) instead:
+// read as that book's page range (no subject known), so every plan has a
+// scope from here on. With neither, an empty scope.
+type ListedTarget = Omit<LearningTarget, 'books' | 'progress' | 'scope'> & { scope?: TargetScope };
+function withScope(target: ListedTarget): ListedTarget & { scope: TargetScope } {
+  if (target.scope?.books) return target as ListedTarget & { scope: TargetScope };
+  const old = target as { bookUid?: string; fromPageIndex?: number; toPageIndex?: number };
+  const books: TargetBookScope[] = old.bookUid
+    ? [{ bookUid: old.bookUid, ...(old.fromPageIndex !== undefined && old.toPageIndex !== undefined && { fromPageIndex: old.fromPageIndex, toPageIndex: old.toPageIndex }) }]
+    : [];
+  return { ...target, scope: { subjectKey: target.scope?.subjectKey ?? '', books } };
+}
+
 // The learner's targets that aren't archived (the backend's order), each
-// with its progress and book.
+// with its progress and its books.
 export function useTargets(): Load<LearningTarget[]> {
   const userUid = useLearnerUid();
   const timeZone = learnerTimeZone();
   const revision = useSyncExternalStore(subscribeTargets, () => _targetsRevision);
-  return useCachedLoad(
+  const library = useMyBooks();
+  const listed = useCachedLoad(
     userUid && `targets:${userUid}:${timeZone}:${revision}`,
-    () => unwrap(listTargetsService({ userUid: userUid!, timeZone, include: ['books', 'progress'], query: { filter: { archived: false } } }, {}))
+    () => unwrap(listTargetsService({ userUid: userUid!, timeZone, include: ['progress'], query: { filter: { archived: false } } }, {}))
       .then(data => {
         const progress = new Map(((data.targetProgresses ?? []) as TargetProgress[]).map(p => [p.targetUid, p]));
-        const books = new Map(((data.books ?? []) as TargetBookInfo[]).map(b => [b.uid, b]));
-        return ((data.items ?? []) as LearningTarget[]).map(target => ({
-          ...target,
-          progress: progress.get(target.uid),
-          book: target.bookUid ? books.get(target.bookUid) : undefined,
-        }));
+        return ((data.items ?? []) as ListedTarget[]).map(target => ({ ...target, progress: progress.get(target.uid) }));
       }),
     userUid && `targets:${userUid}:${timeZone}`,
+  );
+  const data = useMemo(() => {
+    if (!listed.data) return undefined;
+    const byUid = new Map((library.data ?? []).map(book => [book.uid, book]));
+    return listed.data.map(target => joinTarget(target, byUid));
+  }, [listed.data, library.data]);
+  return { ...listed, data };
+}
+
+// A target as the app uses it: its scope (filled in for old ones), its books
+// (from `byUid`: the library's, or a getTarget's own), and for one book its
+// pages as positions.
+function joinTarget(listedTarget: ListedTarget & { progress?: TargetProgress }, byUid: ReadonlyMap<string, LibraryBook>): LearningTarget {
+  const target = withScope(listedTarget);
+  const parts = target.scope.books;
+  const books = parts.map(part => byUid.get(part.bookUid) ?? { uid: part.bookUid }) as TargetBookInfo[];
+  if (parts.length !== 1) return { ...target, books };
+  const at = partPositions(parts[0], byUid.get(parts[0].bookUid));
+  return { ...target, books, bookUid: parts[0].bookUid, book: books[0], fromPageIndex: at?.from, toPageIndex: at?.to };
+}
+
+// --- One plan, with its milestones (the plan page) -------------------------------------
+
+// A milestone: an island on the plan's trail (docs/plan-trail.md; the
+// backend decides them: a section of a book, or a topic when the plan is two
+// sections or fewer). Written out as the domain's.
+export type TargetMilestone = GetTarget['Data'] extends { milestones?: (infer M)[] } ? M : never;
+
+export type PlanPage = { target: LearningTarget; milestones: TargetMilestone[]; books: LibraryBook[] };
+
+const getTargetService = createRestService<GetTarget>('getTarget', params => ({
+  method: 'POST',
+  path: '/api/getTarget',
+  body: { params },
+}));
+
+// One plan with its progress, its books and its milestones (getTarget), as
+// the plan page shows it. Asked again when a plan changes (the targets'
+// revision) and when the page comes back (cached: what was shown stays
+// while it loads).
+export function usePlan(uid: string | undefined): Load<PlanPage> {
+  const userUid = useLearnerUid();
+  const timeZone = learnerTimeZone();
+  const revision = useSyncExternalStore(subscribeTargets, () => _targetsRevision);
+  return useCachedLoad(
+    userUid && uid && `plan:${userUid}:${uid}:${timeZone}:${revision}`,
+    () => unwrap(getTargetService({ uid: uid!, timeZone, include: ['progress', 'milestones'] }, {})).then(data => {
+      const books = (data.books ?? []) as LibraryBook[];
+      const byUid = new Map(books.map(book => [book.uid, book]));
+      const target = joinTarget({ ...(data.item as ListedTarget), progress: data.targetProgress as TargetProgress | undefined }, byUid);
+      return { target, milestones: (data.milestones ?? []) as TargetMilestone[], books };
+    }),
+    userUid && uid && `plan:${userUid}:${uid}:${timeZone}`,
   );
 }
 
@@ -409,10 +505,13 @@ export function targetDueAt(start: Date, value: number, unit: TargetDurationUnit
   return due;
 }
 
+// A plan's name: trimmed, at most this long; empty is none.
+export const PLAN_TITLE_MAX = 60;
+export const cleanPlanTitle = (title: string | null | undefined): string | undefined => title?.trim().slice(0, PLAN_TITLE_MAX) || undefined;
+
 export type NewTarget = {
-  bookUid: string;
-  fromPageIndex: number;
-  toPageIndex: number;
+  title?: string;
+  scope: TargetScope;
   duration: { value: number; unit: TargetDurationUnit };
 };
 
@@ -420,10 +519,8 @@ export async function createTarget(profileUid: string, target: NewTarget): Promi
   const start = new Date();
   const data = await unwrap(createTargetService({
     profileUid,
-    type: 'book',
-    bookUid: target.bookUid,
-    fromPageIndex: target.fromPageIndex,
-    toPageIndex: target.toPageIndex,
+    ...(cleanPlanTitle(target.title) && { title: cleanPlanTitle(target.title) }),
+    scope: target.scope,
     duration: target.duration,
     startAt: start.toISOString(),
     dueAt: targetDueAt(start, target.duration.value, target.duration.unit).toISOString(),
@@ -438,9 +535,15 @@ export async function deleteTarget(uid: string): Promise<void> {
   targetsChanged();
 }
 
+// A plan's new pages (one book's, as positions) or how long it runs. The
+// scope is sent whole (updateTarget asks for it): its one book's part
+// becomes the page range; no pages given, it stays as it is.
 export type TargetChanges = {
-  fromPageIndex: number;
-  toPageIndex: number;
+  // Its name: a string to set, null to clear (named by its books again);
+  // left out, unchanged.
+  title?: string | null;
+  fromPageIndex?: number;
+  toPageIndex?: number;
   duration: { value: number; unit: TargetDurationUnit };
 };
 
@@ -449,11 +552,15 @@ export type TargetChanges = {
 // changed (`NoChanges`) is no error.
 export async function updateTarget(target: LearningTarget, changes: TargetChanges): Promise<void> {
   const dueAt = targetDueAt(new Date(target.startAt), changes.duration.value, changes.duration.unit);
+  const pages = changes.fromPageIndex !== undefined && changes.toPageIndex !== undefined && target.scope.books.length === 1;
+  const scope: TargetScope = pages
+    ? { ...target.scope, books: [{ bookUid: target.scope.books[0].bookUid, fromPageIndex: changes.fromPageIndex, toPageIndex: changes.toPageIndex }] }
+    : target.scope;
   try {
     await unwrap(updateTargetService({
       uid: target.uid,
-      fromPageIndex: changes.fromPageIndex,
-      toPageIndex: changes.toPageIndex,
+      ...(changes.title !== undefined && { title: (cleanPlanTitle(changes.title) ?? null) as string | undefined }),
+      scope,
       duration: changes.duration,
       dueAt: dueAt.toISOString(),
       timeZone: learnerTimeZone(),
@@ -498,6 +605,45 @@ export function useLibraryTitles(enabled = true): ReadonlyMap<string, string> {
     () => new Map((books.data ?? []).filter(book => book.title).map(book => [book.uid, book.title!])),
     [books.data],
   );
+}
+
+// One book's plans (the book page's خططي): the plans list home loads,
+// narrowed to the book, so the two share one request and cache.
+export function useBookPlans(bookUid: string | undefined): Load<LearningTarget[]> {
+  const targets = useTargets();
+  const data = useMemo(() => targets.data?.filter(target => target.scope.books.some(part => part.bookUid === bookUid)), [targets.data, bookUid]);
+  return { ...targets, data };
+}
+
+// One book's practice sessions (the book page's تماريني), the newest first:
+// carried on and ended ones apart with homePractices (lib/practiceList).
+export function useBookPractices(bookUid: string | undefined, limit = 20): Load<PracticeSession[]> {
+  const userUid = useLearnerUid();
+  const revision = useSyncExternalStore(subscribePractices, () => _practicesRevision);
+  return useCachedLoad(
+    userUid && bookUid && `bookPractices:${userUid}:${bookUid}:${limit}:${revision}`,
+    () => listPractices(userUid!, { bookUid }, limit).then(page => page.items),
+    userUid && bookUid && `bookPractices:${userUid}:${bookUid}:${limit}`,
+  );
+}
+
+// The pages an item is on, for the item view's buttons (one per page, in
+// book order): each with its number as printed in the book (the library's
+// copy of the book), else its position counted from 1. `enabled` false: the
+// library isn't asked for yet.
+export type ItemPage = { pageIndex: number; label: string };
+export function useItemPages(item: Pick<KnowledgeItem, 'pageReferences' | 'resourceUid'> | undefined, enabled = true): ItemPage[] {
+  const books = useMyBooks(enabled && !!item?.resourceUid);
+  return useMemo(() => {
+    if (!item?.resourceUid) return [];
+    const book = (books.data ?? []).find(b => b.uid === item.resourceUid);
+    // The domain's book types resolve loosely here: the two fields read, written out.
+    const pages: { index?: number; pageNumber?: string }[] = book?.pages ?? [];
+    return itemPageIndexes(item).map(pageIndex => {
+      const printed = pages.find(page => page.index === pageIndex)?.pageNumber ?? pages[pageIndex]?.pageNumber;
+      return { pageIndex, label: printed || String(pageIndex + 1) };
+    });
+  }, [item, books.data]);
 }
 
 // --- Practice sessions ------------------------------------------------------------

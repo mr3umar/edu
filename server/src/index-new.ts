@@ -12,7 +12,9 @@ import * as fs from 'fs';
 import * as http from 'http';
 import { ocrSpace } from 'ocr-space-api-wrapper';
 import OpenAI from 'openai';
+import { ResponsesWS } from "openai/resources/responses/ws";
 import path from 'path';
+import { Agent } from "undici";
 import { fileURLToPath } from 'url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { UploadE } from '../../domain/lib/entities/Upload.js';
@@ -24,9 +26,6 @@ import { renderPdf } from './context/pdfToImages.js';
 import { createTasksContext } from './context/tasks.js';
 import { getOrCreateThumbnail, isValidThumbnailSize } from './thumbnail.js';
 import { RecordUsage } from './types.js';
-import { Agent, fetch as undiciFetch } from "undici";
-import { ResponsesWS } from "openai/resources/responses/ws";
-
 
 const dispatcher = new Agent({
   connections: 50,
@@ -58,6 +57,15 @@ const getServices = async () => {
     //     instanceId: INSTANCE_ID
     // })
     // console.log(JSON.stringify(installRes))
+    try {
+        const contentChunksSql = fs.readFileSync('./src/sql/content_chunks.sql', {encoding: 'utf-8'})
+        await tajData.query({
+            sql: contentChunksSql
+        }, SCOPE)
+    }
+    catch(err: any){
+        console.error(`Could not create content_chunks table. Error: ${err.message}`)
+    }
 
     const fileStrams: {[key: string]: fs.WriteStream} = {}
     const fileLocks: Record<string, Promise<void>> = {};
@@ -89,7 +97,6 @@ const getServices = async () => {
 
             if (data) {
                 await write(stream, data);
-                console.log(`[chunk ${chunkIndex} completed]`)
             }
 
             if (isCompleted) {
@@ -135,7 +142,7 @@ const getServices = async () => {
                 await services.onPdfParsed({
                     uploadUid: fileId,
                     pagesCount: info.pages,
-                }, SCOPE)
+                }, scope)
 
             },
             onPage: async (info) => {
@@ -150,14 +157,14 @@ const getServices = async () => {
                     width: info.width,
                     height: info.height,
                     fileSize: info.fileSize,
-                }, SCOPE)
+                }, scope)
 
             },
             onEnd: async () => {
 
                 await services.onPdfParseEnd({
                     uploadUid: fileId
-                }, SCOPE)
+                }, scope)
             }
         })
 
@@ -211,10 +218,10 @@ const getServices = async () => {
         }))
 
 
-        console.log(`TEXTS: ` + JSON.stringify(input))
+        // console.log(`TEXTS: ` + JSON.stringify(input))
         const result = await getBookStructure2(input, {recordUsage})
 
-        console.log(`STRUCTURE:  ` + JSON.stringify(result))
+        // console.log(`STRUCTURE:  ` + JSON.stringify(result))
 
         return {
             ...result,
@@ -326,6 +333,12 @@ const getServices = async () => {
             return base64
     }
     
+    const getPageImageFileStream: Context.getPageImageFileStream = async (scope, bookUid, pageIndex) => {
+        const imagesPath = path.join(__dirname, '../files/pdf-images/', bookUid);
+
+        const imageBuffer = await fs.createReadStream(`${imagesPath}/${pageIndex}`);
+        return imageBuffer
+    }
     const tasksContext = createTasksContext()
 
     const services = initServices(
@@ -353,6 +366,7 @@ const getServices = async () => {
         getOpenaiWS,
         getPageImageBase64,
         getUploadBase64,
+        getPageImageFileStream,
         getHost: async (scope) => scope.host
     }, {
         tajData,

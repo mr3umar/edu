@@ -2,17 +2,22 @@ import { createBaseService, Service } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
 import { LocaleCode, ToWords } from 'to-words';
 import { Context } from '../../context.js';
-import { PreTTSInput, PreTTSOutput, TextStepInput, TextStepOutput, TextStepsInput, TextStepsOutput, TTSPrepareInput, TTSPrepareOutput } from '../../entities/Task.js';
-import { removeTashkeel, simplifyTashkeel, toLocale } from '../../functions/others.js';
+import { PreTTSInput, PreTTSOutput, TaskM, TextStepInput, TextStepOutput, TextStepsInput, TextStepsOutput } from '../../entities/Task.js';
+import { findTaskPath } from '../../functions/find-task-path.js';
+import { removeTashkeel, simplifyTashkeel3, toLocale } from '../../functions/others.js';
 import { CreateTask } from '../create/index.js';
 import { GetTask } from '../get/index.js';
 import { StartTask } from '../start/index.js';
 import { Def, serviceName } from './def.js';
-import { findTaskPath } from '../../functions/find-task-path.js';
+import { applyTashkeelPatches, findTashkeelPatches } from '../../functions/validate-tashkeel.js';
+import { nArabicWords } from 'narabicwords';
+
+let lastTashkeelError = -1
 
 export const createService = (
         context: {
                 getClientLanguage: Context.getClientLanguage
+                fetch: Context.Fetch
         },
         depends: {
                 tajData: {
@@ -38,6 +43,7 @@ export const createService = (
                 // const textStepsInput = textStepsTask?.input as TextStepsInput
                 // const textStepsOutput = textStepsTask?.output as TextStepsOutput
 
+                const textStepsTask = paths.find(t => t.type == "text-steps") as TaskM<TextStepsInput, TextStepsOutput>
                 const textStepTask = paths.find(t => t.type == "step-processing")
                 const textStepInput = textStepTask?.input as TextStepInput
                 const textStepOutput = textStepTask?.output as TextStepOutput
@@ -60,11 +66,42 @@ export const createService = (
                 // let text = ttsPrepareOutput?.text ?? processedLine!.textToSay;
                 let text = input.text
 
+                let cc = text
+
                 text = text.replace(/<[^>]*>/g, ''); // should be after prepareForTTS task to make task reads MathML
 
-                let cc = text
                 cc = removeTashkeel(cc)
 
+                let correctionPatches: any = undefined
+                if(textStepsTask.input?.lang == "ar" && lastTashkeelError < Date.now() - 1000 * 60 * 5) {
+
+                        try {
+                                correctionPatches = await findTashkeelPatches(text, async (text) => {
+                                        const response = await context.fetch<any>({
+                                                url: "http://localhost:8000",
+                                                path: "/diacritize",
+                                                method: "POST",
+                                                headers: { "Content-Type": "application/json" },
+                                                body: JSON.stringify({
+                                                        text,
+                                                        models: ["catt", "tashkeel3", "mishkal"],
+                                                }),
+                                                timeout: 1000 * 1
+                                        });
+                                        
+                                        const json = JSON.parse(response.data)
+                                        return json
+                                        
+                                })
+                                console.log("validateDiacritization", correctionPatches)
+                                text = applyTashkeelPatches(text, correctionPatches, 3)
+                        }
+                        catch(err: any) {
+                                lastTashkeelError = Date.now()
+                                console.error(`Cannot validate tashkeel. Error: ${err.message}. stack: ${err.stack}`)
+                        }
+
+                }
                 if (localeCode) {
                         const toWords = new ToWords({
                                 localeCode
@@ -81,7 +118,17 @@ export const createService = (
                                         .replace(/[.,٫،]/g, '.');
 
 
-                                const res = toWordsSA.convert(Number(number));
+                                // const res = toWordsSA.convert(Number(number));
+
+                                const options = {
+                                        AG: 'on',
+                                        Comma: 'on',
+                                        SplitHund: 'on',
+                                        Miah: 'on',
+                                } as const;
+                                
+                                const res = nArabicWords(Number(number), options);
+      
 
                                 console.log(`[toWords] [ar-SA] ${number} -> ${res} `);
 
@@ -101,16 +148,24 @@ export const createService = (
                                 return res + ' . '; // space to fix 10x to ten x, dot to make tts pause between numbers
                         });
 
-                        text = simplifyTashkeel(text)
+                        // text = simplifyTashkeel2(text, true)
+                        
+
+                        // text = await tashkeelWithIchkil(text) // Ichkil is not accurate
+
                         // fs.appendFileSync(`./initOpenAILiveText-3.txt`, raw + (input.stepIndex === 0 ? '\n---------\n' : '\n'), 'utf-8')
                 }
 
                 text = replaceStandaloneArabicLetters(text)
-                text = normalizeMathSymbols(text)
+                if(textStepsTask.input?.lang == "ar") {
+                        text = simplifyTashkeel3(text, true) // after toWords to simplify after as well.
+                        text = normalizeMathSymbols(text)
+                }
 
                 const output: PreTTSOutput = {
                         text,
-                        cc,                        
+                        cc,       
+                        correctionPatches,                 
                 }
                 return {
                         output
@@ -163,7 +218,15 @@ export const createService = (
 
               const mathSymbolReplacements: [string, string][] = [
                 ['÷', "مقسوم على"],
+                ['×', "ضرب"],
+                // ['/', "على"],
+                ['⁄', "على"], // math symbol
                 ['±', "موجب سالب"],
+                ['∞', "ما لا نهاية"],
+                ['π', "باي"],
+                ['°', "درجة"],
+                ['²', 'تربيع'],
+                ['³', 'تكعيب'],
               ]
               export function normalizeMathSymbols(text: string): string {
                 return mathSymbolReplacements.reduce(
@@ -187,12 +250,25 @@ export const createService = (
                 "٩": "تسعة",
               };
 
+        //       export function decimalToArabicSpeech(text: string): string {
+        //         return text.replace(
+        //           /([٠-٩]+)[.,،٫]([٠-٩]+)/g,
+        //           (_, integer: string, fraction: string) =>
+        //             `${integer} فاصلة ${[...fraction]
+        //               .map((digit) => arabicDigitNames[digit])
+        //               .join(" ")}`
+        //         );
+        //       }
+
+        // updated to keep the decimal as digits not words       when they are less than 3 digits.
               export function decimalToArabicSpeech(text: string): string {
                 return text.replace(
                   /([٠-٩]+)[.,،٫]([٠-٩]+)/g,
                   (_, integer: string, fraction: string) =>
-                    `${integer} فاصلة ${[...fraction]
-                      .map((digit) => arabicDigitNames[digit])
-                      .join(" ")}`
+                    `${integer} فاصلة ${
+                      fraction.length > 2
+                        ? [...fraction].map((digit) => arabicDigitNames[digit]).join(" ")
+                        : fraction
+                    }`
                 );
               }

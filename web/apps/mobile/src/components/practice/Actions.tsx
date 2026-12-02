@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import tokens from '@edu-ai/tokens/tokens.json';
 import { useScreenLayout } from '../../lib/layout';
+import { useDeckRoom } from '../../lib/deck';
 
 // The companion's corner icon (CompanionPanel: 16 in from the end, 16 up;
 // 24 on a tablet) and the gap kept beside it.
@@ -18,7 +19,8 @@ const CARD_EDGE = 20;
 export function useActionsRoom(rows: number): number {
   const insets = useSafeAreaInsets();
   const inCard = useContext(InCard);
-  return (inCard ? CARD_EDGE : insets.bottom + 16) + rows * 52 + (rows - 1) * 8 + 24;
+  const deck = useDeckRoom();
+  return (inCard ? CARD_EDGE : deck || insets.bottom + 16) + rows * 52 + (rows - 1) * 8 + 24;
 }
 
 // The screen's buttons at its bottom, beside the companion's corner icon
@@ -37,10 +39,13 @@ export function Actions({ children }: { children: ReactNode }) {
     );
   }
   const edge = tablet ? 24 : 16;
+  // The deck collapsed (a pill at the bottom's middle): the buttons end above it, across the width. The panel
+  // expanded: as they were, beside the corner (until that's decided).
+  const deck = useDeckRoom();
   const start = tablet ? Math.max(edge, inset) : edge;
-  const end = tablet ? Math.max(edge + CORNER + 16, inset) : edge + CORNER + 16;
+  const end = deck ? start : tablet ? Math.max(edge + CORNER + 16, inset) : edge + CORNER + 16;
   return (
-    <View className="absolute gap-2" style={{ bottom: insets.bottom + edge + 4, start, end }}>
+    <View className="absolute gap-2" style={{ bottom: deck || insets.bottom + edge + 4, start, end }}>
       {children}
     </View>
   );

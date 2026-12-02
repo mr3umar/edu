@@ -1,0 +1,122 @@
+{
+  "star": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. One shiny golden reward star for a kids' game, plump and rounded, soft painted highlights, a thin white rim, centred, filling 70% of the image, on a fully transparent background.",
+    "at": "2026-11-28T13:32:35.910Z"
+  },
+  "star.s26": {
+    "model": "gpt-image-2.6-sunburst",
+    "size": "1024x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. One shiny golden reward star for a kids' game, plump and rounded, soft painted highlights, a thin white rim, centred, filling 70% of the image, on a fully transparent background.",
+    "at": "2026-11-28T13:33:20.861Z"
+  },
+  "sea": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1536",
+    "background": null,
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. A portrait painting of open sea seen from above at about 45 degrees: deep and mid blues with soft lighter patches, faint painted ripples and a few small sparkles of sunlight. Nothing in it: no islands, no boats, no rocks. Evenly spread so the top and bottom edges join when stacked (tileable vertically).",
+    "at": "2026-11-28T13:34:37.764Z"
+  },
+  "isle-tropical": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. Seen from a fixed three-quarter view from above, about 45 degrees, centred, filling about 80% of the image, on a fully transparent background with nothing around it except its own pale shallows fading out. A small tropical island: sandy beach ring, lush green hill, palm trees, a few rocks, turquoise shallows, a small wooden pier on its right side.",
+    "at": "2026-11-28T13:35:08.208Z"
+  },
+  "isle-forest": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. Seen from a fixed three-quarter view from above, about 45 degrees, centred, filling about 80% of the image, on a fully transparent background with nothing around it except its own pale shallows fading out. A small island of rounded green forest: pine and round trees, a meadow with flowers, a stream, a pebble shore, a small wooden pier on its right side.",
+    "at": "2026-11-28T13:35:40.338Z"
+  },
+  "isle-desert": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. Seen from a fixed three-quarter view from above, about 45 degrees, centred, filling about 80% of the image, on a fully transparent background with nothing around it except its own pale shallows fading out. A small desert island: golden dunes, a little oasis with palms and a blue pool, cacti, sandstone rocks, a small wooden pier on its right side.",
+    "at": "2026-11-28T13:36:10.728Z"
+  },
+  "isle-snow": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. Seen from a fixed three-quarter view from above, about 45 degrees, centred, filling about 80% of the image, on a fully transparent background with nothing around it except its own pale shallows fading out. A small snowy island: soft snow fields, a few snowy pines, ice shelves at the edge, a frozen pond, a small wooden pier on its right side.",
+    "at": "2026-11-28T13:36:39.098Z"
+  },
+  "isle-volcano": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. Seen from a fixed three-quarter view from above, about 45 degrees, centred, filling about 80% of the image, on a fully transparent background with nothing around it except its own pale shallows fading out. A small friendly volcanic island: a gentle volcano with a soft wisp of steam (not scary), green slopes, dark sand beach, a small wooden pier on its right side.",
+    "at": "2026-11-28T13:37:08.088Z"
+  },
+  "isle-finish": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. Seen from a fixed three-quarter view from above, about 45 degrees, centred, filling about 80% of the image, on a fully transparent background with nothing around it except its own pale shallows fading out. The voyage's final island: a sandy hill with a tall wooden flagpole and a big violet flag pointing right, a wooden treasure chest with gold trim on the beach, palms, a small wooden pier on its right side.",
+    "at": "2026-11-28T13:37:36.638Z"
+  },
+  "chest": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. Two treasure chests side by side, three-quarter view, centred, on a fully transparent background: on the left a closed wooden chest with gold trim and a lock; on the right the same chest open with a soft golden glow and gold stars inside.",
+    "at": "2026-11-28T13:38:05.396Z"
+  },
+  "badges": {
+    "model": "gpt-image-1.5",
+    "size": "1536x1024",
+    "background": "transparent",
+    "ref": null,
+    "prompt": "Storybook game art for children aged 6 to 12, hand-painted in soft gouache and watercolour texture, clean readable shapes, gentle edge lighting, detailed but calm. Warm sunlight from the top-left, soft coloured shadows, never black. Palette: sea blues #2E9BDA and #5CC3EE, pale shallows #B5E8FA, warm sand #F4D58D, fresh grass #7ACB5A, coral #F07A5A, sunny yellow #FFC93D, warm wood #C98F55, flag violet #8E78FF. No text, no letters, no numbers, no logos, no people, no characters, no faces, no animals' faces, no UI, no frame, no border, no vignette. Three round reward badges for a kids' learning game in a row, each a painted medallion with a small ribbon, on a fully transparent background: one with a little island and a flag (first stop), one with a golden star (perfect score), one with a ship's wheel (halfway). No text.",
+    "at": "2026-11-28T13:38:45.258Z"
+  },
+  "sketch-a": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1536",
+    "background": null,
+    "ref": null,
+    "prompt": "Loose concept sketch, pencil and light watercolour wash on paper, for a children's learning game screen in portrait (a phone screen). Not a finished painting: quick, expressive lines, a few colours. No readable text anywhere: draw any writing as short scribbled ink lines. No people, no characters, no faces. A vertical sea chart (old parchment map) fills the screen. Down it runs a dotted ink route. Along the route, five small old paper letters are pinned to the map, one per stop of a learning plan, each with a short list of three tasks drawn as tiny checkboxes and scribbles: the first two papers are open, their tasks ticked in red ink and three small gold stars at the bottom; the third paper is open, glowing softly, with two tasks still unticked; the last two are folded letters sealed with red wax, unopened. At the bottom of the route, a small treasure chest.",
+    "at": "2026-11-28T14:37:11.855Z"
+  },
+  "sketch-b": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1536",
+    "background": null,
+    "ref": null,
+    "prompt": "Loose concept sketch, pencil and light watercolour wash on paper, for a children's learning game screen in portrait (a phone screen). Not a finished painting: quick, expressive lines, a few colours. No readable text anywhere: draw any writing as short scribbled ink lines. No people, no characters, no faces. A vertical screen with a soft sea-blue background. A thick sailor's rope winds down the screen like a path. Tied along the rope are five small parchment scrolls, one per stop of a learning plan: the first two are unrolled, showing a short list of three tasks as tiny ink checkboxes ticked in red and three small gold stars; the third is unrolled and highlighted, half its tasks done; the last two are still rolled up and tied with a ribbon. The rope ends at a small treasure chest at the bottom.",
+    "at": "2026-11-28T14:37:31.403Z"
+  },
+  "sketch-c": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1536",
+    "background": null,
+    "ref": null,
+    "prompt": "Loose concept sketch, pencil and light watercolour wash on paper, for a children's learning game screen in portrait (a phone screen). Not a finished painting: quick, expressive lines, a few colours. No readable text anywhere: draw any writing as short scribbled ink lines. No people, no characters, no faces. A vertical screen like a captain's logbook spread on a wooden desk. Down the screen, five torn old logbook pages are stuck at slight angles with tape and red wax seals, one per stop of a learning plan, linked by hand-drawn ink arrows. Each page has a small sketched header and a list of three tasks as tiny checkboxes and scribbles: the first two pages have ticks in red ink, a wax seal and three small gold stars; the third page is fresh and highlighted with half its tasks done; the last two pages are blank and faded, waiting. A small compass and a treasure chest sketched at the bottom.",
+    "at": "2026-11-28T14:37:48.454Z"
+  },
+  "ref-plan-a": {
+    "model": "gpt-image-1.5",
+    "size": "1024x1536",
+    "background": null,
+    "ref": "out/sketch-a-1.png,out/home-day-1.png",
+    "prompt": "Turn the sketch into a finished, detailed illustration for a children's learning game screen in portrait (a phone screen), keeping its layout: an old parchment sea chart filling the screen, a compass rose at the top right, a small sailing ship at the top left, coastlines and pale sea washes around the edges. A dotted ink route runs down the chart. Along it, five old paper notes pinned to the map, one per stop of a learning plan: the first two open, each with a short list of three tasks as small ink checkboxes ticked in red ink and three small gold stars; the third open and softly glowing, two tasks still unticked; the last two are folded envelopes sealed with red wax, unopened. The route ends at a small wooden treasure chest at the bottom. Medium: fine sepia ink lines with soft watercolour washes on warm paper, detailed and carefully finished, the same warm morning light and the same gentle palette as the second image (sea blues, sage green, warm sand, cream paper, red wax, gold stars, a touch of violet). No readable text anywhere: any writing is short scribbled ink lines. No people, no characters, no faces.",
+    "at": "2026-11-28T14:49:13.205Z"
+  }
+}

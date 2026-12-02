@@ -39,6 +39,8 @@ export const startLiveConversationVad = async (socket: Socket) => {
         const FRAME_DURATION_MS = 32;
         const sender = createRecordingSender(socket, {
                 prerollFrames: Math.ceil(PRE_SPEECH_MS / FRAME_DURATION_MS),
+                // A live conversation (core's RecordingType; the phone records then sends).
+                recordingType: 'live',
                 playingStepId: player.getPlayingStepId,
         });
         let resampleFrame: (frame: Float32Array) => Float32Array;
@@ -89,7 +91,7 @@ export const startLiveConversationVad = async (socket: Socket) => {
                         onVADMisfire: () => {
                                 if (sender.isSpeaking()) sender.misfire();
                         },
-                        onFrameProcessed: (probabilities, frame) => {
+                        onFrameProcessed: (probabilities: { isSpeech?: number } | undefined, frame: Float32Array) => {
                                 // Resample using the session-scoped streaming resampler so interpolation
                                 // carries continuously across frame boundaries (no per-frame seam/crackle).
                                 sender.frame(resampleFrame(frame), probabilities?.isSpeech ?? 0);
@@ -126,7 +128,7 @@ export const startLiveConversationVad = async (socket: Socket) => {
                         if (vadInstance) {
                                 // Stop processing audio and release underlying hardware stream
                                 await vadInstance.destroy();
-                                vadInstance = null;
+                                vadInstance = undefined;
                         }
                         
                         // Reset functional states cleanly

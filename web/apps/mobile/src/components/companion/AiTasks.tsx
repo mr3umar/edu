@@ -1,9 +1,11 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '../ui/text';
 import { AI_TASK_ACTIONS, aiTaskText } from '@edu-ai/core/lib/aiTaskText';
 import { textDirection } from '@edu-ai/core/lib/textDirection';
 import type { AiTaskItem } from '@edu-ai/core/hooks/useLiveAnswer';
 import { useThemeColors } from '../../lib/theme';
 import { AlertIcon, CheckIcon, CloseIcon, StopIcon } from './icons';
+import { textDirStyle } from '../../lib/textDir';
 
 // The companion's background tasks (the web's AiTasks; their words core's):
 // a small row each, what it's doing and how it went; a running one can be
@@ -34,7 +36,7 @@ export function AiTasks({ tasks, lang, onStop, onDismiss }: {
             ) : (
               <StopIcon color={colors['text-muted']} size={14} />
             )}
-            <Text className={`flex-1 font-body text-[13.5px] ${failed ? 'text-danger-ink' : 'text-text'}`} style={{ writingDirection: textDirection(text) }}>
+            <Text className={`flex-1 font-body text-[13.5px] ${failed ? 'text-danger-ink' : 'text-text'}`} style={textDirStyle(textDirection(text))}>
               {text}
             </Text>
             <Pressable

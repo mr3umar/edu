@@ -35,6 +35,11 @@ export const createService = (
         const data: BookE['data'] = {
             title: params.title,
             language: params.language,
+            pdfContentType: params.pdfContentType,
+            pageDir: params.pageDir,
+            pageDirSource: params.pageDirSource,
+            textDir: params.textDir,
+            fingerprint: params.fingerprint,
         };
 
         const pk = params.id ? {

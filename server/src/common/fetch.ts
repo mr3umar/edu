@@ -1,8 +1,9 @@
 import * as http from 'http';
 import * as http2 from 'http2';
 import * as https from 'https';
-import { Fetch, HTTPError } from '@dija/gormic-service-kit-domain';
+import { HTTPError } from '@dija/gormic-service-kit-domain';
 import * as URL from 'url';
+import { Fetch } from 'edu-ai-domain';
 
 // const factory = {
 //     create: function () {
@@ -108,7 +109,7 @@ export const createServiceFetch = (url?: string) => {
                                 "content-type": "application/json",
                                 "content-length": Buffer.byteLength(body as string),
                                 ...options.headers,
-                                timeout: TIMEOUT,
+                                timeout: options.timeout ?? TIMEOUT,
                             },
                         )
                     
@@ -118,7 +119,7 @@ export const createServiceFetch = (url?: string) => {
                     req.on('timeout', () => {
                         // pool.release(client).catch(() => {});
 
-                        rej(new HTTPError(408, `timeout exceeded (${TIMEOUT}). URL: ${url}${options.path}`, origin));
+                        rej(new HTTPError(408, `timeout exceeded (${options.timeout ?? TIMEOUT}). URL: ${url}${options.path}`, origin));
                         req.destroy();
                     });
 
@@ -173,6 +174,7 @@ export const createServiceFetch = (url?: string) => {
             // const lib = (protocol == 'https:' ? client.https : client.http) as typeof http;
             const lib = (protocol == 'https:' ? https : http);
 
+            console.log(options, ">>>>222")
             return new Promise<any>((res, rej) => {
                 const origin = {
                     options,
@@ -188,7 +190,7 @@ export const createServiceFetch = (url?: string) => {
                                 path: options.path,
                                 headers: {...options.headers, 'Connection': 'keep-alive'},
                                 method: options.method,
-                                timeout: TIMEOUT,
+                                timeout: options.timeout ?? TIMEOUT,
                                 agent: protocol == 'https:' ? agentTLS : agent,
                             },
                             (resp) => {
@@ -215,12 +217,12 @@ export const createServiceFetch = (url?: string) => {
                                 });
                             },
                         )
-                    req.setTimeout(TIMEOUT)
+                    req.setTimeout(options.timeout ?? TIMEOUT)
                     
                     req.on('timeout', () => {
                         // pool.release(client).catch(() => {});
 
-                        rej(new HTTPError(408, `timeout exceeded (${TIMEOUT}). URL: ${url}${options.path}`, origin));
+                        rej(new HTTPError(408, `timeout exceeded (${options.timeout ?? TIMEOUT}). URL: ${url}${options.path}`, origin));
                         req.destroy();
                     });
 

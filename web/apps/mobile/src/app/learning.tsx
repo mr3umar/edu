@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../components/ui/text';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { KnowledgeItem, KnowledgeTopic } from '@edu-ai/core/api/knowledgeItem';
 import { errorMessage } from '@edu-ai/core/api/rest/apiError';
 import { useLearningPage, type LearningParams } from '@edu-ai/core/hooks/useLearningPage';
-import { formatDay, formatMonthYear, topicLabel } from '@edu-ai/core/lib/learningNames';
+import { formatDay, formatMonthYear, topicLabel, topicSummary } from '@edu-ai/core/lib/learningNames';
 import { LEARNING_WORDS } from '@edu-ai/core/lib/learningWords';
 import { textDirection } from '@edu-ai/core/lib/textDirection';
 import { CloseIcon } from '../components/companion/icons';
-import { WeekTile } from '../components/home/WeekTile';
+import { LearningDays } from '../components/home/LearningDays';
 import { ItemTile } from '../components/learning/ItemTile';
 import { JourneyChart } from '../components/learning/JourneyChart';
 import { Button } from '../components/ui/button';
@@ -22,6 +23,7 @@ import { useSubjectInfo } from '../lib/subjects';
 import { pageColumn, useScreenLayout } from '../lib/layout';
 import { TileGrid } from '../components/ui/tile-grid';
 import { useThemeColors } from '../lib/theme';
+import { textDirStyle } from '../lib/textDir';
 
 // My learning (the web's LearningView, docs/learning.md; what it shows and
 // how its filters move are core's useLearningPage): the week; the journey
@@ -51,9 +53,9 @@ export default function Learning() {
     <ScrollView className="flex-1 bg-bg" contentInsetAdjustmentBehavior="automatic" contentContainerClassName="gap-2.5 px-3.5 pt-2" contentContainerStyle={[{ paddingBottom: insets.bottom + 96, gap }, pageColumn(tablet)]}>
       <Stack.Screen options={{ title: t.title }} />
 
-      <Loaded loading={progress.loading && !progress.data} placeholder={<Skeleton className="h-60" />}>
+      <Loaded loading={progress.loading && !progress.data} placeholder={<Skeleton className="h-44" />}>
         {progress.data ? (
-          <WeekTile progress={progress.data} lang={lang} />
+          <LearningDays progress={progress.data} lang={lang} />
         ) : (
           !!progress.error && <Notice text={errorMessage(progress.error, lang)} action={{ label: t.retry, onPress: progress.reload }} />
         )}
@@ -189,17 +191,17 @@ export default function Learning() {
             {sections.map(section => {
               const topic = section.topicUid ? items.topics.get(section.topicUid) : undefined;
               const name = topicLabel(topic, lang, section.topicId);
-              const description = topic && (topic.translated?.[lang]?.description || topic.description);
+              const description = topicSummary(topic, lang);
               return (
                 <View key={section.key} className="gap-3.5 rounded-xl bg-surface p-4">
                   <View className="flex-row items-start justify-between gap-3">
                     <View className="shrink gap-1">
                       {!subjectKey && <Text className="font-body-medium text-xs text-text-muted">{info.name(section.subjectKey)}</Text>}
-                      <Text accessibilityRole="header" className="font-body-semibold text-base text-text" style={{ writingDirection: textDirection(name) }}>
+                      <Text accessibilityRole="header" className="font-body-semibold text-base text-text" style={textDirStyle(textDirection(name))}>
                         {name}
                       </Text>
                       {!!description && (
-                        <Text numberOfLines={2} className="font-body text-[13px] leading-5 text-text-muted" style={{ writingDirection: textDirection(description) }}>
+                        <Text numberOfLines={2} className="font-body text-[13px] leading-5 text-text-muted" style={textDirStyle(textDirection(description))}>
                           {description}
                         </Text>
                       )}
@@ -250,7 +252,7 @@ function Chip({ on, small, onPress, dot, label, count }: { on: boolean; small?: 
       className={`flex-row items-center gap-1.5 rounded-full active:scale-97 ${small ? 'h-8 px-3' : 'h-10 px-4'} ${on ? 'bg-primary' : small ? 'bg-surface-2' : 'bg-surface'}`}
     >
       {!!dot && <View className="size-2 rounded-full" style={dot} />}
-      <Text className={text} style={{ writingDirection: textDirection(label) }}>
+      <Text className={text} style={textDirStyle(textDirection(label))}>
         {label}
       </Text>
       {count !== undefined && (

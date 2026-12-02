@@ -36,7 +36,7 @@ print("Initializing PaddleOCR...")
 print("Running OCR...")
 ocr = PaddleOCR(lang="ar", use_angle_cls=True)
 
-img = cv2.imread("./books/images/math-05-1.6.png")
+img = cv2.imread("./tmp/16.png")
 
 result = ocr.ocr(img)
 

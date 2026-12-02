@@ -1,0 +1,277 @@
+{
+ "page": "01a0daff-p14",
+ "status": "draft: written from the page image, to be checked by a person",
+ "page_fields": {
+  "page_type": "questions",
+  "printed_page": "١٥",
+  "running_footer": "الدرس ١-١: الأعداد النسبية"
+ },
+ "items": [
+  {
+   "id": "s1",
+   "type": "title",
+   "number": null,
+   "text": "تأكد",
+   "parent": null
+  },
+  {
+   "id": "n1",
+   "type": "note",
+   "number": null,
+   "text": "المثالان ١، ٢",
+   "parent": "g1"
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "number": null,
+   "text": "اكتب كل كسر اعتيادي أو عدد كسري مما يأتي على صورة كسر عشري:",
+   "parent": "s1"
+  },
+  {
+   "id": "q1",
+   "type": "question",
+   "number": "١",
+   "text": "٤/٥",
+   "parent": "g1"
+  },
+  {
+   "id": "q2",
+   "type": "question",
+   "number": "٢",
+   "text": "٩/١٦",
+   "parent": "g1"
+  },
+  {
+   "id": "q3",
+   "type": "question",
+   "number": "٣",
+   "text": "-١ ٢٩/٤٠",
+   "parent": "g1"
+  },
+  {
+   "id": "q4",
+   "type": "question",
+   "number": "٤",
+   "text": "٥/٩",
+   "parent": "g1"
+  },
+  {
+   "id": "q5",
+   "type": "question",
+   "number": "٥",
+   "text": "٤ ٥/٦",
+   "parent": "g1"
+  },
+  {
+   "id": "q6",
+   "type": "question",
+   "number": "٦",
+   "text": "-٧ ٥/٣٣",
+   "parent": "g1"
+  },
+  {
+   "id": "n2",
+   "type": "note",
+   "number": null,
+   "text": "المثال ٣",
+   "parent": "q7"
+  },
+  {
+   "id": "q7",
+   "type": "question",
+   "number": "٧",
+   "text": "كرة قدم: ضمن تصفيات الدوري السعودي لكرة القدم، لعب فريق (أ) ٢٦ مباراة فاز في ١٥ مباراة منها. أوجد متوسط عدد المباريات التي فاز بها الفريق (أ) إلى أقرب جزء من ألف.",
+   "parent": "s1"
+  },
+  {
+   "id": "n3",
+   "type": "note",
+   "number": null,
+   "text": "المثالان ٤، ٥",
+   "parent": "g2"
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "number": null,
+   "text": "اكتب كل كسر عشري فيما يأتي على صورة كسر اعتيادي أو عدد كسري في أبسط صورة:",
+   "parent": "s1"
+  },
+  {
+   "id": "q8",
+   "type": "question",
+   "number": "٨",
+   "text": "٠,٦",
+   "parent": "g2"
+  },
+  {
+   "id": "q9",
+   "type": "question",
+   "number": "٩",
+   "text": "٠,٣٢",
+   "parent": "g2"
+  },
+  {
+   "id": "q10",
+   "type": "question",
+   "number": "١٠",
+   "text": "-١,٥٥",
+   "parent": "g2"
+  },
+  {
+   "id": "q11",
+   "type": "question",
+   "number": "١١",
+   "text": "-٠,٥",
+   "parent": "g2"
+  },
+  {
+   "id": "q12",
+   "type": "question",
+   "number": "١٢",
+   "text": "-٣,٨̅",
+   "parent": "g2"
+  },
+  {
+   "id": "q13",
+   "type": "question",
+   "number": "١٣",
+   "text": "٢,١٥",
+   "parent": "g2"
+  },
+  {
+   "id": "s2",
+   "type": "title",
+   "number": null,
+   "text": "تدرب وحل المسائل",
+   "parent": null
+  },
+  {
+   "id": "b1",
+   "type": "box",
+   "number": null,
+   "text": "إرشادات للأسئلة\nللأسئلة | انظر الأمثلة\n١٤-١٨ | ١\n١٩-٢١ | ٢\n٢٢-٢٥ | ٣\n٢٦-٢٩ | ٤\n٣٠-٣٣ | ٥",
+   "parent": "s2"
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "number": null,
+   "text": "اكتب كل كسر اعتيادي أو عدد كسري مما يأتي على صورة كسر عشري:",
+   "parent": "s2"
+  },
+  {
+   "id": "q14",
+   "type": "question",
+   "number": "١٤",
+   "text": "٢ ١/٨",
+   "parent": "g3"
+  },
+  {
+   "id": "q15",
+   "type": "question",
+   "number": "١٥",
+   "text": "٢/٥",
+   "parent": "g3"
+  },
+  {
+   "id": "q16",
+   "type": "question",
+   "number": "١٦",
+   "text": "٧/٨٠",
+   "parent": "g3"
+  },
+  {
+   "id": "q17",
+   "type": "question",
+   "number": "١٧",
+   "text": "٣٣/٤٠",
+   "parent": "g3"
+  },
+  {
+   "id": "q18",
+   "type": "question",
+   "number": "١٨",
+   "text": "-٧/١٦",
+   "parent": "g3"
+  },
+  {
+   "id": "q19",
+   "type": "question",
+   "number": "١٩",
+   "text": "٦/١١",
+   "parent": "g3"
+  },
+  {
+   "id": "q20",
+   "type": "question",
+   "number": "٢٠",
+   "text": "٤/٣٣",
+   "parent": "g3"
+  },
+  {
+   "id": "q21",
+   "type": "question",
+   "number": "٢١",
+   "text": "-٧ ٨/٤٥",
+   "parent": "g3"
+  },
+  {
+   "id": "g4",
+   "type": "group",
+   "number": null,
+   "text": "مدارس: للأسئلة ٢٢ - ٢٥، استعمل الجدول المجاور حول طلاب إحدى المدارس.",
+   "parent": "s2"
+  },
+  {
+   "id": "t1",
+   "type": "table",
+   "number": null,
+   "text": "عدد الأخوة | الكسر الذي يمثل نسبة الطلاب\n٠ | ١/١٥\n١ | ١/٣\n٢ | ٥/١٢\n٣ | ١/٦\n٤ فما فوق | ١/٦٠",
+   "parent": "g4"
+  },
+  {
+   "id": "q22",
+   "type": "question",
+   "number": "٢٢",
+   "text": "اكتب الكسر العشري الذي يمثل نسبة الطلاب الذين ليس لهم إخوة.",
+   "parent": "g4"
+  },
+  {
+   "id": "q23",
+   "type": "question",
+   "number": "٢٣",
+   "text": "اكتب الكسر العشري الذي يمثل نسبة الطلاب الذين لهم ثلاثة إخوة.",
+   "parent": "g4"
+  },
+  {
+   "id": "q24",
+   "type": "question",
+   "number": "٢٤",
+   "text": "اكتب الكسر العشري الذي يمثل نسبة الطلاب الذين لديهم أخ واحد مقربا إلى أقرب جزء من ألف.",
+   "parent": "g4"
+  },
+  {
+   "id": "q25",
+   "type": "question",
+   "number": "٢٥",
+   "text": "اكتب الكسر العشري الذي يمثل نسبة الطلاب الذين لديهم أخوان مقربا إلى أقرب جزء من ألف.",
+   "parent": "g4"
+  },
+  {
+   "id": "f1",
+   "type": "footer",
+   "number": null,
+   "text": "الدرس ١-١: الأعداد النسبية",
+   "parent": null
+  },
+  {
+   "id": "f2",
+   "type": "footer",
+   "number": null,
+   "text": "١٥",
+   "parent": null
+  }
+ ]
+}

@@ -10,7 +10,7 @@ import { PreTTS } from '../../pre-tts/index.js';
 import { StartTask } from '../../start/index.js';
 import { UpdateTask } from '../../update/index.js';
 import { Def, serviceName } from './def.js';
-import { QuizQuestionContent } from '../../../entities/QuizQuestion.js';
+import { QuizQuestionContent, QuizSolution } from '../../../entities/QuizQuestion.js';
 
 export const createService = (
         context: {
@@ -60,7 +60,7 @@ export const createService = (
                             userInput += JSON.stringify({
                                 id: newId,
                                 name: it.name,
-                                description: it.description,
+                                presentation: it.presentation,
                                 type: it.type,
                             })
                         })
@@ -79,7 +79,11 @@ export const createService = (
                     
                     for(let i=0; i<questions.length; i++) {
                         const question = questions[i]
-                        const solution = question.content.solution
+                        const solution = {
+                            type: question.content.type,
+                            ...question.content.solution,
+                        } as QuizSolution
+                        
                         delete (question.content as any).solution;
 
                         await depends.createQuizQuestion({
@@ -94,7 +98,7 @@ export const createService = (
                             prompt: question.prompt,
                             hint: question.hint,
                             content: question.content,
-                            solution: solution,
+                            solution,
                         }, scope)
                     }
 
@@ -141,3 +145,6 @@ export const createService = (
 
 
         });
+
+        
+

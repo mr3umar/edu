@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import './PopupModal.css';
 
-export const PopupModal = ({ isOpen, onClose, children }) => {
+export const PopupModal = ({ isOpen, onClose, children }: { isOpen: boolean; onClose: () => void; children: ReactNode }) => {
   
   // Prevent background page body from scrolling when modal is active
   useEffect(() => {

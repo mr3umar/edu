@@ -16,12 +16,13 @@ export const createService = (
         };
     },
 ) =>
-    createBaseService<Def>(serviceName, ["knowledgeUid","subjectKey", "id", "name", "description"], async (params, scope, errorout, warn) => {
+    createBaseService<Def>(serviceName, ["knowledgeUid","subjectKey", "id", "name", "summary"], async (params, scope, errorout, warn) => {
         const data: KnowledgeTopicE['data'] = {
             subjectKey: params.subjectKey,
             name: params.name,
-            description: params.description,
-            pageIndexes: params.pageIndexes,
+            summary: params.summary,
+            keyTakeaways: params.keyTakeaways,
+            sectionIndexes: params.sectionIndexes,
         };
 
         const parentPk = UID_SCHEMA.knowledges.generate().pk

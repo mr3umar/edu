@@ -14,6 +14,7 @@ export const createService = (
     context: {
         getClientLanguage: Context.getClientLanguage
         sendToClient: Context.sendToClient
+        appendFile: Context.AppendFile
     },
     depends: {
         tajData: {
@@ -51,6 +52,8 @@ export const createService = (
             completed: params.completed,
     }
         await context.sendToClient(scope, msg);
+
+        await context.appendFile(scope, "assistant-audio", params.uploadUid, undefined, undefined, params.completed, params.chunkIndex, params.chunk)
         
         return {
                 output: {

@@ -1,3 +1,4 @@
+import { TextStepOutputChunk } from "./entities/Task.js";
 
 export type Errors =
     | 'UnknownError'
@@ -93,6 +94,10 @@ export type Fetch = <T>(options: {
     headers: { [key: string]: string };
     body?: any;
     returnType?: 'string' | 'buffer' | 'base64' // default string
+    /**
+     * timeout in ms
+     */
+    timeout?: number;
 }) => Promise<{
     statusCode?: number;
     data?: T;
@@ -223,6 +228,7 @@ export type ExcelBorderStyle = {
     },
 };
 
+export type LangDir = 'rtl' | 'ltr'
 
 export type SocketNewStepMessage = {
     event: "new-step",
@@ -245,15 +251,27 @@ export type SocketNewAudioStreamMessage = {
     /**
      * Local ID
      */
-        lineId: string, // local id
-        /**
-         * html support like step text before
-         */
-        text: string, 
-        lang: "ar" | "en",
-        wordsIds: string[],
-        lineClassName?: string;
-        partId?: string;
+    lineId: string, // local id
+    /**
+     * html support like step text before
+     */
+    text: string, 
+    lang: "ar" | "en",
+    wordsIds: string[],
+    lineClassName?: string;
+    partId?: string;
+    showVisualOfStepId?: TextStepOutputChunk["lines"]["0"]["showVisualOfStepId"]
+    effects?: TextStepOutputChunk["lines"]["0"]["effects"]
+    textOnly?: boolean
+}
+export type SocketUpdateAudioStreamMessage = {
+    event: "update-audio-stream",
+    requestId: string,
+    stepId: string,
+    lineId: string,
+    partId?: string;
+    showVisualOfStepId?: TextStepOutputChunk["lines"]["0"]["showVisualOfStepId"]
+    effects?: TextStepOutputChunk["lines"]["0"]["effects"]
 }
 
 export type SocketAudioChunkMessage = {
@@ -289,3 +307,9 @@ export type RichText = string;
 
 export type DistributiveOmit<T, K extends PropertyKey> =
     T extends unknown ? Omit<T, K> : never;
+
+
+export type Lang = 'ar' | 'en'
+
+export type PdfContentType = "text" | "scanned" | "empty" | "mixed"
+export type PdfPageContentType = "text" | "scanned" | "empty";

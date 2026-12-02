@@ -1,0 +1,23 @@
+# Development setup: see docs/development.md.
+#
+#   docker compose up --build
+#
+# Paths below assume the PDF folder is a sibling of this project
+# (../server), matching request paths like "../server/files/pdf/...".
+# Adjust the left-hand side if yours is elsewhere.
+
+services:
+  api:
+    build: .
+    # The Mac's CPU is Intel (x86_64), so this runs natively, not emulated.
+    platform: linux/amd64
+    ports:
+      - "8000:8000"
+    volumes:
+      # Code: edits apply on restart, no rebuild needed.
+      - .:/app
+      # PDFs: the same relative location as outside Docker, so request
+      # paths like ../server/files/pdf/... keep working.
+      - ../server:/server
+      # PaddleOCR models already downloaded on the Mac (same files on Linux).
+      - ~/.paddlex:/root/.paddlex

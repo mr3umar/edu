@@ -42,7 +42,7 @@ export const createService = (
             })
         )).filter(notEmpty)
 
-        const subjectKeys = new Set([...knowledges.map(k => k.items.map(it => it.subjectKey)).flat()])
+        const subjectKeys = new Set([...knowledges.map(k => k.topics.map(it => it.subjectKey)).flat()])
 
 
         return {

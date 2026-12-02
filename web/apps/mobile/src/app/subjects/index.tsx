@@ -1,4 +1,5 @@
-import { I18nManager, Pressable, ScrollView, Text, View } from 'react-native';
+import { I18nManager, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../../components/ui/text';
 import { Link, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLearningProgress } from '@edu-ai/core/api/learning';
@@ -8,6 +9,7 @@ import { COMPANION_WORDS } from '@edu-ai/core/lib/companionWords';
 import { LEARNING_WORDS, userSubjects } from '@edu-ai/core/lib/learningWords';
 import { textDirection } from '@edu-ai/core/lib/textDirection';
 import { BackIcon } from '../../components/companion/icons';
+import { SubjectIcon } from '../../components/learning/SubjectIcon';
 import { Loaded, Skeleton } from '../../components/ui/loaded';
 import { Notice } from '../../components/ui/notice';
 import { getAppLang } from '../../lib/appLanguage';
@@ -15,11 +17,12 @@ import { useSubjectInfo } from '../../lib/subjects';
 import { pageColumn, useScreenLayout } from '../../lib/layout';
 import { TileGrid } from '../../components/ui/tile-grid';
 import { useThemeColors } from '../../lib/theme';
+import { textDirStyle } from '../../lib/textDir';
 
 // Every subject (the web's SubjectsView, docs/learning.md): every one of the
 // learner's (listSubjects), learned in or not, the most learned first (core's
-// userSubjects), each a row on its tint's square with what's
-// learned, its name and topics, opening its page. From home's «عرض الكل».
+// userSubjects), each a row: its icon on its tint (the web's), its name and
+// topics, what's learned, opening its page. From home's «عرض الكل».
 export default function Subjects() {
   const lang = getAppLang();
   const t = LEARNING_WORDS[lang];
@@ -57,17 +60,14 @@ export default function Subjects() {
               return (
                 <Link key={subject.subjectKey} href={{ pathname: '/subjects/[key]', params: { key: subject.subjectKey } }} asChild>
                   <Pressable accessibilityRole="link" className="flex-row items-center gap-3.5 rounded-2xl bg-surface p-3.5 active:scale-97">
-                    <View className="size-14 items-center justify-center rounded-xl" style={tint.fill}>
-                      <Text className="font-title-medium text-[22px] tracking-tight" style={[tint.ink, { fontVariant: ['tabular-nums'] }]}>
-                        {subject.learned}
-                      </Text>
-                    </View>
+                    <SubjectIcon subjectKey={subject.subjectKey} lang={lang} size={56} />
                     <View className="flex-1 gap-0.5">
-                      <Text numberOfLines={1} className="font-body-semibold text-[15px] text-text" style={{ writingDirection: textDirection(name) }}>
+                      <Text numberOfLines={1} className="font-body-semibold text-[15px] text-text" style={textDirStyle(textDirection(name))}>
                         {name}
                       </Text>
                       <Text className="font-body text-[13px] text-text-muted">{subject.learned > 0 ? t.topicsCount(subject.topics) : t.notStarted}</Text>
                     </View>
+                    <Text className="font-title-medium text-[17px] text-text" style={{ fontVariant: ['tabular-nums'] }}>{subject.learned}</Text>
                     {/* Onward: the way the text goes. */}
                     <BackIcon color={colors['text-faint']} rtl={!I18nManager.isRTL} />
                   </Pressable>

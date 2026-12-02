@@ -9,5 +9,8 @@
   },
   "peerDependencies": {
     "react": ">=19"
+  },
+  "dependencies": {
+    "@edu-ai/tokens": "*"
   }
 }

@@ -4,6 +4,7 @@ import { Context } from '../../context.js';
 import { GetKnowledge } from '../../knowledge/index.js';
 import { ListUserKnowledgeAssessments } from '../list-by-user/index.js';
 import { Def, serviceName } from './def.js';
+import { notEmpty } from '../../functions/not-empty.js';
 
 export const createService = (
     context: {
@@ -30,11 +31,16 @@ export const createService = (
         const knowldgeUids = [params.resourceUid]
 
 
-        const knowldges = await Promise.all(
+        const knowldges = (await Promise.all(
             knowldgeUids.map(async knowldgeUid => {
-                return (await (depends.getKnowledge({ uid: knowldgeUid }, scope))).data.item
+                try {
+                    return (await (depends.getKnowledge({ uid: knowldgeUid }, scope))).data.item
+                }
+                catch(err){
+                    console.warn(`Cannot load knowledge of resource ${params.resourceUid}`)
+                }
             })
-        )
+        )).filter(notEmpty)
 
         // const terms = knowldges.map(k => k.terms).flat()
         // const concepts = knowldges.map(k => k.concepts).flat()
@@ -45,7 +51,7 @@ export const createService = (
         const data: Def["Data"] = {
             knowledgeItems: knowledgeItems.map(t => {
                 const assess = assessments.map(a => a.items).flat()
-                const as = assess.findLast(ta => ta.knowledgeUid == t.uid)
+                const as = assess.findLast(ta => ta.knowledgeItemUid == t.uid)
                 let level = as?.level
                 if(level == "low" && assess.find(a => a.level == "high" || a.level == "medium")) {
                     level = "medium"
@@ -71,6 +77,9 @@ export const createService = (
 
         if(params.include?.includes("topics")) {
             data.topics = topics.filter(t => knowledgeItems.find(it => it.topicUid == t.uid))
+        }
+        if(params.include?.includes("topicSummaries")) {
+            data.topicSummaries = [] // TODO
         }
 
         return data

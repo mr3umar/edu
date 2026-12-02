@@ -125,3 +125,51 @@ export function simplifyTashkeel(text: string, dropCaseEndings = true): string {
   return t;
 }
 
+// update to disable sukun removal, issue: وَاذْكُرْ => pronounce with ضمة على الذاء
+export function simplifyTashkeel2(text: string, dropCaseEndings = true): string {
+  let t = text.normalize('NFC').replace(/\u0640/g, '');   // tatweel ـ
+
+  t = t.replace(/\u064E(?=[اى])/g, '')                    // fatha before alif  (ـَا)
+       .replace(/\u0650(?=ي(?![\u064B-\u0651]))/g, '')    // kasra before long ī (ـِي)
+       .replace(/\u064F(?=و(?![\u064B-\u0651]))/g, '');   // damma before long ū (ـُو)
+
+  if (dropCaseEndings) {
+    // const END = '\\u0651?(?:[\\s\\p{P}]|$)';              // word end, keep shadda
+    // t = t.replace(new RegExp(`\\u064B(?=[اى](?:[\\s\\p{P}]|$))`, 'gu'), '') // ـًا
+    //      .replace(new RegExp(`[\\u064B-\\u0650](?=${END})`, 'gu'), '');   // final vowel/tanween
+
+    // to remove also:
+    t = t
+      // Remove tanween fath followed by alif or alif maqsura at word end
+      .replace(/\u064B(?=[اى](?:[\s\p{P}]|$))/gu, '')
+      // Remove final short vowels, tanween and sukoon; preserve shadda
+      .replace(/[\u064B-\u0650\u0652](?=[\s\p{P}]|$)/gu, '');
+
+
+      // This is safer because sukoon can carry useful pronunciation information. Also, test the special اً case separately: removing fathatan but retaining its supporting alif may be acceptable depending on your TTS engine.
+      // t = t.replace(/[\u064B-\u0650](?=[\s\p{P}]|$)/gu, '');
+  }
+  return t;
+}
+
+
+
+export function simplifyTashkeel3(
+  text: string,
+  dropCaseEndings = true,
+): string {
+  let t = text.normalize('NFC').replace(/\u0640/g, '');
+
+  // Remove predictable marks before long vowels.
+  t = t
+    .replace(/\u064E(?=[اى])/g, '') // fatha before alif/ى
+    .replace(/\u0650(?=ي)/g, '')    // kasra before ya
+    .replace(/\u064F(?=و)/g, '');   // damma before waw
+
+  if (dropCaseEndings) {
+    // Remove final short vowels and tanween, preserving shadda.
+    t = t.replace(/[\u064B-\u0650]+(?=[\s\p{P}]|$)/gu, '');
+  }
+
+  return t;
+}

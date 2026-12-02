@@ -1,5 +1,9 @@
+import { tapWasTaken } from '../../lib/tapGuard';
+import { requestGlare } from '@edu-ai/core/lib/partsGlare';
+import { DECK_H, deckBottomOf } from '../../lib/deck';
 import { Profiler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, I18nManager, Image, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, I18nManager, Image, useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/ui/text';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PageM } from '@edu-ai/core/domain';
@@ -8,15 +12,17 @@ import { clarifyPart, type PartAction } from '@edu-ai/core/api/books';
 import { ApiError } from '@edu-ai/core/api/rest/apiError';
 import { useOpenBook } from '@edu-ai/core/hooks/useOpenBook';
 import { sectionAt, sectionLabel, sectionStarts, sortedSections } from '@edu-ai/core/lib/bookSections';
-import { bookDirection } from '@edu-ai/core/lib/bookDirection';
+import { bookDirection, bookUi } from '@edu-ai/core/lib/bookDirection';
 import { createMarksFollower } from '@edu-ai/core/lib/marksFollower';
 import { useLoadingPlaceholder } from '@edu-ai/core/lib/useLoadingPlaceholder';
 import { PageStrip, type PageStripHandle } from '../../components/reader/PageStrip';
-import { ReaderHeader } from '../../components/reader/ReaderHeader';
-import { useAutoHide } from '../../hooks/useAutoHide';
+import { PageScrubber, READER_HEADER_HEIGHT, ReaderHeader } from '../../components/reader/ReaderHeader';
+import { READER_WORDS } from '@edu-ai/core/lib/readerWords';
+import { useScreenLayout } from '../../lib/layout';
+import { KnowledgeGemButton } from '../../components/reader/KnowledgeGemButton';
+import { useTopicOpening, useTopicStart } from '@edu-ai/core/hooks/useTopicOpening';
 import { useHiddenNavigationBar } from '../../hooks/useHiddenNavigationBar';
 import { setReaderSheet, updateReaderSheetBook } from '../../lib/readerSheet';
-import { tapWasTaken } from '../../lib/tapGuard';
 import { fitPage, ReaderPage } from '../../components/reader/ReaderPage';
 import type { StripBox } from '../../components/reader/PageStrip';
 import { Notice } from '../../components/ui/notice';
@@ -57,11 +63,11 @@ const HIDDEN_HEADER = { headerShown: false } as const;
 // The spotlight's zoom (as the web's header button; when it zooms back out
 // is core's marks follower).
 const SPOTLIGHT_SCALE = 1.5;
+// The header's zoom.
+const ZOOM_SCALE = 1.6;
 
 export default function BookReader() {
-  const { uid, at } = useLocalSearchParams<{ uid: string; at?: string }>();
-  const lang = getAppLang();
-  const t = COPY[lang];
+  const { uid, at, topic } = useLocalSearchParams<{ uid: string; at?: string; topic?: string }>();
   const colors = useThemeColors();
   const dark = useAppScheme() === 'dark';
   const insets = useSafeAreaInsets();
@@ -71,11 +77,29 @@ export default function BookReader() {
   // and what the server can do here (turn the page: the strip scrolls to it;
   // a page's analysis running and done).
   const strip = useRef<PageStripHandle>(null);
-  const open = useOpenBook(uid, {
-    startAt: at !== undefined ? Number(at) || 0 : undefined,
+  // `topic` (a topic's link: core's useTopicOpening, the web's `?topic=`):
+  // opens at the first page one of its items is on, once the learner's items
+  // are in (waiting for them a moment), the knowledge's docked sheet open.
+  // Each time it comes (a topic picked with the reader open too): again.
+  const [openedAtTopic] = useState(topic);
+  const topicOpening = useTopicOpening(uid, openedAtTopic);
+  const [topicStart, setTopicStart] = useState<{ uid: string; n: number }>();
+  const [topicSeen, setTopicSeen] = useState<string | undefined>();
+  if (topic !== topicSeen) {
+    setTopicSeen(topic);
+    if (topic) setTopicStart(was => ({ uid: topic, n: (was?.n ?? 0) + 1 }));
+  }
+  const open = useOpenBook(topicOpening.waiting ? undefined : uid, {
+    startAt: at !== undefined ? Number(at) || 0 : topicOpening.startAt,
     goTo: target => strip.current?.goTo(target),
   });
   const { book, loading, reload, analyzingPages: analyzing, analysisRevisions } = open;
+  // The reader's own words and its header's layout in the book's language
+  // and direction, else the app's (core's bookUi; the web's). The companion
+  // keeps the app's.
+  const ui = bookUi(book, getAppLang());
+  const lang = ui.lang;
+  const t = COPY[lang];
   // The index sheet, if open, follows the book as it loads again.
   useEffect(() => {
     if (book) updateReaderSheetBook(book);
@@ -110,7 +134,9 @@ export default function BookReader() {
   // reader and its pages re-rendered with every change while an answer played.
   const setDocked = useCompanionPick(c => c.setDocked);
   const openPanel = useCompanionPick(c => c.openPanel);
-  const panelHeight = useCompanionPick(c => c.panelHeight);
+  // The page's room at the bottom: the collapsed deck's (no bar alone since
+  // 2026-11-20; the open sheet covers the page, moving it: areaCover).
+  const deckRoom = deckBottomOf(insets.bottom) + DECK_H + 12;
   const areaCover = useCompanionPick(c => c.areaCover);
   // A tablet turned sideways: the companion is a column beside the page
   // (TabletReader; its panel's `side`), the page in the room left, with its
@@ -131,8 +157,7 @@ export default function BookReader() {
     if (target >= 0 && target < bookPages.length) strip.current?.goTo(target);
   };
 
-  // Its own header over the page (ReaderHeader), not the native one.
-  const header = useAutoHide();
+  // Its own header (ReaderHeader), not the native one, always shown.
   // Android's navigation bar out of the way while reading.
   useHiddenNavigationBar();
   const sections = useMemo(() => sortedSections(book), [book]);
@@ -143,9 +168,30 @@ export default function BookReader() {
     : undefined;
   const openSections = () => {
     if (!book) return;
-    setReaderSheet({ book, position, goTo: target => goTo.current(target) });
+    setReaderSheet({
+      book,
+      position,
+      goTo: target => goTo.current(target),
+      // Theme and zoom in the sheet where the header has no room for them.
+      zoom: wide ? undefined : { zoomed: zoomed, toggle: toggleZoom },
+    });
     router.push('/book/sections');
   };
+
+  // Zoom (the web's header button): onto the open page's top, or back out
+  // (a pinch may have changed it: asked as it's tapped).
+  const [zoomed, setZoomed] = useState(false);
+  const toggleZoom = () => {
+    const now = !!strip.current?.isZoomed();
+    if (now) strip.current?.zoomTo(undefined, 1);
+    else {
+      const { width: w, height: h } = pageSize(position);
+      strip.current?.zoomTo({ x: -w / 2, y: -h / 2, width: w, height: h * 0.3 }, ZOOM_SCALE);
+    }
+    setZoomed(!now);
+  };
+  // Room in the header for the theme toggle and zoom (a tablet); else they're in ⋯.
+  const wide = useScreenLayout().tablet;
 
   // The web's rules (docs/reader.md: Keeping the laser and spotlight in
   // view; Phone: zooming in on the spotlight), in what's visible: between
@@ -167,11 +213,10 @@ export default function BookReader() {
           zoomed: () => !!strip.current?.isZoomed(),
           zoomOnto: () => strip.current?.zoomTo(lastMarks.current.spotlight, SPOTLIGHT_SCALE),
           zoomBack: () => strip.current?.zoomTo(undefined, 1),
-          show: force => {
+          // Moved only if they aren't wholly in view (core's rule).
+          show: () => {
             const box = lastMarks.current.spotlight ?? lastMarks.current.laser;
-            if (!box) return;
-            if (force) strip.current?.centre(box);
-            else strip.current?.keepInView(box);
+            if (box) strip.current?.keepInView(box);
           },
         },
         { zoomOnSpotlight: () => true },
@@ -200,9 +245,10 @@ export default function BookReader() {
   // A part's menu: ask the companion, and show its answer in the panel.
   const ask = useMemo(
     () => (partId: string, action: PartAction) => {
-      if (!requireConnection()) return;
+      if (!requireConnection()) return false;
       void clarifyPart(partId, action);
       openPanel('chat');
+      return true;
     },
     [openPanel],
   );
@@ -215,13 +261,21 @@ export default function BookReader() {
     },
     [setPosition],
   );
-  const toggleHeader = header.toggle;
-  // A swipe in from the screen's edge: Back (as the reader's back button).
-  const onEdgeBack = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), []);
-  const onPageTap = useCallback(() => {
-    if (!tapWasTaken()) toggleHeader();
-  }, [toggleHeader]);
-  const pageSize = useCallback((i: number) => fitPage(bookPages[i], width, pageHeight), [bookPages, width, pageHeight]);
+  // Back where the reader was opened from; opened with nothing behind it,
+  // the book's page (the web's). A swipe in from the screen's edge too.
+  const onEdgeBack = useCallback(() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/books/[uid]', params: { uid } })), [uid]);
+  const onPageTap = useCallback(() => {}, []);
+  // A finger let go of the page (not a part's or its menu's tap): the open
+  // page's parts glare once it's still (core's partsGlare).
+  const onPageRelease = useCallback(() => {
+    if (!tapWasTaken()) requestGlare();
+  }, []);
+  // Pages without their size: their images' own, as they load (fitPage).
+  const [naturals, setNaturals] = useState<Record<string, { w: number; h: number }>>({});
+  const onNaturalSize = useCallback((pageUid: string, size: { w: number; h: number }) => {
+    setNaturals(current => (current[pageUid]?.w === size.w && current[pageUid]?.h === size.h ? current : { ...current, [pageUid]: size }));
+  }, []);
+  const pageSize = useCallback((i: number) => fitPage(bookPages[i], width, pageHeight, naturals[bookPages[i]?.uid]), [bookPages, width, pageHeight, naturals]);
   const analyzingKey = analyzing.join(',');
   const renderPage = useCallback(
     (i: number, active: boolean) => (
@@ -239,12 +293,14 @@ export default function BookReader() {
           onAsk={ask}
           onMarks={onMarks}
           failedText={t.pageFailed}
+          natural={naturals[bookPages[i].uid]}
+          onNaturalSize={onNaturalSize}
         />
       </Profiler>
     ),
     // `analyzing` by its content (a new array each time).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bookPages, width, pageHeight, dark, rtl, lang, analyzingKey, analysisRevisions, ask, onMarks, t.pageFailed],
+    [bookPages, width, pageHeight, dark, rtl, lang, analyzingKey, analysisRevisions, ask, onMarks, t.pageFailed, naturals, onNaturalSize],
   );
 
   return (
@@ -266,7 +322,7 @@ export default function BookReader() {
         <>
           <View
             className="flex-1"
-            style={side ? { marginTop: insets.top, marginBottom: insets.bottom, marginStart: startInset, marginEnd: sideRoom } : { marginTop: insets.top, marginBottom: panelHeight }}
+            style={side ? { marginTop: insets.top + READER_HEADER_HEIGHT, marginBottom: insets.bottom, marginStart: startInset, marginEnd: sideRoom } : { marginTop: insets.top + READER_HEADER_HEIGHT, marginBottom: deckRoom }}
             onLayout={e => setPageHeight(e.nativeEvent.layout.height)}
           >
           {pageHeight > 0 && (
@@ -283,6 +339,7 @@ export default function BookReader() {
               start={position}
               onSettle={onSettle}
               onTap={onPageTap}
+              onRelease={onPageRelease}
               onEdgeBack={onEdgeBack}
               pageSize={pageSize}
               renderPage={renderPage}
@@ -295,14 +352,24 @@ export default function BookReader() {
 
 
       <Profiler id="reader header" onRender={logSlowRender}>
+      {topicStart && <TopicStart key={topicStart.n} bookUid={uid} topicUid={topicStart.uid} bookReady={!!book} turn={topicStart.n > 1 || !openedAtTopic} goTo={target => goTo.current(target)} />}
       <ReaderHeader
-        shown={header.shown || !book}
+        dir={ui.dir}
         endRoom={sideRoom}
+        // (Beside the page, the knowledge is the column's upper half.)
+        gem={book && bookPages.length > 0 && !side ? <KnowledgeGemButton bookUid={uid} pageIndex={position} lang={lang} /> : undefined}
+        scrubber={
+          bookPages.length > 0 ? (
+            <PageScrubber total={bookPages.length} index={position} rtl={rtl} label={READER_WORDS[lang].pageOf} onGo={target => goTo.current(target)} />
+          ) : undefined
+        }
+        wide={wide}
+        zoom={book && bookPages.length > 0 ? { zoomed, toggle: toggleZoom } : undefined}
         title={book?.title ?? ''}
         subtitle={subtitle}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onBack={onEdgeBack}
         onMore={book && bookPages.length > 0 ? openSections : undefined}
-        labels={t}
+        labels={{ ...t, ...READER_WORDS[lang] }}
       />
       </Profiler>
 
@@ -315,4 +382,12 @@ export default function BookReader() {
       )}
     </View>
   );
+}
+
+// Opened at a topic (core's useTopicStart): once the book and the learner's
+// items are in, to the topic's first page (`turn` false: it opened there),
+// and the knowledge's docked sheet opened. Keyed by each time it's picked.
+function TopicStart(props: { bookUid: string; topicUid: string; bookReady: boolean; turn: boolean; goTo: (pageIndex: number) => void }) {
+  useTopicStart(props);
+  return null;
 }

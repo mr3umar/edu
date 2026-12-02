@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Camera, RefreshCw, SwitchCamera, X } from 'lucide-react';
-import { Button } from './ui/button';
+import { Button } from './h/Button';
 
 type Lang = 'ar' | 'en';
 
@@ -197,7 +197,7 @@ export default function CameraDialog({ open, lang, onCapture, onClose }: Props) 
                 <p className='text-[15px] font-semibold'>{t.errors[state.reason][0]}</p>
                 <p className='text-[13px] leading-relaxed text-white/70'>{t.errors[state.reason][1]}</p>
                 {state.reason !== 'insecure' && (
-                  <Button variant='secondary' size='sm' className='mt-2' onClick={retake}>
+                  <Button variant='secondary' className='mt-2' onClick={retake}>
                     <RefreshCw className='h-4 w-4' strokeWidth={2.25} aria-hidden='true' />
                     {t.tryAgain}
                   </Button>

@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { AiAgentStatus, BoardData, BoardLines, Message } from '../../types/book';
+import type { AiAgentStatus, BoardData, BoardLines, Message, StepId } from '../../types/book';
 import type { AiTaskItem } from '@edu-ai/core/hooks/useLiveAnswer';
 export type { AiTaskItem };
 
@@ -9,15 +9,18 @@ export type TutorContextType = {
   // Set by the panel while it's minimized: the board is open but hidden.
   setIsBoardHidden: (hidden: boolean) => void,
   boardContent: BoardData | undefined,
+  // The step whose board that is (a tap on its buttons says it).
+  boardStepId: StepId | undefined,
   // The line its step is at, for revealing the board's parts.
   boardLines: BoardLines | undefined,
-  // The step being heard has no board: the one up is an earlier step's.
-  boardStale: boolean,
   // Counts the boards written (the same one written again too, e.g. gone
   // back to with Previous), so options in the board's place give it back.
   boardWrites: number,
   // Closed caption for the stream being heard.
   captionText: string | undefined,
+  // The step the line being heard is of (core's useLiveAnswer).
+  captionStepId: string | undefined,
+  captionLineId: string | undefined,
   // The language it's in, for its direction.
   captionLang: 'ar' | 'en' | undefined,
   // Background tasks the AI is running (or just finished), for the panel.

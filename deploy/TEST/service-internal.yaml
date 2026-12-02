@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gormic-cloud-v1-1-internal-test
+spec:
+  clusterIP: None
+  ports:
+  - name: default
+    port: 80
+    targetPort: 80
+  - name: http2
+    port: 3003
+    targetPort: 3003
+  selector:
+    app: gormic-cloud-v1-1-test

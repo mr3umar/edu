@@ -5,6 +5,7 @@ import { onPageAnalysisEvent } from '../api/pageAnalysis';
 import { getBook } from '../api/rest/services/books';
 import { BOOK_PROCESSING_POLL_MS, bookProcessingInfo } from '../lib/bookStatus';
 import { bookDirection } from '../lib/bookDirection';
+import { lastReadPageIndex, noteReadingPosition } from '../api/readingPosition';
 
 // The book open in the reader and its page, for every platform (moved from
 // the web's BookProvider, where it was tested): the book loaded (getBook; a
@@ -16,6 +17,10 @@ import { bookDirection } from '../lib/bookDirection';
 // page, and a page's analysis running and done (the page shows a scan
 // meanwhile, the panel's analysis state follows it, and once done the page
 // takes its task and loads its analysis again).
+
+// How long a page the reader showed counts as its own (the URL catching up
+// with it), not a page asked for.
+const ECHO_MS = 4000;
 
 export type BookLoadError = { code: string; description?: string };
 
@@ -74,6 +79,10 @@ export function useOpenBook(bookId: string | undefined, {
   useEffect(() => {
     setCurrentContext(book?.uid, currentPageIndex, currentPage ? { uid: currentPage.uid, analysisTaskUid: currentPage.analysisTaskUid } : undefined, book ? bookDirection(book) : undefined);
   }, [book, currentPageIndex, currentPage?.uid, currentPage?.analysisTaskUid]);
+  // Where the learner is, saved as they read (once the page settles).
+  useEffect(() => {
+    if (book?.uid && currentPageIndex !== undefined) noteReadingPosition(book.uid, currentPageIndex);
+  }, [book?.uid, currentPageIndex]);
   // The previous book's context isn't left behind.
   useEffect(() => () => setCurrentContext(undefined, undefined), []);
 
@@ -81,9 +90,20 @@ export function useOpenBook(bookId: string | undefined, {
   // another page). The reader writes the current page back into the URL, so
   // it's only followed when it points somewhere other than the page shown.
   // Keyed on the uid so the refresh while processing doesn't reset the page.
+  // The URL lags the reader (the web writes it in a transition), so while
+  // paging quickly it can arrive at a page already left behind: that echo of
+  // the reader's own page isn't a request to go back there (it jumped back,
+  // then on again). A page shown in the last ECHO_MS is taken as an echo.
+  const shownAt = useRef(new Map<string, number>());
+  useEffect(() => {
+    const index = currentPageIndex !== undefined ? book?.pages[currentPageIndex]?.index : undefined;
+    if (index !== undefined) shownAt.current.set(String(index), Date.now());
+  }, [book, currentPageIndex]);
   useEffect(() => {
     if (!book) return;
     if (pageIndex && currentPageIndex !== undefined && String(book.pages[currentPageIndex]?.index) === pageIndex) return;
+    const shown = pageIndex ? shownAt.current.get(pageIndex) : undefined;
+    if (shown !== undefined && Date.now() - shown < ECHO_MS) return;
     setCurrentPageIndex(initialPageIndex(book, pageIndex, startAt));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book?.uid, pageIndex]);
@@ -165,10 +185,17 @@ export function useOpenBook(bookId: string | undefined, {
 }
 
 // Position of the page whose `index` is in the URL, or the first page when
-// none was asked for or no page has that index; with none in the URL, the
-// page at `startAt` if there's one.
+// no page has that index; with none in the URL, the page at `startAt` if
+// there's one.
+// Neither: where the learner left off in it (api/readingPosition), else the
+// first page.
 function initialPageIndex(book: BookM, pageIndex?: string, startAt?: number): number {
-  if (!pageIndex) return startAt !== undefined && startAt >= 0 && startAt < book.pages.length ? startAt : 0;
+  const inBook = (index: number | undefined): index is number => index !== undefined && index >= 0 && index < book.pages.length;
+  if (!pageIndex) {
+    if (inBook(startAt)) return startAt;
+    const lastRead = lastReadPageIndex(book.uid);
+    return inBook(lastRead) ? lastRead : 0;
+  }
   const index = book.pages.findIndex((p: PageM) => String(p.index) === pageIndex);
   return index >= 0 ? index : 0;
 }

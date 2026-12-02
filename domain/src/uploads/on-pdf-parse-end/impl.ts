@@ -1,12 +1,14 @@
 import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, Link } from '@dija/taj-data-services';
+import { AnalyzeBook, GenerateBookStructures, GetBook, UpdateBook } from '../../books/index.js';
 import { Context } from '../../context.js';
+import { AnalyzeBookTextStep1Input } from '../../entities/Task.js';
+import { CreatePageText } from '../../page-text/index.js';
 import { CreatePage, UpdatePage } from '../../pages/index.js';
+import { CreateTaskGroup } from '../../task-groups/index.js';
+import { CreateTask, StartTask } from '../../tasks/index.js';
 import { GetUpload } from '../index.js';
 import { Def, serviceName } from './def.js';
-import { AnalyzeBook, GetBook, UpdateBook } from '../../books/index.js';
-import { CreatePageText } from '../../page-text/index.js';
-import { PageId } from '../../entities/Page.js';
 
 export const createService = (
     context: {
@@ -19,8 +21,12 @@ export const createService = (
         getBook: Service<GetBook>
         updateBook: Service<UpdateBook>
         createPageText: Service<CreatePageText>
-        analyzeBook: Service<AnalyzeBook>
+        generateBookStructures: Service<GenerateBookStructures>
         updatePage: Service<UpdatePage>;
+        analyzeBook: Service<AnalyzeBook>;
+        createTask: Service<CreateTask>;
+        startTask: Service<StartTask>;
+        createTaskGroup: Service<CreateTaskGroup>;
         tajData: {
             getLinks: Service<GetLinks>;
             getLinkedItems: Service<GetLinkedItems>;
@@ -34,53 +40,26 @@ export const createService = (
         const upload = (await depends.getUpload({
             uid: params.uploadUid
         }, scope)).data.item
+        
+        // await depends.analyzeBook({uid: upload.bookUid!}, scope)
 
-        const book = (await depends.getBook({
-            uid: upload.bookUid!
-        }, scope)).data.item
+        const taskGroupUid = (await depends.createTaskGroup({}, scope)).data.uid
 
-        for(const page of book.pages){
-
-            if(page.index > 50) {
-                await depends.updatePage({
-                    uid: PageId.toUid(upload.bookUid!, page.index),
-                    textExtracted: false,
-                }, scope)
-                continue;
-            }
-            try {
-                const text = await context.extractText(scope, upload.bookUid!, page.index)
-                await depends.createPageText({
-                    bookUid: upload.bookUid!,
-                    pageIndex: page.index,
-                    text
-                }, scope) 
-
-                await depends.updatePage({
-                    uid: PageId.toUid(upload.bookUid!, page.index),
-                    textExtracted: true,
-                }, scope)
-
-                console.log(`Text extracted of page ${page.index}, bookUid: ${book.uid}`)
-            }  
-            catch(err) {
-                await depends.createPageText({
-                    bookUid: upload.bookUid!,
-                    pageIndex: page.index,
-                    text: ""
-                }, scope) 
-                await depends.updatePage({
-                    uid: PageId.toUid(upload.bookUid!, page.index),
-                    textExtracted: false,
-                }, scope)
-                console.error(`Cannot extract text of page ${page.index}, bookUid: ${book.uid}`)
-            }
+        const input: AnalyzeBookTextStep1Input = {
+                bookUid: upload.bookUid!
         }
+        const taskRes = (await depends.createTask({
+                taskGroupUid,
+                type: 'analyze-book-text',
+                when: "immediate",
+                input,
+        }, scope)).data
 
-        await depends.analyzeBook({
-            uid: upload.bookUid!,
+        await depends.startTask({
+                taskUid: taskRes.uid
         }, scope)
 
         return {
+            success: true
         };
     });

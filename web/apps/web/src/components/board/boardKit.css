@@ -1,0 +1,175 @@
+/* The board kit: the classes the AI writes its boards with, so they follow
+   the design system (docs/board-content.md). Loaded into the board's frame
+   (HtmlBoard's srcdoc, as text), ahead of the board's own HTML; the web's
+   board and the phone's board page (rebuilt with build:pages) share it.
+   Boards stay white in dark mode too (design-system.md), so light values
+   only. Sizes in em: the Arabic text face is one size up (107% on body). */
+
+:root {
+  --ink: #12141c;
+  --muted: #5b6072;
+  --line: #e3e5ec;
+  --soft: #f1f2f6;
+  --accent: #5b2bd0;
+  --accent-fill: #6d28d9;
+  --accent-tint: #eeeaff;
+  --good: #0f766e;
+  --good-fill: #14b8a6;
+  --good-tint: #e2f6f3;
+  --warn: #9a5800;
+  --warn-fill: #f59e0b;
+  --warn-tint: #fef3e2;
+  --bad: #b42318;
+  --bad-fill: #d92d20;
+  --bad-tint: #fee4e2;
+}
+
+body {
+  color: var(--ink);
+}
+
+/* Text */
+.title {
+  margin: 0 0 0.5em;
+  font-family: 'Readex Pro', ui-sans-serif, sans-serif;
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.text {
+  margin: 0;
+  font-size: 1em;
+  line-height: 1.6;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875em;
+  line-height: 1.5;
+}
+
+.big {
+  font-size: 1.75em;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.mark {
+  padding: 0 0.2em;
+  border-radius: 4px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.c-accent { color: var(--accent); }
+.c-good { color: var(--good); }
+.c-warn { color: var(--warn); }
+.c-bad { color: var(--bad); }
+.c-muted { color: var(--muted); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: 0.8125em;
+  font-weight: 500;
+}
+
+.chip.accent { background: var(--accent-tint); color: var(--accent); }
+.chip.good { background: var(--good-tint); color: var(--good); }
+.chip.warn { background: var(--warn-tint); color: var(--warn); }
+.chip.bad { background: var(--bad-tint); color: var(--bad); }
+
+.divider {
+  height: 1px;
+  margin: 12px 0;
+  border: 0;
+  background: var(--line);
+}
+
+/* Numbered steps: the number in a small accent circle. */
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.steps > li {
+  counter-increment: step;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  line-height: 1.6;
+}
+
+.steps > li::before {
+  content: counter(step);
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+/* Tables: hairlines between rows, no outer frame. */
+.table {
+  border-collapse: collapse;
+  margin-inline: auto;
+}
+
+.table th,
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.table th {
+  color: var(--muted);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Buttons (the user taps them to ask about them): as the app's options,
+   flat on white with a hairline, as wide as their text (not stretched
+   across a column), up to the board's width; `primary` in ink. */
+button,
+.btn {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375em;
+}
+
+button.primary,
+.btn.primary {
+  background: var(--ink);
+  box-shadow: none;
+  color: #fff;
+}

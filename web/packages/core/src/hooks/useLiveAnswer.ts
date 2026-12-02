@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  onBoardContentUpdated, onBoardLineChanged, onBoardStale, setCurrentStepId, setTutorDelegate,
+  onBoardCleared, onBoardContentUpdated, onBoardLineChanged, setCurrentStepId, setTutorDelegate,
   type AiTask, type TutorDelegate,
 } from '../api/books';
-import type { BoardData, BoardLines, Message, MessageOptionsData, StepId } from '../types/book';
+import type { BoardData, BoardLines, Message, MessageOptionsData, MessageTextData, StepId } from '../types/book';
 
 // What the companion's live answer has put up, for every platform (moved
 // from the web's TutorProvider, where it was tested): its board (and the
@@ -24,7 +24,6 @@ export function useLiveAnswer({ onServerStatus }: { onServerStatus: TutorDelegat
   const [boardContent, setBoardContent] = useState<BoardData>();
   // The line the board on screen is at (its step's line being heard).
   const [boardLines, setBoardLines] = useState<BoardLines>();
-  const [boardStale, setBoardStale] = useState(false);
   // Counts the boards written (the same one again too, e.g. gone back to
   // with Previous), so options in the board's place give it back.
   const [boardWrites, setBoardWrites] = useState(0);
@@ -34,6 +33,9 @@ export function useLiveAnswer({ onServerStatus }: { onServerStatus: TutorDelegat
   const [boardStepId, setBoardStepId] = useState<StepId>();
   const [captionText, setCaptionText] = useState<string>();
   const [captionLang, setCaptionLang] = useState<'ar' | 'en'>();
+  // The step the line being heard is of (the chat finds the playing step by it).
+  const [captionStepId, setCaptionStepId] = useState<string>();
+  const [captionLineId, setCaptionLineId] = useState<string>();
   const [messages, setMessages] = useState<Message<any>[]>([]);
   const [aiTasks, setAiTasks] = useState<AiTaskItem[]>([]);
   const dismissAiTask = (key: string) => setAiTasks(current => current.filter(task => task.key !== key));
@@ -60,7 +62,6 @@ export function useLiveAnswer({ onServerStatus }: { onServerStatus: TutorDelegat
       setBoardLines(undefined);
       setBoardContent(content);
       setBoardWrites(n => n + 1);
-      setBoardStale(false);
       setBoardStepId(stepId);
       setIsBoardOpen(true);
     });
@@ -68,7 +69,13 @@ export function useLiveAnswer({ onServerStatus }: { onServerStatus: TutorDelegat
     onBoardLineChanged((stepId, lines) => {
       if (stepId !== undefined && String(stepId) === String(boardStepRef.current)) setBoardLines(lines);
     });
-    onBoardStale(setBoardStale);
+    onBoardCleared(() => {
+      boardStepRef.current = undefined;
+      setBoardLines(undefined);
+      setBoardContent(undefined);
+      setBoardStepId(undefined);
+      setIsBoardOpen(false);
+    });
     setTutorDelegate({
       showOptions: options => {
         const message: Message<MessageOptionsData> = {
@@ -77,8 +84,15 @@ export function useLiveAnswer({ onServerStatus }: { onServerStatus: TutorDelegat
         };
         setMessages(current => [...current, message]);
       },
-      showCaption: (text, lang) => {
+      // A text-only line reached: its text as the answer's last message, in the companion's bubble as options are.
+      showText: (text, lang) => {
+        const message: Message<MessageTextData> = { type: 'text', data: { text, lang } };
+        setMessages(current => [...current, message]);
+      },
+      showCaption: (text, lang, stepId, lineId) => {
         setCaptionText(text);
+        setCaptionStepId(stepId);
+        setCaptionLineId(lineId);
         setCaptionLang(lang);
       },
       // Latest state per task. Once the user has stopped one, the server's
@@ -107,7 +121,7 @@ export function useLiveAnswer({ onServerStatus }: { onServerStatus: TutorDelegat
     return () => {
       onBoardContentUpdated(undefined);
       onBoardLineChanged(undefined);
-      onBoardStale(undefined);
+      onBoardCleared(undefined);
       setCurrentStepId(undefined);
       setTutorDelegate(undefined);
     };
@@ -120,10 +134,11 @@ export function useLiveAnswer({ onServerStatus }: { onServerStatus: TutorDelegat
     autoDismissTimers.current.clear();
     setMessages([]);
     setCaptionText(undefined);
+    setCaptionStepId(undefined);
+    setCaptionLineId(undefined);
     setAiTasks([]);
     setBoardContent(undefined);
     setBoardLines(undefined);
-    setBoardStale(false);
     boardStepRef.current = undefined;
     setBoardStepId(undefined);
     setIsBoardOpen(false);
@@ -133,10 +148,12 @@ export function useLiveAnswer({ onServerStatus }: { onServerStatus: TutorDelegat
   // count tells one set from the next).
   const last = messages[messages.length - 1] as Message<MessageOptionsData> | undefined;
   const options = last?.type === 'options' ? last.data.options.map(option => option.text) : [];
+  // A text-only line the answer last wrote (shown in the bubble as options are), until something follows it.
+  const writtenText = last?.type === 'text' ? (last as unknown as Message<MessageTextData>).data : undefined;
 
   return {
-    isBoardOpen, setIsBoardOpen, setIsBoardHidden, boardContent, boardLines, boardStale, boardWrites, boardStepId,
-    captionText, captionLang, messages, options, optionsKey: messages.length,
+    isBoardOpen, setIsBoardOpen, setIsBoardHidden, boardContent, boardLines, boardWrites, boardStepId,
+    captionText, captionLang, captionStepId, captionLineId, messages, options, optionsKey: messages.length, writtenText,
     aiTasks, dismissAiTask, clear,
   };
 }

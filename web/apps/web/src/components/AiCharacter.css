@@ -150,3 +150,15 @@
 .panel.collapsed .ai-core.character {
   filter: drop-shadow(0 6px 14px rgb(0 0 0 / 28%)) drop-shadow(0 1px 3px rgb(0 0 0 / 20%));
 }
+
+/* The kids' theme «البحّار» (docs/kids-theme.md; the boards): the sun (the
+   moon by night) glows softly in its own light, in place of H's dark drop
+   shadow and its teal-violet aura behind. */
+:root[data-style='sailor'] .ai-glow {
+  display: none;
+}
+:root[data-style='sailor'] .ai-core.character,
+:root[data-style='sailor'] .panel.collapsed .ai-core.character,
+:root[data-style='sailor'][data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .ai-core.character {
+  filter: drop-shadow(0 0 14px var(--sailor-companion-glow));
+}

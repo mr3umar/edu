@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useKnowledgeItems, useLearningProgress, type KnowledgeItem } from '../api/learning';
 import type { KnowledgeTopic } from '../api/knowledgeItem';
 import type { AppLang } from '../lang';
-import { topicLabel } from '../lib/learningNames';
+import { topicLabel, topicSummary } from '../lib/learningNames';
 
 // A subject's page, for every platform (the web's SubjectView and its
 // TopicGroup, which the phone had written again): everything in the subject,
@@ -63,7 +63,7 @@ export function useTopicGroup({ subjectKey, topicUid, count, previewItems, known
   const fullShown = expanded && !full.loading;
   const topic: KnowledgeTopic | undefined = (topicUid && full.topics.get(topicUid)) || knownTopic;
   const name = topicLabel(topic, lang, previewItems[0]?.topicId ?? full.items[0]?.topicId);
-  const description = topic && (topic.translated?.[lang]?.description || topic.description);
+  const description = topicSummary(topic, lang);
   // Show all asked and it failed, with nothing to show.
   const failed = fullShown && !!full.error && full.items.length === 0;
   const items = failed ? [] : fullShown ? full.items : previewItems.slice(0, TOPIC_PREVIEW);

@@ -3,7 +3,9 @@ import { UID_SCHEMA } from '../config.js';
 import { DateTime, TimeZone } from '../types.js';
 import { FlashcardE, FlashcardM, FlashcardRating, mapFlashcard } from './Flashcard.js';
 import { mapQuizQuestion, QuizQuestionE, QuizQuestionM, QuizQuestionType } from './QuizQuestion.js';
-import { KnowledgeItemAssessmentE } from './KnowledgeItemAssessment.js';
+import { calculateLevelToScore, KnowledgeItemAssessmentE, LearningLevel } from './KnowledgeItemAssessment.js';
+import { TargetBookScope } from './Target.js';
+import { notEmpty } from '../functions/not-empty.js';
 
 export type PracticeE = {
     pk: ItemPK;
@@ -25,6 +27,11 @@ export type PracticeE = {
 
         // quiz and flashcards specific data:
         count: number;
+        knowledgeItemsStates?: {
+            uid: string;
+            before: KnowledgeItemAssessmentE["data"]["level"];
+            after?: KnowledgeItemAssessmentE["data"]["level"]
+        }[]
 
         // quiz specific data:
         questionTypes?: QuizQuestionType[]
@@ -55,6 +62,9 @@ export type PracticeM<ExtraT> = PracticeE['data'] & PracticeE['meta'] & {
     durationSeconds: number;
 
     extra?: ExtraT
+
+
+    learnedItemUids?: string[]
 };
 
 export const mapPractice = (item: PracticeE) => {
@@ -65,7 +75,7 @@ export const mapPractice = (item: PracticeE) => {
         const byRating = groupBy(flashcards.filter(fc => fc.rating), fc => fc.rating!)
         const _extra: FlashcardsPractice = {
             flashcards,
-            total: item.childs.flashcards?.length ?? 0,
+            total: flashcards.length ?? 0,
             done: flashcards?.filter(fc => fc.ratedAt).length,
             ratings: Object.fromEntries(
                 Object.entries(byRating).map(([key, arr]) => [
@@ -73,14 +83,6 @@ export const mapPractice = (item: PracticeE) => {
                   arr.length,
                 ])
               ),
-              items: [],
-              newlyLearned: 0,
-            // items: {
-            //     knowledgeItemUid: string;
-            //     from?: KnowledgeItemAssessmentE["data"]["level"];
-            //     to?: KnowledgeItemAssessmentE["data"]["level"]
-            // }[];
-            // newlyLearned: number;
         }
 
         extra = _extra
@@ -90,16 +92,9 @@ export const mapPractice = (item: PracticeE) => {
         const quizQuestions = (item.childs.quizQuestions ?? []).map(mapQuizQuestion)
         const _extra: QuizPractice = {
             quizQuestions,
-            total: item.childs.flashcards?.length ?? 0,
-            done: quizQuestions?.filter(q => q.answer).length,
-              items: [],
-              newlyLearned: 0,
-            // items: {
-            //     knowledgeItemUid: string;
-            //     from?: KnowledgeItemAssessmentE["data"]["level"];
-            //     to?: KnowledgeItemAssessmentE["data"]["level"]
-            // }[];
-            // newlyLearned: number;
+            total: quizQuestions.length ?? 0,
+            done: quizQuestions?.filter(q => q.result?.correct).length,
+            score: quizQuestions.reduce((prev, next) => prev + (next.result?.score ?? 0), 0),
         }
 
         extra = _extra
@@ -111,6 +106,15 @@ export const mapPractice = (item: PracticeE) => {
             1000 * 60 * 60 * 24 * 3) {
         status = "abandoned"
     }
+
+    const learnedItemUids = item.data.knowledgeItemsStates?.map(s => {
+        const scoreBefore = calculateLevelToScore(s.before)
+        const scoreAfter = calculateLevelToScore(s.after ?? 'not-begin')
+        if(scoreAfter > scoreBefore) {
+            return s.uid
+        }
+    }).filter(notEmpty)
+
     const map: PracticeM<any> = {
         ...item.data,
         ...item.meta,
@@ -120,6 +124,7 @@ export const mapPractice = (item: PracticeE) => {
         durationSeconds: ((item.data.finishedAt ? new Date(item.data.finishedAt).getTime() : Date.now()) - 
             new Date(item.meta.createdAt!).getTime()
         ) / 1000,
+        learnedItemUids,
         extra,
         // flashcards: item.childs?.flashcards ? item.childs?.flashcards.map(mapFlashcard) : undefined,
         // quizQuestions: item.childs?.quizQuestions ? item.childs?.quizQuestions.map(mapQuizQuestion) : undefined,
@@ -137,14 +142,12 @@ export type PracticeKind = 'flashcards' | 'quiz';
  */
 export type PracticeScope = {
     subjectKey?: string;
-    topicUid?: string;
-    resourceUid?: string;
-    /** With resourceUid: a page range (the reader's), inclusive. */
-    fromPageIndex?: number;
-    toPageIndex?: number;
+    topicUids?: string[];
     targetUid?: string;
     /** Exactly these items (the item sheet's "Test me": one). */
     knowledgeItemUids?: string[];
+    /** One or more books; with several, each is whole. Omitted: every book (in the subject, when given). */
+    books?: TargetBookScope[];
 };
 
 /**
@@ -178,14 +181,6 @@ export type FlashcardsPractice = {
     done: number;
     /** Flashcards': how many of each rating (first ratings, not repeats). */
     ratings?: Record<FlashcardRating, number>;
-    /** Per item: its level before and after (a quiz may change it). */
-    items: {
-        knowledgeItemUid: string;
-        from?: KnowledgeItemAssessmentE["data"]["level"];
-        to?: KnowledgeItemAssessmentE["data"]["level"]
-    }[];
-    /** Items that became learned (medium or high) in it. */
-    newlyLearned: number;
     /** Flashcards': when the next of these cards is due. */
     // nextDueAt?: DateTime;
 };
@@ -198,12 +193,4 @@ export type QuizPractice = {
     done: number;
     /** A quiz's. */
     score?: number;
-    /** Per item: its level before and after (a quiz may change it). */
-    items: {
-        knowledgeItemUid: string;
-        from?: KnowledgeItemAssessmentE["data"]["level"];
-        to?: KnowledgeItemAssessmentE["data"]["level"]
-    }[];
-    /** Items that became learned (medium or high) in it. */
-    newlyLearned: number;
 };

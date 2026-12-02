@@ -6,7 +6,8 @@ export type KnowledgeTopicE = {
     data: {
         subjectKey: string;
         name: string;
-        description: string;
+        summary?: string;
+        keyTakeaways?: string[];
         translated?: {
             [key: string]: {
                 name: string;
@@ -14,7 +15,7 @@ export type KnowledgeTopicE = {
             }
         }
         order?: number;
-        pageIndexes?: number[]
+        sectionIndexes: number[];
     };
     meta: MetaData
     links: {
@@ -34,15 +35,16 @@ export enum KnowledgeTopicChildsKeys {
 
 export type KnowledgeTopicM = KnowledgeTopicE['data'] & KnowledgeTopicE['meta'] & {
     uid: string;
+    id: string;
 };
 
 export const mapKnowledgeTopic = (item: KnowledgeTopicE) => {
-
 
     const map: KnowledgeTopicM = {
         ...item.data,
         ...item.meta,
         uid: UID_SCHEMA.knowledgeTopics.toUid(item.pk),
+        id: item.pk.id,
     };
 
     return map;

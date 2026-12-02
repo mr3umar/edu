@@ -3,6 +3,7 @@
         "include": ["src/**/*"],
         "compilerOptions": {
                 "target": "es2017",
+                "rootDir": "./src",
                 "outDir": "lib",
         }
       }

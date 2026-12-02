@@ -1,21 +1,23 @@
 import { ArrowLeft } from 'lucide-react';
 
-// The bar across the top (its background and line full width), its contents
-// in the same column as the page's body (the profile pages': 440px, 24px
-// in), so the back arrow lines up with the cards under it. `wide`: the
-// learning page's column (48rem).
-export function PageHeader({ title, onBack, wide }: { title: string; onBack: () => void; wide?: boolean }) {
+// A page's top bar in look H: on the page's colour (no line), its contents in
+// the page's column (the profile pages' 440, `wide` the learning pages' 770,
+// as home's), the back button a round on the surface (its edge a hairline
+// ring), the title beside it (none: the page shows it itself, the book page);
+// `action`: a round button at the end (the book page's ⋯).
+export function PageHeader({ title, onBack, wide, backLabel = 'Back', action }: { title?: string; onBack: () => void; wide?: boolean; backLabel?: string; action?: React.ReactNode }) {
   return (
-    <header className="flex h-16 shrink-0 items-center border-b border-border bg-surface">
-      <div className={`mx-auto flex w-full items-center gap-4 px-6 ${wide ? 'max-w-3xl' : 'max-w-[440px]'}`}>
-      <button
-        onClick={onBack}
-        aria-label="Back"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-2 hover:text-text rtl:-scale-x-100"
-      >
-        <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
-      </button>
-      <p className="truncate text-[15px] font-semibold text-text">{title}</p>
+    <header className="shrink-0">
+      <div className={`mx-auto flex h-16 w-full items-center gap-3 ${wide ? 'max-w-[834px] px-3.5 sm:px-8' : 'max-w-[440px] px-6'}`}>
+        <button
+          onClick={onBack}
+          aria-label={backLabel}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-text shadow-[0_0_0_1px_var(--color-card-ring)] transition-transform duration-100 active:scale-97"
+        >
+          <ArrowLeft className="size-5 rtl:-scale-x-100" strokeWidth={2} />
+        </button>
+        {title && <h1 className="truncate text-[19px] font-semibold text-text">{title}</h1>}
+        {action && <div className="ms-auto">{action}</div>}
       </div>
     </header>
   );

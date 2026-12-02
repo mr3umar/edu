@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { errorMessage, messageForCode } from '../api/rest/apiError';
-import { deleteMyBook } from '../api/rest/services/books';
+import { archiveBook, updateBook } from '../api/rest/services/books';
 import { uploadPdf } from '../api/uploadPdf';
 import type { AppLang } from '../lang';
 
@@ -50,6 +50,8 @@ export function useBookUpload({ lang, onChanged }: { lang: AppLang; onChanged: (
   return { state, fileName, progress, error, upload, dismiss };
 }
 
+// Remove: the book is archived (the product's call, 2026-11-06: restoreBook
+// can bring it back; deleting for good may come later as its own option).
 export function useBookRemoval({ lang, onChanged }: { lang: AppLang; onChanged: () => void }) {
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string>();
@@ -59,7 +61,7 @@ export function useBookRemoval({ lang, onChanged }: { lang: AppLang; onChanged: 
     setError(undefined);
     let failed: string | undefined;
     try {
-      const result = await deleteMyBook({ uid }, {});
+      const result = await archiveBook({ uid }, {});
       if (result.error) failed = messageForCode(result.error.code, lang, result.error.description);
       else onChanged();
     } catch (err) {
@@ -71,4 +73,31 @@ export function useBookRemoval({ lang, onChanged }: { lang: AppLang; onChanged: 
     return failed;
   };
   return { removing, error, setError, remove };
+}
+
+// Rename (the book page's ⋯ › Rename): the trimmed title, empty refused;
+// the same title (`NoChanges`) counts as done. Resolves to why it failed, or
+// undefined once renamed (also in `error`); `onChanged` reloads what shows it.
+export function useBookRename({ lang, onChanged }: { lang: AppLang; onChanged: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const rename = async (uid: string, title: string): Promise<string | undefined> => {
+    const trimmed = title.trim();
+    if (!trimmed) return undefined;
+    setSaving(true);
+    setError(undefined);
+    let failed: string | undefined;
+    try {
+      const result = await updateBook({ uid, title: trimmed }, {});
+      if (result.error && result.error.code !== 'NoChanges') failed = messageForCode(result.error.code, lang, result.error.description);
+      else onChanged();
+    } catch (err) {
+      failed = errorMessage(err, lang);
+    } finally {
+      setError(failed);
+      setSaving(false);
+    }
+    return failed;
+  };
+  return { saving, error, setError, rename };
 }

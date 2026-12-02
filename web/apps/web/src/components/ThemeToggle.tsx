@@ -1,3 +1,4 @@
+import { READER_WORDS } from '@edu-ai/core/lib/readerWords';
 import { Moon, Sun } from 'lucide-react';
 import { resolveAppTheme, setAppTheme, useAppTheme } from '../lib/appTheme';
 
@@ -7,9 +8,8 @@ import { resolveAppTheme, setAppTheme, useAppTheme } from '../lib/appTheme';
 export function ThemeToggle({ isEnglish }: { isEnglish: boolean }) {
   const resolved = resolveAppTheme(useAppTheme());
   const next = resolved === 'dark' ? 'light' : 'dark';
-  const label = next === 'light'
-    ? (isEnglish ? 'Light mode' : 'الوضع الفاتح')
-    : (isEnglish ? 'Dark mode' : 'الوضع الداكن');
+  const w = READER_WORDS[isEnglish ? 'en' : 'ar'];
+  const label = next === 'light' ? w.light : w.dark;
   const Icon = next === 'light' ? Sun : Moon;
 
   return (
@@ -17,9 +17,9 @@ export function ThemeToggle({ isEnglish }: { isEnglish: boolean }) {
       onClick={() => setAppTheme(next)}
       aria-label={label}
       title={label}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none"
+      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-text shadow-[0_0_0_1px_var(--color-card-ring)] transition-transform duration-100 active:scale-97"
     >
-      <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+      <Icon className="size-5" strokeWidth={2} />
     </button>
   );
 }

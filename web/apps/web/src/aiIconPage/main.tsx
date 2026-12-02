@@ -18,10 +18,12 @@ type Icon = {
   control?: CharacterControl;
   rtl: boolean;
   theme: 'light' | 'dark';
+  // The kids' theme «البحّار» (docs/kids-theme.md): the companion is the sun by day, the moon by night (<html data-style>).
+  sailor?: boolean;
   // Alone over the page (the panel collapsed to the icon): bigger, deeper.
   alone: boolean;
   // Alone at another size than the corner's 64 (the home banner's): the
-  // same look, scaled.
+  // same look, scaled; in the panel, its face filling a button that size.
   size?: number;
   // Eyes closed while the learner practises alone (AiCharacter's `resting`).
   resting?: boolean;
@@ -58,18 +60,27 @@ function Page() {
   // Drawn: settings go straight to it, and the app is told it's ready (only
   // now: told earlier, its first setting came before this and was lost).
   useEffect(() => {
-    window.setIcon = next => {
+    const look = (next: Icon) => {
       document.documentElement.dataset.theme = next.theme;
+      if (next.sailor) document.documentElement.dataset.style = 'sailor';
+      else delete document.documentElement.dataset.style;
+    };
+    window.setIcon = next => {
+      look(next);
       setIcon(next);
     };
-    if (window.pendingIcon) document.documentElement.dataset.theme = window.pendingIcon.theme;
+    if (window.pendingIcon) look(window.pendingIcon);
     window.ReactNativeWebView?.postMessage('ready');
   }, []);
-  // The corner's sizes (64, its character 58), scaled to `size`.
+  // Alone: the corner's sizes (64, its character 58), scaled to `size`. In
+  // the panel at a size of its own (the icons above the panel: 52, 40 while
+  // searching): the face fills its button, as the web's panel-icons.
   const sized = icon.alone && icon.size
     ? `.panel.collapsed .ai-control { width: ${icon.size}px; height: ${icon.size}px; }
        .panel.collapsed .ai-core, .panel.collapsed .ai-meter { width: ${Math.round((icon.size * 58) / 64)}px; height: ${Math.round((icon.size * 58) / 64)}px; }`
-    : '';
+    : icon.size
+      ? `.panel .ai-control, .panel .ai-control .ai-core, .panel .ai-control .ai-meter { width: ${icon.size}px; height: ${icon.size}px; }`
+      : '';
   return (
     <div className={`panel ${icon.alone ? 'collapsed' : ''}`}>
       {sized && <style>{sized}</style>}
@@ -91,6 +102,8 @@ html, body, #root { margin: 0; height: 100%; background: transparent; overflow: 
 .panel.collapsed .ai-control { width: 64px; height: 64px; }
 .ai-core { position: relative; z-index: 2; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
 .ai-control .ai-core.character { border-radius: 0; overflow: visible; }
+/* No drop shadow under the face on the deck (the user, 2026-11-20, the web's compact panel); Sailor keeps its glow. */
+:root:not([data-style='sailor']) .panel.collapsed .ai-core.character { filter: none; }
 `;
 document.head.appendChild(style);
 createRoot(document.getElementById('root')!).render(<Page />);

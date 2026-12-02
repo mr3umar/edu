@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Text, View, type PressableProps } from 'react-native';
+import { ActivityIndicator, Pressable, View, type PressableProps } from 'react-native';
+import { Text } from './text';
 import { useLoadingPlaceholder } from '@edu-ai/core/lib/useLoadingPlaceholder';
 import { useThemeColors } from '../../lib/theme';
 
@@ -29,10 +30,13 @@ export function Button({
   loading = false,
   disabled,
   className = '',
+  big = false,
   children,
   ...props
 }: Omit<PressableProps, 'children'> & {
   variant?: Variant;
+  // The kids' theme's practice buttons (the web's `big`): 56 tall, 18 corners, 17 semibold.
+  big?: boolean;
   // Busy: the button can't be pressed again, and a spinner shows if it takes
   // a while (the no-flicker rule: not straight away, then kept up a moment).
   loading?: boolean;
@@ -48,7 +52,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inactive, busy: loading }}
       disabled={inactive}
-      className={`flex-row items-center justify-center gap-2 active:scale-97 active:opacity-90 ${BOX[variant]} ${disabled ? 'opacity-45' : ''} ${className}`}
+      className={`flex-row items-center justify-center gap-2 active:scale-97 active:opacity-90 ${BOX[variant]} ${big ? 'h-14 rounded-[18px]' : ''} ${disabled ? 'opacity-45' : ''} ${className}`}
       {...props}
     >
       {spinner && (
@@ -56,7 +60,7 @@ export function Button({
           <ActivityIndicator size="small" color={variant === 'primary' ? colors['primary-foreground'] : variant === 'danger' ? '#FFFFFF' : colors['text-muted']} />
         </View>
       )}
-      {typeof children === 'string' ? <Text className={LABEL[variant]}>{children}</Text> : children}
+      {typeof children === 'string' ? <Text className={`${LABEL[variant]} ${big ? 'font-body-semibold text-[17px]' : ''}`}>{children}</Text> : children}
     </Pressable>
   );
 }

@@ -20,6 +20,7 @@ export const createService = (
     createBaseService<Def>(serviceName, ["bookUid", "title"], async (params, scope, errorout, warn) => {
         const data: SectionE['data'] = {
             title: params.title,
+            parentSectionIndex: params.parentSectionIndex,
         };
 
         const {pk} = UID_SCHEMA.books.generate()

@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { ChatImage } from '@edu-ai/core/api/conversationImages';
+import { useViewerKeys } from '../lib/useViewerKeys';
 import './ImageViewer.css';
 
 type Props = {
@@ -16,7 +17,8 @@ type Props = {
 };
 
 // The conversation's images, one at a time, over the page and under the tutor
-// panel (which stays as it is and usable). Arrows, or the arrow keys, go
+// panel (which stays as it is and usable): with the panel a column beside the
+// page; over the page the docked sheet shows them (ImageSheet). Arrows, or the arrow keys, go
 // through the conversation's images; the dimmed page, the close button or
 // Escape close it.
 export default function ImageViewer({ images, index, onIndexChange, onClose, panelAt, lang }: Props) {
@@ -26,34 +28,8 @@ export default function ImageViewer({ images, index, onIndexChange, onClose, pan
   const hasNext = index < images.length - 1;
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  // The latest values, for the key handler registered once.
-  const latest = useRef({ index, hasPrevious, hasNext, onIndexChange, onClose, isEnglish });
-  useLayoutEffect(() => {
-    latest.current = { index, hasPrevious, hasNext, onIndexChange, onClose, isEnglish };
-  });
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      // Typing in the panel's input isn't for the viewer.
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
-      const { index, hasPrevious, hasNext, onIndexChange, onClose, isEnglish } = latest.current;
-      if (event.key === 'Escape') {
-        onClose();
-        return;
-      }
-      // Previous is on the reading side the conversation starts from: left in
-      // English, right in Arabic.
-      const back = isEnglish ? 'ArrowLeft' : 'ArrowRight';
-      const forward = isEnglish ? 'ArrowRight' : 'ArrowLeft';
-      if (event.key === back && hasPrevious) onIndexChange(index - 1);
-      else if (event.key === forward && hasNext) onIndexChange(index + 1);
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  // Arrow keys and Escape (lib/useViewerKeys, shared with the docked sheet).
+  useViewerKeys({ index, hasPrevious, hasNext, onIndexChange, onClose, isEnglish });
 
   // Focus moves into the viewer (on its close button) without scrolling.
   useEffect(() => {

@@ -1,0 +1,17 @@
+# vLLM settings for paddle-vl-server (PaddleOCR-VL's reading model).
+# Share of GPU memory: the 0.9B model (1.8 GB), its peak working memory
+# (~0.6 GB) and its cache. The rest stays for the api container
+# (PP-StructureV3 and PaddleOCR-VL's layout model). At 0.5 on a 12 GB GPU
+# the cache held ~209k tokens and reading 12 pages at once used 1-2% of
+# it, so 0.3 (~1.2 GB of cache) is plenty. At 0.4 with max-num-batched-
+# tokens unset, nothing was left ("No available memory for the cache
+# blocks"): the startup test then needs more.
+gpu-memory-utilization: 0.3
+# Blocks read at once, across pages and requests. The api sends up to
+# PADDLE_VL_MAX_CONCURRENCY (app/config.py) at once.
+max-num-seqs: 64
+# Tokens processed in one step. vLLM's startup test runs a full step of
+# images, so a lower number means less memory set aside for it.
+max-num-batched-tokens: 16384
+# Not set: mm-processor-kwargs '{"use_fast": true}' (the "fast" image
+# processor) made pages 2x slower (1.15 -> 2.59 s/page), 2026-11-23.

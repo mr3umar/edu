@@ -1,5 +1,8 @@
+import { useSailorRing } from '../../lib/sailor';
+import { SailorIcon } from '../sailor/SailorIcon';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '../ui/text';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { FadeIn, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import type { QuizOption, QuizQuestion, QuizQuestionContent } from '@edu-ai/core/api/practice';
@@ -15,8 +18,9 @@ import { CheckIcon, CloseIcon, GripIcon, LightbulbIcon } from '../companion/icon
 import { plainText } from '../../lib/itemLine';
 import { motion } from '../../lib/motion';
 import tokens from '@edu-ai/tokens/tokens.json';
-import { useAppScheme, useThemeColors, type ThemeColors } from '../../lib/theme';
+import { useAppScheme, useSailorColors, useSailorTheme, useThemeColors, type ThemeColors } from '../../lib/theme';
 import { Rich } from './Rich';
+import { textDirStyle } from '../../lib/textDir';
 
 const LETTERS: Record<AppLang, string[]> = { ar: ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'], en: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] };
 
@@ -53,10 +57,18 @@ export function QuestionPane({
   const t = PRACTICE_WORDS[lang];
   const colors = useThemeColors();
   const { content } = question;
+  const sailorQ = useSailorTheme(), ringQ = useSailorRing(), pairsQ = useSailorColors().pairs;
   const sub = subtitle(content, draft, t);
   return (
     <View className="gap-4">
-      <View className="gap-1.5">
+      <View className={sailorQ ? 'gap-2 rounded-3xl bg-surface p-4' : 'gap-1.5'} style={sailorQ && ringQ ? { boxShadow: ringQ } : undefined}>
+        {/* (the kids' theme: the question in a white card, what it's on, then how to answer as a tag) */}
+        {sailorQ && (
+          <View className="flex-row items-center gap-1.5 self-start rounded-full pe-3 ps-2" style={{ height: 32, backgroundColor: pairsQ['sea-tint'] }}>
+            <SailorIcon name="quiz" size={20} />
+            <Text className="font-body-semibold text-[13px]" style={{ color: pairsQ['sea-ink'] }}>{t.kinds.quiz.name}</Text>
+          </View>
+        )}
         {!!scope && <Text className="font-body-medium text-[13px] text-text-muted">{scope}</Text>}
         {content.type === 'trueFalse' ? (
           <Text className="font-body text-[14px] text-text-muted">{t.trueOrFalse}</Text>
@@ -193,8 +205,11 @@ function ChoiceRow({ option, badge, check = false, selected, mark, answered, rol
   const colors = useThemeColors();
   const marked = markStyle(mark, colors);
   const chosen = selected && !answered;
-  const box = marked?.box ?? (chosen && !check ? colors.primary : colors.surface);
-  const ink = marked?.ink ?? (chosen && !check ? colors['primary-foreground'] : answered ? colors['text-muted'] : colors.text);
+  // The kids' theme (docs/kids-theme.md, Practice): options white with the hairline, round letter bubbles, the chosen
+  // on the sea's tint (never a ring).
+  const sailor = useSailorTheme(), ring = useSailorRing(), { pairs, world: { sea } } = useSailorColors();
+  const box = marked?.box ?? (chosen && !check ? (sailor ? pairs['sea-tint'] : colors.primary) : colors.surface);
+  const ink = marked?.ink ?? (chosen && !check ? (sailor ? pairs['sea-ink'] : colors['primary-foreground']) : answered ? colors['text-muted'] : colors.text);
   // The nudge of a wrong one on a view of its own: the press's scale (a
   // className) and a style transform on one view clash.
   return (
@@ -204,8 +219,8 @@ function ChoiceRow({ option, badge, check = false, selected, mark, answered, rol
         accessibilityState={{ checked: selected, disabled: answered }}
         disabled={answered}
         onPress={onPress}
-        className="min-h-15 flex-row items-center gap-3 rounded-[18px] px-3.5 py-2 active:scale-[0.98]"
-        style={{ backgroundColor: box }}
+        className={`min-h-15 flex-row items-center gap-3 px-3.5 py-2 active:scale-[0.98] ${sailor ? 'rounded-[20px]' : 'rounded-[18px]'}`}
+        style={[{ backgroundColor: box }, sailor && !marked && !chosen && ring ? { boxShadow: ring } : null]}
       >
         {check ? (
           <View
@@ -215,9 +230,10 @@ function ChoiceRow({ option, badge, check = false, selected, mark, answered, rol
             {(selected || mark === 'right') && <CheckIcon color={colors['primary-foreground']} size={15} />}
           </View>
         ) : (
-          <View className="size-7.5 items-center justify-center rounded-[10px]" style={{ backgroundColor: marked?.badge ?? (chosen ? 'rgba(255,255,255,0.16)' : colors['surface-2']) }}>
+          <View className={sailor ? 'size-9 items-center justify-center rounded-full' : 'size-7.5 items-center justify-center rounded-[10px]'}
+            style={{ backgroundColor: marked?.badge ?? (sailor ? (chosen ? sea : pairs['sea-tint']) : chosen ? 'rgba(255,255,255,0.16)' : colors['surface-2']) }}>
             {mark === 'right' ? <CheckIcon color="#FFFFFF" size={15} /> : mark === 'wrong' ? <CloseIcon color="#FFFFFF" size={15} /> : (
-              <Text className="font-body-semibold text-[13px]" style={{ color: chosen ? colors['primary-foreground'] : colors['text-muted'] }}>{badge}</Text>
+              <Text className={sailor ? 'font-title text-[15px]' : 'font-body-semibold text-[13px]'} style={{ color: sailor ? (chosen ? '#FFFFFF' : pairs['sea-ink']) : chosen ? colors['primary-foreground'] : colors['text-muted'] }}>{badge}</Text>
             )}
           </View>
         )}
@@ -234,9 +250,10 @@ function TrueFalse({ question, draft, setDraft, answered, lang }: { question: Qu
   const colors = useThemeColors();
   const solution = question.result?.solution;
   const right = solution?.type === 'trueFalse' ? solution.value : undefined;
+  const sc = useSailorColors(), tf = { sailor: useSailorTheme(), ring: useSailorRing(), pairs: sc.pairs, sea: sc.world.sea };
   return (
     <View className="gap-3">
-      <View className="rounded-2xl bg-surface p-5.5">
+      <View className={`bg-surface p-5.5 ${tf.sailor ? 'rounded-3xl' : 'rounded-2xl'}`} style={tf.sailor && tf.ring ? { boxShadow: tf.ring } : undefined}>
         <Rich text={fillPlaceholders(question.prompt, question.content, draft)} color={colors.text} size={20} lineHeight={32} weight="semibold" />
       </View>
       <View accessibilityRole="radiogroup" className="flex-row gap-2.5">
@@ -246,6 +263,23 @@ function TrueFalse({ question, draft, setDraft, answered, lang }: { question: Qu
           const marked = markStyle(mark, colors);
           const chosen = selected && !answered;
           const ink = marked?.ink ?? (chosen ? colors['primary-foreground'] : colors.text);
+          if (tf.sailor) {
+            // The kids' theme: two big tiles, the mark in a round bubble (true on the sea's tint, false on sand); chosen,
+            // the sea's tint.
+            const tileInk = marked?.ink ?? (chosen ? tf.pairs['sea-ink'] : colors.text);
+            const bubble = marked?.badge ?? (chosen ? tf.sea : value ? tf.pairs['sea-tint'] : tf.pairs['sand-tint']);
+            const markInk = marked || chosen ? '#FFFFFF' : value ? tf.pairs['sea-ink'] : tf.pairs['sand-ink'];
+            return (
+              <Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: answered }} disabled={answered}
+                onPress={() => setDraft({ ...draft, value })} className="h-22 flex-1 items-center justify-center gap-1 rounded-[22px] active:scale-97"
+                style={[{ backgroundColor: marked?.box ?? (chosen ? tf.pairs['sea-tint'] : colors.surface) }, !marked && !chosen && tf.ring ? { boxShadow: tf.ring } : null]}>
+                <View className="size-9 items-center justify-center rounded-full" style={{ backgroundColor: bubble }}>
+                  {value ? <CheckIcon color={markInk} size={20} /> : <CloseIcon color={markInk} size={20} />}
+                </View>
+                <Text className="font-body-semibold text-[19px]" style={{ color: tileInk }}>{value ? t.isTrue : t.isFalse}</Text>
+              </Pressable>
+            );
+          }
           return (
             <Pressable
               key={String(value)}
@@ -503,7 +537,7 @@ function RightAnswer({ title, lines }: { title: string; lines: string[] }) {
     <View className="gap-1.5 rounded-[18px] bg-surface p-3.5">
       <Text className="font-body-semibold text-[13px] text-text-muted">{title}</Text>
       {lines.map((line, i) => (
-        <Text key={i} className="font-body text-[15px] leading-6 text-text" style={{ writingDirection: textDirection(line) }}>{line}</Text>
+        <Text key={i} className="font-body text-[15px] leading-6 text-text" style={textDirStyle(textDirection(line))}>{line}</Text>
       ))}
     </View>
   );
@@ -700,9 +734,16 @@ function MatchTile({ option, number, picked, mark, answered, onPress }: { option
   const marked = markStyle(mark, colors);
   const paired = number !== undefined;
   // Each pair its own colour (by its number), the same on both sides.
-  const pair = paired ? tokens.color.pairs[(number - 1) % tokens.color.pairs.length][scheme] : undefined;
-  const box = marked?.box ?? (picked ? colors.primary : pair?.tint ?? colors.surface);
-  const ink = marked?.ink ?? (picked ? colors['primary-foreground'] : pair?.ink ?? colors.text);
+  // (the kids' theme: the pairs in the sea / sand / violet tints, the picked one raised, others white with the hairline)
+  const sailor = useSailorTheme(), ring = useSailorRing(), sc = useSailorColors();
+  const sailorPairs = [
+    { tint: sc.pairs['sea-tint'], ink: sc.pairs['sea-ink'], dot: sc.world.sea },
+    { tint: sc.pairs['sand-tint'], ink: sc.pairs['sand-ink'], dot: sc.world.wood },
+    { tint: sc.pairs['violet-tint'], ink: sc.pairs['violet-ink'], dot: '#8E78FF' },
+  ];
+  const pair = paired ? (sailor ? sailorPairs[(number - 1) % 3] : tokens.color.pairs[(number - 1) % tokens.color.pairs.length][scheme]) : undefined;
+  const box = marked?.box ?? (picked ? (sailor ? colors['surface-3'] : colors.primary) : pair?.tint ?? colors.surface);
+  const ink = marked?.ink ?? (picked ? (sailor ? colors.text : colors['primary-foreground']) : pair?.ink ?? colors.text);
   return (
     <Pressable
       accessibilityRole="button"
@@ -710,11 +751,11 @@ function MatchTile({ option, number, picked, mark, answered, onPress }: { option
       disabled={answered}
       onPress={onPress}
       className="min-h-16 flex-row items-center gap-2 rounded-[18px] px-3 py-2.5 active:scale-[0.98]"
-      style={{ backgroundColor: box }}
+      style={[{ backgroundColor: box }, sailor && picked && !marked ? { transform: [{ scale: 1.03 }] } : null, sailor && !marked && !picked && !pair && ring ? { boxShadow: ring } : null]}
     >
       {paired && (
         <View className="size-5.5 items-center justify-center rounded-full" style={{ backgroundColor: marked?.badge ?? pair?.dot }}>
-          <Text className="font-title text-[11px] text-white" style={{ fontVariant: ['tabular-nums'] }}>{number}</Text>
+          <Text className="font-title text-11 text-white" style={{ fontVariant: ['tabular-nums'] }}>{number}</Text>
         </View>
       )}
       {/* Its whole text, over as many lines as it takes (plain unless it
@@ -723,7 +764,7 @@ function MatchTile({ option, number, picked, mark, answered, onPress }: { option
         {needsHtmlView(option.text) ? (
           <Rich text={option.text} color={ink} size={15} lineHeight={22} weight="medium" />
         ) : (
-          <Text className="font-body-medium text-[15px] leading-[22px]" style={{ color: ink, flexShrink: 1, writingDirection: textDirection(plainText(option.text)) }}>
+          <Text className="font-body-medium text-[15px] leading-[22px]" style={{ color: ink, flexShrink: 1, ...textDirStyle(textDirection(plainText(option.text))) }}>
             {plainText(option.text)}
           </Text>
         )}
@@ -754,7 +795,7 @@ function ShortAnswer({ content, draft, setDraft, answered, label }: {
         onChangeText={text => setDraft({ ...draft, text })}
         textAlignVertical="top"
         className="min-h-28 rounded-[18px] border border-border bg-surface-2 p-3.5 font-body text-[16px] leading-6 text-text"
-        style={{ writingDirection: textDirection(draft.text), color: colors.text }}
+        style={{ ...textDirStyle(textDirection(draft.text)), color: colors.text }}
       />
     </View>
   );
@@ -769,7 +810,7 @@ function ResultPanel({ question, lang }: { question: QuizQuestion; lang: AppLang
   if (!result) return null;
   const partly = !result.correct && result.score > 0;
   const mark = markStyle(result.correct ? 'right' : 'wrong', colors)!;
-  const model = result.solution.type === 'shortAnswer' ? result.solution.text : undefined;
+  const model = result.solution?.type === 'shortAnswer' ? result.solution.text : undefined;
   return (
     <Animated.View entering={FadeIn.duration(motion.standard)} className="gap-3">
       <View accessibilityLiveRegion="polite" className="gap-2 rounded-xl p-4" style={{ backgroundColor: mark.box }}>

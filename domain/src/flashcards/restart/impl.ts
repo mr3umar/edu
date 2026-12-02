@@ -62,7 +62,11 @@ export const createService = (
         const newProps: Partial<PracticeE['data']> = {
             status: "ready",
             finishedAt: null,
-            error: null
+            error: null,
+            knowledgeItemsStates: (practice.knowledgeItemsStates ?? []).map(s => ({
+                ...s,
+                after: undefined
+            })),
         };
         await depends.tajData.updateItem({
             pk: newPk,

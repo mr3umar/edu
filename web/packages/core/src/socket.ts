@@ -1,8 +1,10 @@
-import { getCurrentRequestId, isStaleRequest, startNewRequest } from "./lib/requestId";
+import { getCurrentRequestId, isStaleRequest, noteRequestStep, startNewRequest } from "./lib/requestId";
 import { markVadEvent } from "./lib/vadDiagnostics";
 import { changeTutorialStep, getCurrentStepId, goToPage, handleAiTask, openTutorial, setAiAgentStatus, showLaser, writeOnBoard, writeOnTextbook } from "./api/books";
 import type { BoardData, QuestionOption, StepId } from "./types/book";
 import { parseBoardData } from "./lib/boardData";
+import { parseLineVisual, type LineVisual } from "./lib/boardVisuals";
+import { rememberStepBoard } from "./lib/stepBoards";
 import { getActiveProfileUid, getAuthToken } from "./api/rest/token";
 import { ensureFreshToken } from "./api/rest/http";
 import { ensureConversation, getConversationUid } from "./api/conversation";
@@ -11,7 +13,7 @@ import { coreSettings } from "./config";
 import type { StreamInfo } from "./types/playback";
 import { requestSent, stepAnnounced, streamAnnounced } from "./lib/conversationEvents";
 import { markUserActivity } from "./lib/userActivity";
-import type { SocketAudioChunkMessage, SocketNewAudioStreamMessage, SocketNewStepMessage, SocketShowOptionsMessage } from "./domain";
+import type { SocketAudioChunkMessage, SocketNewAudioStreamMessage, SocketNewStepMessage, SocketShowOptionsMessage, SocketUpdateAudioStreamMessage } from "./domain";
 
 // The companion's live connection, the same on every platform (WebSocket is
 // the browser's and React Native's alike); its address comes from
@@ -21,7 +23,7 @@ const RECONNECT_BASE_DELAY_MS = 1000;
 const RECONNECT_MAX_DELAY_MS = 15000;
 
 // The messages of the tutor's answer, tagged with the request they answer.
-const ANSWER_EVENTS = new Set(['new-step', 'new-audio-stream', 'audio', 'show-options'])
+const ANSWER_EVENTS = new Set(['new-step', 'new-audio-stream', 'update-audio-stream', 'audio', 'show-options'])
 
 export type Socket = {
         isConnected: () => boolean;
@@ -41,6 +43,9 @@ export type Socket = {
         // A line of a step was announced ('new-audio-stream'), as a stream of
         // its own. Its audio follows as 'audio' packets.
         onStreamAnnounced: (handler: (streamId: string, info: StreamInfo) => void) => void
+        // A line already announced changed ('update-audio-stream'): its part
+        // or what it does to the board (`info`, the stream's, updated).
+        onStreamUpdated: (handler: (streamId: string, info: StreamInfo) => void) => void
         // The answer's options ('show-options'), after all of its steps.
         onOptions: (handler: (streamId: string, options: QuestionOption[], requestId: string | undefined) => void) => void
         // Called when the connection drops (before reconnecting).
@@ -50,10 +55,11 @@ export type Socket = {
 }
 
 // Whether a message asks the tutor something new: typed text or "clarify"
-// ('json'), or the end of a spoken question. Speech starting or mid-way
+// ('json'), a tap on a board's button ('board-element-clicked'), or the end of a spoken question. Speech starting or mid-way
 // doesn't count, so noise can't end a cancel before a question is complete.
 const isNewRequest = (message: Record<string, unknown>) =>
         message.event === 'json'
+        || message.event === 'board-element-clicked'
         || message.event === 'audio-ended'
         || (message.event === 'audio' && message.ended === true)
 
@@ -97,6 +103,31 @@ export const startSocket = () => {
         let connectionNumber = 0
         let _onDisconnected: (() => void) | undefined
         let _onStreamAnnounced: ((streamId: string, info: StreamInfo) => void) | undefined
+        let _onStreamUpdated: ((streamId: string, info: StreamInfo) => void) | undefined
+        // Updates of lines not announced yet ('update-audio-stream' before its
+        // 'new-audio-stream': a first line's part found while it's being
+        // made), by line, applied when it's announced. Only recent ones kept.
+        const earlyUpdates = new Map<string, SocketUpdateAudioStreamMessage>()
+        const MAX_EARLY_UPDATES = 50
+        // A line's update: what it says replaces what it had (what it leaves
+        // out stays).
+        const applyUpdate = (message: SocketUpdateAudioStreamMessage, stream: StreamInfo) => {
+                if ('partId' in message) {
+                        stream.partId = message.partId != null && message.partId !== '' ? String(message.partId) : undefined
+                }
+                if ('showVisualOfStepId' in message || 'effects' in message) {
+                        // The step's map, shared with the player and
+                        // lib/stepBoards: later lines see it too. Each
+                        // field on its own: one left out stays as it was.
+                        const visuals = stream.stepLineVisuals
+                        const before = visuals?.get(message.lineId)
+                        const fresh = parseLineVisual(message, stream.caption)
+                        const stepId = 'showVisualOfStepId' in message ? fresh?.stepId : before?.stepId
+                        const effects = 'effects' in message ? fresh?.effects ?? [] : before?.effects ?? []
+                        if (stepId || effects.length) visuals?.set(message.lineId, { stepId, effects })
+                        else visuals?.delete(message.lineId)
+                }
+        }
         let _onStepAnnounced: ((stepId: StepId, lineStreamIds: string[], stepIndex: number, requestId: string | undefined) => void) | undefined
         let _onOptions: ((streamId: string, options: QuestionOption[], requestId: string | undefined) => void) | undefined
         let _onRequestSent: (() => void) | undefined
@@ -115,13 +146,17 @@ export const startSocket = () => {
                                 return false
                         }
                         // While a board with a lesson step shows, every message says which
-                        // step — the one showing now, even if the message has to wait below.
-                        const stepId = getCurrentStepId()
-                        // Typed text and clarify actions ('json') are new requests. Spoken
-                        // ones get theirs from mic3.ts when speech starts. Anything else
-                        // (cancel, pause, resume...) is about the latest request.
+                        // step — the one showing now, even if the message has to wait below
+                        // (unless the message says its own: a tap on a board's button, the
+                        // board's step).
+                        const stepId = message.stepId ?? getCurrentStepId()
+                        // Typed text and clarify actions ('json') and taps on a board's
+                        // buttons are new requests. Spoken ones get theirs from mic3.ts
+                        // when speech starts. Anything else (cancel, pause, resume...) is
+                        // about the latest request.
                         const requestId = message.requestId
-                                ?? (message.event === 'json' ? startNewRequest() : getCurrentRequestId())
+                                ?? (message.event === 'json' || message.event === 'board-element-clicked' ? startNewRequest() : getCurrentRequestId())
+                        if (requestId !== undefined) noteRequestStep(String(requestId), stepId !== undefined)
                         const outgoing = {
                                 ...message,
                                 ...(stepId !== undefined ? { stepId } : {}),
@@ -148,6 +183,9 @@ export const startSocket = () => {
                 }),
                 onStreamAnnounced: (handler => {
                         _onStreamAnnounced = handler
+                }),
+                onStreamUpdated: (handler => {
+                        _onStreamUpdated = handler
                 }),
                 onOptions: (handler => {
                         _onOptions = handler
@@ -216,7 +254,8 @@ export const startSocket = () => {
         // follow straight after. Keyed by the id as a string, in case one
         // message sends it as a number.
         // Each line's class name (for the board's parts) is added as it comes.
-        const stepBoards = new Map<string, { board: BoardData | undefined, lineIds: string[], lineClassNames: Map<string, string>, stepIndex?: number }>()
+        // And what each line does to the board (`showVisualOfStepId`, `effects`, see lib/boardVisuals).
+        const stepBoards = new Map<string, { board: BoardData | undefined, lineIds: string[], lineClassNames: Map<string, string>, lineVisuals: Map<string, LineVisual>, stepIndex?: number }>()
         const MAX_STEP_BOARDS = 50
         // Answers can reuse step ids, so a step is looked up within its request.
         const stepBoardKey = (requestId: string | undefined, stepId: StepId) => `${requestId ?? ''}|${String(stepId)}`
@@ -278,13 +317,15 @@ export const startSocket = () => {
                                 _onIncomingAudio?.(message.data, message.seq, key, message.completed === true, audioStreams[key])
                         } else if (packet.event === 'new-step') {
                                 const message = packet as SocketNewStepMessage
-                                stepBoards.set(stepBoardKey(message.requestId, message.stepId), { board: parseBoardData(message.boardData), lineIds: message.linesIds ?? [], lineClassNames: new Map(), stepIndex: typeof message.stepIndex === 'number' ? message.stepIndex : undefined })
+                                const announced = { board: parseBoardData(message.boardData, (message as { transition?: unknown }).transition), lineIds: message.linesIds ?? [], lineClassNames: new Map<string, string>(), lineVisuals: new Map<string, LineVisual>(), stepIndex: typeof message.stepIndex === 'number' ? message.stepIndex : undefined }
+                                stepBoards.set(stepBoardKey(message.requestId, message.stepId), announced)
+                                // For a later line switching to it (any answer's, see lib/stepBoards).
+                                if (announced.board) rememberStepBoard(String(message.stepId), { board: announced.board, lineIds: announced.lineIds, lineVisuals: announced.lineVisuals })
                                 if (stepBoards.size > MAX_STEP_BOARDS) stepBoards.delete(stepBoards.keys().next().value!)
                                 _onStepAnnounced?.(message.stepId, (message.linesIds ?? []).map(lineId => lineKey(message.requestId, lineId)), message.stepIndex, message.requestId)
                                 stepAnnounced.emit()
                         } else if (packet.event === 'new-audio-stream') {
-                                // `lineClassName`: not in domain.d.ts yet.
-                                const message = packet as SocketNewAudioStreamMessage & { lineClassName?: string }
+                                const message = packet as SocketNewAudioStreamMessage
                                 const key = lineKey(message.requestId, message.lineId)
                                 if (!stepBoards.has(stepBoardKey(message.requestId, message.stepId))) {
                                         console.warn(`[socket] line ${message.lineId} is of step ${message.stepId}, which wasn't announced ('new-step'); it has no board`)
@@ -293,10 +334,13 @@ export const startSocket = () => {
                                 if (step && typeof message.lineClassName === 'string' && message.lineClassName) {
                                         step.lineClassNames.set(message.lineId, message.lineClassName)
                                 }
+                                const visual = parseLineVisual(message)
+                                if (step && visual) step.lineVisuals.set(message.lineId, visual)
                                 const stream: StreamInfo = {
                                         board: step?.board,
                                         stepLineIds: step?.lineIds,
                                         stepLineClassNames: step?.lineClassNames,
+                                        stepLineVisuals: step?.lineVisuals,
                                         stepIndex: step?.stepIndex,
                                         options: undefined,
                                         stepId: message.stepId,
@@ -307,10 +351,31 @@ export const startSocket = () => {
                                         lineId: message.lineId,
                                         requestId: message.requestId,
                                         lang: message.lang === 'en' || message.lang === 'ar' ? message.lang : undefined,
+                                        textOnly: message.textOnly === true,
                                 }
                                 audioStreams[key] = stream
+                                // Its update, if one came first.
+                                const early = earlyUpdates.get(key)
+                                if (early) {
+                                        earlyUpdates.delete(key)
+                                        applyUpdate(early, stream)
+                                }
                                 _onStreamAnnounced?.(key, stream)
                                 streamAnnounced.emit({ key, info: stream })
+                        } else if (packet.event === 'update-audio-stream') {
+                                // A line announced before, changed (see applyUpdate).
+                                const message = packet as SocketUpdateAudioStreamMessage
+                                const key = lineKey(message.requestId, message.lineId)
+                                const stream = audioStreams[key]
+                                if (!stream) {
+                                        // Not announced yet: kept for when it is (joined
+                                        // with one kept before, the later fields winning).
+                                        earlyUpdates.set(key, { ...earlyUpdates.get(key), ...message })
+                                        if (earlyUpdates.size > MAX_EARLY_UPDATES) earlyUpdates.delete(earlyUpdates.keys().next().value!)
+                                        return
+                                }
+                                applyUpdate(message, stream)
+                                _onStreamUpdated?.(key, stream)
                         } else if (packet.event === 'show-options') {
                                 const message = packet as SocketShowOptionsMessage
                                 const options = parseOptions(message.options)
@@ -454,8 +519,9 @@ export const startSocket = () => {
                 socket.onerror = () => {
                         // The browser always follows a WebSocket error with a close event,
                         // which is where reconnection is actually scheduled — this is just
-                        // for visibility.
-                        console.error('[socket] connection error')
+                        // for visibility. A warning, not an error: an app reload drops the socket mid-connection and it
+                        // reconnects by itself; logged as an error, the phone showed it as one (2026-12-01).
+                        console.warn('[socket] connection error')
                 };
         }
 

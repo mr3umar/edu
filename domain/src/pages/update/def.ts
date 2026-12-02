@@ -1,4 +1,3 @@
-import { BookE } from "../../entities/Book.js";
 import { PageE } from "../../entities/Page.js";
 
 export const serviceName = 'updatePage';
@@ -9,8 +8,10 @@ export type Def = {
         height?: PageE["data"]["height"];
         fileSize?: PageE["data"]["fileSize"];
         pageNumber?: PageE["data"]["pageNumber"];
-        sectionId?: PageE["data"]["sectionId"];
+        sectionIndex?: PageE["data"]["sectionIndex"];
         textExtracted?: PageE["data"]["textExtracted"];
+        pdfContentType?: PageE["data"]["pdfContentType"];
+        languages?: PageE["data"]["languages"];
         analysisTaskUid?: string;
     };
     Data: {

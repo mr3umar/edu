@@ -19,7 +19,7 @@ export default function ProfileCreateView() {
     <div className="flex min-h-dvh flex-col bg-bg">
       <PageHeader title={t.title} onBack={() => navigate(-1)} />
 
-      <main className="mx-auto w-full max-w-[440px] flex-1 px-6 py-10">
+      <main className="mx-auto w-full max-w-[440px] flex-1 px-6 pb-16 pt-2">
         <p className="mb-5 text-[13.5px] leading-relaxed text-text-muted">{t.subtitle}</p>
         <ProfileForm
           requireAll

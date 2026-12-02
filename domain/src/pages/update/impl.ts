@@ -31,11 +31,17 @@ export const createService = (
         if (params.pageNumber !== undefined) {
             props.pageNumber = params.pageNumber;
         }
-        if (params.sectionId !== undefined) {
-            props.sectionId = params.sectionId;
+        if (params.sectionIndex !== undefined) {
+            props.sectionIndex = params.sectionIndex;
         }
         if (params.textExtracted !== undefined) {
             props.textExtracted = params.textExtracted;
+        }
+        if (params.pdfContentType !== undefined) {
+            props.pdfContentType = params.pdfContentType;
+        }
+        if (params.languages !== undefined) {
+            props.languages = params.languages;
         }
         if(Object.keys(props).length === 0 && params.analysisTaskUid === undefined){ 
             throw errorout({

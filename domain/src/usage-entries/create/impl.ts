@@ -1,6 +1,6 @@
 import { Service, createBaseService } from '@dija/gormic-service-kit-domain';
 import { CreateItem, GetLinkedItems, GetLinks, ItemPK, Link, UpdateItem } from '@dija/taj-data-services';
-import { DATA_SCHEMA, UID_SCHEMA } from '../../config.js';
+import { DATA_SCHEMA, SYS_USER, UID_SCHEMA } from '../../config.js';
 import { BookChildsKeys, BookE } from '../../entities/Book.js';
 import { Def, serviceName } from './def.js';
 import { PageE } from '../../entities/Page.js';
@@ -33,13 +33,14 @@ export const createService = (
         const profileUid = params.profileUid ?? await context.getProfileUid(scope) ?? userUid!
 
         if(!userUid) {
+            console.log(scope)
             throw errorout({
                 code: 'MISSING_PARAM',
                 description: `missing param userUid`
             })
         }
         
-        const user = (await depends.getUser({
+        const user = userUid !== SYS_USER ? (await depends.getUser({
             uid: userUid
         }, {
             ...scope,
@@ -47,7 +48,7 @@ export const createService = (
                     key: `user-${userUid}`,
                     ttl: 1000 * 60 * 2,
             },
-        })).data.user
+        })).data.user : undefined
 
         const data: UsageEntryE['data'] = {
             profileUid,
@@ -81,7 +82,7 @@ export const createService = (
                 [`${profileUid}-${params.task}-requests`]: 1,
             };
 
-            const keyDate = setTimeToAnchor(new Date(), new Date(user.usageAnchorAt))
+            const keyDate = setTimeToAnchor(new Date(), user?.usageAnchorAt ? new Date(user.usageAnchorAt) : new Date())
             const {pk, uid} = UID_SCHEMA.usageDailySummaries.generate()
             pk.pid = userUid
             pk.id = timeToUsageKey(keyDate, )

@@ -16,7 +16,7 @@ export default function ProfileEditView() {
   const navigate = useNavigate();
   const lang = document.documentElement.lang === 'en' ? 'en' : 'ar';
   const t = COPY[lang];
-  const done = () => navigate('/profile');
+  const done = () => navigate('/');
   // Loading and saving the active profile (core's, shared with the mobile app).
   const { user, email, formKey, waiting, loadError, save } = useEditProfile({ lang, onDone: done });
 
@@ -25,13 +25,13 @@ export default function ProfileEditView() {
       <PageHeader title={t.title} onBack={done} />
 
       {loadError ? (
-        <main className="flex flex-1 items-center justify-center px-6 text-center text-[13.5px] text-danger">{loadError}</main>
+        <main className="flex flex-1 items-center justify-center px-6 text-center text-[13.5px] text-danger-ink">{loadError}</main>
       ) : waiting ? (
         <main className="flex flex-1 items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-text-faint" />
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-[440px] flex-1 px-6 py-10">
+        <main className="mx-auto w-full max-w-[440px] flex-1 px-6 pb-16 pt-2">
           <ProfileForm
             // Re-seed when switching between profiles.
             key={formKey}

@@ -116,6 +116,7 @@ export const createService = (
                 const partData: AnalyzePageOutput["parts"]["0"] = {
                   id: part.id,
                   type: part.type,
+                  blockType: part.blockType,
                   content: part.content ? he.decode(part.content) : '',
                   lines: part.lines,
                   dir: part.dir,

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { Field, inputClass } from '../components/ui/field';
+import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { Button } from '../components/h/Button';
+import { Field, fieldClass as inputClass } from '../components/h/Field';
 import { AuthShell } from '../components/AuthShell';
 import { cn } from '../lib/utils';
 import { usePasswordReset } from '@edu-ai/core/hooks/useAuthForms';
@@ -100,14 +100,13 @@ export default function ResetPasswordView() {
             />
           </Field>
 
-          {error && <p className="text-[13px] text-danger">{error}</p>}
+          {error && <p className="text-[13px] text-danger-ink">{error}</p>}
 
-          <Button type="submit" disabled={loading || !emailValid} className="mt-1 w-full">
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button type="submit" disabled={!emailValid} loading={loading} className="mt-1 w-full">
             {t.sendLink}
           </Button>
 
-          <Link to="/auth" className="text-center text-[13px] font-medium text-accent-600 hover:text-accent-700">
+          <Link to="/auth" className="text-center text-[13px] font-medium text-accent hover:underline">
             {t.backToSignIn}
           </Link>
         </form>
@@ -115,14 +114,14 @@ export default function ResetPasswordView() {
 
       {phase === 'sent' && (
         <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success-bg text-success">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-live-tint text-live-ink">
             <CheckCircle2 className="h-6 w-6" strokeWidth={2} />
           </div>
           <div>
             <p className="text-[16px] font-semibold text-text">{t.sentTitle}</p>
             <p className="mt-1.5 text-[13.5px] text-text-muted">{t.sentSubtitle(email)}</p>
           </div>
-          <Link to="/auth" className="text-[13px] font-medium text-accent-600 hover:text-accent-700">
+          <Link to="/auth" className="text-[13px] font-medium text-accent hover:underline">
             {t.backToSignIn}
           </Link>
         </div>
@@ -166,14 +165,13 @@ export default function ResetPasswordView() {
               required
             />
             {confirmPassword.length > 0 && confirmPassword !== newPassword && (
-              <p className="text-xs text-danger">{t.passwordMismatch}</p>
+              <p className="text-xs text-danger-ink">{t.passwordMismatch}</p>
             )}
           </Field>
 
-          {error && <p className="text-[13px] text-danger">{error}</p>}
+          {error && <p className="text-[13px] text-danger-ink">{error}</p>}
 
-          <Button type="submit" disabled={loading || !passwordValid} className="mt-1 w-full">
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          <Button type="submit" disabled={!passwordValid} loading={loading} className="mt-1 w-full">
             {t.resetButton}
           </Button>
         </form>
@@ -181,7 +179,7 @@ export default function ResetPasswordView() {
 
       {phase === 'done' && (
         <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success-bg text-success">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-live-tint text-live-ink">
             <CheckCircle2 className="h-6 w-6" strokeWidth={2} />
           </div>
           <div>

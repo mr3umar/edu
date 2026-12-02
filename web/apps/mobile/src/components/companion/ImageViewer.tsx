@@ -1,5 +1,7 @@
+import { useOutOfReach } from '../../lib/deck';
 import { useState } from 'react';
-import { I18nManager, Image, Modal, Pressable, StatusBar, Text, useWindowDimensions, View } from 'react-native';
+import { I18nManager, Image, Modal, Pressable, StatusBar, useWindowDimensions, View } from 'react-native';
+import { Text } from '../ui/text';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { getAppLang } from '../../lib/appLanguage';
@@ -10,6 +12,8 @@ import { BackIcon, CloseIcon } from './icons';
 // image viewer): one at a time on black, a swipe or ‹ › to the others,
 // "2 / 5", close.
 export function ImageViewer({ images, start, onClose }: { images: { key: string; url: string }[]; start: number; onClose: () => void }) {
+  // OUT_OF_REACH (lib/deck): over the whole app; the deck goes while it's open.
+  useOutOfReach();
   const t = COMPANION_COPY[getAppLang()];
   const { width, height } = useWindowDimensions();
   const [index, setIndex] = useState(start);

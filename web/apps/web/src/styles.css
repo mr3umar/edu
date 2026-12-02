@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+/* rtl: and ltr: by the element's own direction (CSS :dir(), from the nearest
+   `dir`), not "anywhere under an rtl ancestor" (Tailwind's default also
+   matches [dir="rtl"] *): a book's screens set their own dir (core's bookUi),
+   so an English book's page inside the Arabic app flips its icons the
+   English way (the back arrow, chevrons). */
+@custom-variant rtl (&:where(:dir(rtl)));
+@custom-variant ltr (&:where(:dir(ltr)));
+/* Look H's tokens (packages/tokens, the phone's too): colours light and
+   dark, radii, motion, elevation. Unlayered, so they win over the defaults
+   below; the old accent scale and the trials (accent, font) stay for the
+   pages not yet in H (docs/design-system.md, Rollout). */
+@import "../../../packages/tokens/theme.css";
+
 @theme {
   /* Neutral surface scale (dark, the default; light below) */
   --color-bg: oklch(15% 0.006 264);
@@ -30,13 +43,49 @@
   --color-danger: oklch(68% 0.19 22);
   --color-danger-bg: oklch(30% 0.08 22);
 
-  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-arabic: 'Noto Sans Arabic', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+  /* The fonts' roles (values below, by the user's pairing). */
+  --font-sans: 'AppBody Arabic', 'AppReadex', ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: 'AppBody Arabic', 'AppReadex', ui-sans-serif, sans-serif;
+  --font-body: 'AppBody Arabic', 'AppReadex', ui-sans-serif, system-ui, sans-serif;
+  --font-title: 'AppReadex', ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
+
+  /* H's own names (values from theme.css, per theme). */
+  --color-card-ring: #E6E8EF;
+  --color-primary: #12141C;
+  --color-primary-foreground: #FFFFFF;
+  --color-accent-fill: #6D28D9;
+  --color-accent-tint: #EEEAFF;
+  --color-live: #14B8A6;
+  --color-live-ink: #0F766E;
+  --color-live-tint: #E2F6F3;
+  --color-warning-ink: #9A5800;
+  --color-warning-tint: #FEF3E2;
+  --color-done: #7C5CFA;
+  --color-done-ink: #5B2BD0;
+  --color-done-tint: #EEEAFF;
+  --color-danger-ink: #B42318;
+  --color-danger-tint: #FEE4E2;
+  --color-scrim: rgba(18, 20, 28, 0.4);
+  --color-subject-violet-tint: #EEEAFF;
+  --color-subject-violet-ink: #2E1A78;
+  --color-subject-teal-tint: #E2F6F3;
+  --color-subject-teal-ink: #0B4F48;
+  --color-subject-blue-tint: #E8EFFB;
+  --color-subject-blue-ink: #1E3F7A;
+  --radius-2xl: 28px;
+  --radius-button: 14px;
+  --radius-field: 14px;
+  --radius-sheet: 28px;
+  --shadow-sheet: 0 0 0 1px #E6E8EF;
+  --shadow-floating: 0 10px 24px -8px rgba(18, 20, 28, 0.45);
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
 
   --shadow-e1: 0 1px 2px oklch(0% 0 0 / 0.3);
   --shadow-e2: 0 4px 16px -4px oklch(0% 0 0 / 0.45), 0 1px 2px oklch(0% 0 0 / 0.3);
@@ -57,21 +106,23 @@
    the deepest, for text on a tint). */
 :root {
   color-scheme: dark;
+
+  /* The paper in the start cards' drawings (core's lib/practiceArt): it sits on the surface-2 panel, so by night it
+     is a step lighter than the panel, not the card's own dark. */
+  --practice-paper: var(--color-border-strong);
+  --practice-edge: var(--color-surface-3);
+  --practice-rule: var(--color-text-faint);
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --color-bg: oklch(98% 0.003 264);
-  --color-surface: oklch(100% 0 0);
-  --color-surface-2: oklch(96.2% 0.005 264);
-  --color-surface-3: oklch(92.5% 0.007 264);
-  --color-border: oklch(91% 0.006 264);
-  --color-border-strong: oklch(83% 0.01 264);
-  --color-text: oklch(22% 0.014 264);
-  --color-text-muted: oklch(45% 0.016 264);
-  --color-text-faint: oklch(52% 0.016 264);
+  --practice-paper: var(--color-surface);
+  --practice-edge: var(--color-border);
+  --practice-rule: var(--color-border-strong);
 
+  /* The neutrals, warning, danger and the card's shadow: H's, from
+     theme.css. */
   --color-accent-50: oklch(97% 0.018 264);
   --color-accent-100: oklch(93.5% 0.04 264);
   --color-accent-200: oklch(87% 0.07 264);
@@ -83,33 +134,31 @@
 
   --color-success: oklch(52% 0.14 152);
   --color-success-bg: oklch(95.5% 0.04 152);
-  --color-warning: oklch(56% 0.13 65);
   --color-warning-bg: oklch(96% 0.05 85);
-  --color-danger: oklch(55% 0.2 25);
   --color-danger-bg: oklch(96% 0.025 22);
 
   --shadow-e1: 0 1px 2px oklch(25% 0.02 264 / 0.07);
   --shadow-e2: 0 4px 16px -4px oklch(25% 0.02 264 / 0.12), 0 1px 2px oklch(25% 0.02 264 / 0.06);
   --shadow-e3: 0 16px 40px -12px oklch(25% 0.02 264 / 0.22);
-  --shadow-card: 0 0 0 1px oklch(25% 0.02 264 / 0.06), 0 1px 2px oklch(25% 0.02 264 / 0.03), 0 4px 12px -6px oklch(25% 0.02 264 / 0.08);
   --shadow-card-hover: 0 0 0 1px oklch(25% 0.02 264 / 0.06), 0 2px 4px oklch(25% 0.02 264 / 0.05), 0 10px 24px -12px oklch(25% 0.02 264 / 0.14);
 }
 
-/* On trial (see lib/appFont): the Arabic font. Readex Pro covers English
-   too, so it takes both; IBM Plex Sans Arabic and Almarai only the Arabic
-   (English first in Plus Jakarta Sans, which has no Arabic, so Arabic falls
-   through to them). */
-:root[data-font='readex'] {
-  --font-sans: 'Readex Pro', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-arabic: 'Readex Pro', ui-sans-serif, sans-serif;
-}
-
-:root[data-font='plex'] {
-  --font-arabic: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', ui-sans-serif, sans-serif;
-}
-
-/* IBM Plex Sans Arabic one size up (its glyphs 7% larger), the phone's own
-   file (apps/mobile/scripts/make-body-arabic-font.py); Arabic only. */
+/* Look H's fonts (decided 2026-10-30; core's lib/arabicFontChoice, the
+   phone's too; design-system.md, Type): English always in Readex Pro;
+   Arabic in the user's pairing (the account sheet), applied as <html
+   data-arabic-font> (index.html before paint, AccountSheet when changed):
+   'readex-plex' (the default): titles Readex Pro, text IBM Plex Sans Arabic
+   one size up (the phone's files, apps/mobile/scripts/make-body-arabic-font.py);
+   'readex-naskh': titles Readex Pro, text Noto Naskh Arabic;
+   'plex-naskh': titles that Plex, text Noto Naskh Arabic.
+   Self-hosted (public/fonts, OFL). The Arabic faces cover Arabic only
+   (unicode-range), so Latin falls through to Readex Pro. Roles (font-roles):
+   `font-title` for page and section titles, tabs and segmented labels and
+   display numbers; everything else the text font (`--font-body`, the
+   default). */
+@font-face { font-family: 'AppReadex'; src: url('/fonts/ReadexPro_400Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'AppReadex'; src: url('/fonts/ReadexPro_500Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'AppReadex'; src: url('/fonts/ReadexPro_600SemiBold.ttf') format('truetype'); font-weight: 600 900; font-display: swap; }
 @font-face {
   font-family: 'AppBody Arabic';
   src: url('/fonts/AppBodyArabic-Regular.ttf') format('truetype');
@@ -131,18 +180,44 @@
   font-display: swap;
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
-:root[data-font='readex-plex'] {
-  --font-sans: 'Readex Pro', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-arabic: 'AppBody Arabic', 'Readex Pro', ui-sans-serif, sans-serif;
+@font-face {
+  font-family: 'AppNaskh Arabic';
+  src: url('/fonts/NotoNaskhArabic_400Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
-/* (Readex + Plex, the phone's: Plex for Arabic text at every weight, buttons,
-   labels and list rows too; titles only in Readex Pro.) */
-:root[data-font='readex-plex'][dir='rtl'] :is(h1, h2, h3, h4, [role='heading']) {
-  font-family: 'Readex Pro', ui-sans-serif, system-ui, sans-serif;
+@font-face {
+  font-family: 'AppNaskh Arabic';
+  src: url('/fonts/NotoNaskhArabic_500Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: 'AppNaskh Arabic';
+  src: url('/fonts/NotoNaskhArabic_600SemiBold.ttf') format('truetype');
+  font-weight: 600 900;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
 
-:root[data-font='almarai'] {
-  --font-arabic: 'Plus Jakarta Sans', 'Almarai', ui-sans-serif, sans-serif;
+:root {
+  --font-body: 'AppBody Arabic', 'AppReadex', ui-sans-serif, system-ui, sans-serif;
+  --font-title: 'AppReadex', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body);
+  --font-arabic: var(--font-body);
+}
+:root[data-arabic-font='readex-naskh'] {
+  --font-body: 'AppNaskh Arabic', 'AppReadex', ui-sans-serif, system-ui, sans-serif;
+}
+:root[data-arabic-font='plex-naskh'] {
+  --font-body: 'AppNaskh Arabic', 'AppReadex', ui-sans-serif, system-ui, sans-serif;
+  --font-title: 'AppBody Arabic', 'AppReadex', ui-sans-serif, system-ui, sans-serif;
+}
+/* Titles in the title font (page, section, sheet and dialog titles). */
+:is(h1, h2, h3, [role='heading']) {
+  font-family: var(--font-title);
 }
 
 /* accent-trials:start (generated: one scale per hue on the AI gradient)
@@ -535,6 +610,20 @@ body {
   }
 }
 
+/* A modal open (Radix's scroll lock, react-remove-scroll-bar): it sets
+   `overflow: hidden` on <body>, which with html/body/#root at height: 100%
+   (the reader needs that chain) clipped the page to one screen, so the window
+   jumped to the top. The lock's event handlers already stop the page
+   scrolling behind the modal; only the clipping, and the margin it leaves for
+   the hidden scrollbar (which stays), are undone. More specific than the
+   lock's own `body[data-scroll-locked]`, injected after this sheet. */
+html body[data-scroll-locked] {
+  /* Both axes: with x left `hidden`, a visible y computes to `auto`, and the
+     body becomes its own one-screen scroller. html still clips sideways. */
+  overflow: visible !important;
+  margin-right: 0 !important;
+}
+
 /* The browser's own zoom is off in the reader (see BlockBrowserZoom). */
 html.no-browser-zoom,
 html.no-browser-zoom body {
@@ -600,6 +689,8 @@ html.no-browser-zoom body {
 
 .page-laser-overlay,
 .page-parts,
+.page-part-lift-layer,
+.page-glare-layer,
 .page-writings {
   /* Exactly over the page (see .page-shell). */
   width: var(--page-w);
@@ -677,7 +768,7 @@ html.no-browser-zoom body {
   visibility: hidden;
 }
 
-.page-shell:not([data-page-shown]) :is(.page-parts, .page-writings, .page-laser-overlay) {
+.page-shell:not([data-page-shown]) :is(.page-parts, .page-part-lift-layer, .page-glare-layer, .page-writings, .page-laser-overlay) {
   visibility: hidden;
 }
 
@@ -994,6 +1085,194 @@ html.no-browser-zoom body {
   fill: var(--color-accent-600);
 }
 
+/* The "glare" look of the parts (on trial; PageGlareLayer draws it,
+   PagePartsGlare runs it): over the page like its overlays, every part a
+   box clipping a faint rounded tint and a leaning band of light that
+   slides across it. Only transform and opacity animate (no redrawing each frame).
+   Pale accent mixed with white: the paper is white in either theme, and the
+   theme's pale shades are dark in dark mode. */
+.page-glare-layer {
+  --glare-edge: color-mix(in oklch, color-mix(in oklch, var(--color-accent-500) 65%, white) 11%, transparent);
+  --glare-core: color-mix(in oklch, color-mix(in oklch, var(--color-accent-500) 35%, white) 25%, transparent);
+}
+
+.page-glare-part {
+  position: absolute;
+  /* A rectangular clip (cheap); the tint rounds its own corners, and the
+     faint band's square ones don't show. */
+  overflow: hidden;
+}
+
+/* Mirrored in RTL: the sweep goes the reading way. */
+.page-glare-layer[data-rtl] .page-glare-part {
+  transform: scaleX(-1);
+}
+
+.page-glare-tint {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--page-w) * 0.012);
+  background: var(--color-accent-500);
+  opacity: 0;
+  animation: page-glare-tint var(--glare-ms) ease-in-out var(--glare-delay, 0ms) both;
+}
+
+/* The band (45% of the part's width) moves itself, from just clear of the
+   box's start to just clear of its end (--glare-lean, its lean past its
+   ends; percentages are its own width: the part is 222% of it). */
+.page-glare-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--glare-edge) 40%,
+    var(--glare-core) 50%,
+    var(--glare-edge) 60%,
+    transparent
+  );
+  animation: page-glare-sweep var(--glare-ms) cubic-bezier(0.4, 0, 0.3, 1) var(--glare-delay, 0ms) both;
+}
+
+@keyframes page-glare-sweep {
+  from { transform: translateX(calc(-100% - var(--glare-lean))) skewX(-20deg); }
+  to { transform: translateX(calc(222.2% + var(--glare-lean))) skewX(-20deg); }
+}
+
+@keyframes page-glare-tint {
+  0%, 100% { opacity: 0; }
+  45% { opacity: 0.06; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* No sweep, the tint only. */
+  .page-glare-band {
+    display: none;
+  }
+}
+
+/* A part's tap area: its box, invisible. No hover tint (it didn't sit well
+   with touch, 2026-11-25); a touch of tint for keyboard focus only. A tap
+   shows nothing on the box itself: the part lifts. */
+.page-part-area {
+  fill: var(--color-accent-500);
+  fill-opacity: 0;
+  pointer-events: all;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: fill-opacity 60ms ease;
+}
+
+.page-part-area:focus-visible {
+  fill-opacity: 0.07;
+}
+
+.page-part-anchor {
+  fill: none;
+  pointer-events: none;
+}
+
+/* A part lifted off the page (PagePartLift). Under its menu ('menu'): the
+   page dims a touch and the part grows a little, casting a shadow. Picked
+   ('held', while the companion answers): the dim goes and it settles back
+   to its own size (the laser's marks line up with its words again), its
+   shadow kept. Let down ('leaving'): its shadow and copy fade. */
+.page-part-lift {
+  pointer-events: none;
+}
+
+.page-part-lift-warm {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page-part-lift-dim {
+  fill: #000;
+  opacity: 0;
+}
+
+.page-part-lift-card {
+  transform-box: view-box;
+}
+
+.page-part-lift[data-phase='menu'] .page-part-lift-dim {
+  animation: page-part-dim-in 150ms ease both;
+}
+
+.page-part-lift[data-phase='menu'] .page-part-lift-card {
+  animation: page-part-lift-in 190ms cubic-bezier(0.34, 1.36, 0.64, 1) both;
+}
+
+.page-part-lift[data-phase='held'] .page-part-lift-dim,
+.page-part-lift[data-was='menu'] .page-part-lift-dim {
+  animation: page-part-dim-out 200ms ease both;
+}
+
+.page-part-lift[data-phase='held'] .page-part-lift-card {
+  animation: page-part-settle 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.page-part-lift[data-was='menu'] .page-part-lift-card {
+  animation: page-part-lift-out 200ms cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+.page-part-lift[data-was='held'] .page-part-lift-card {
+  animation: page-part-fade-out 200ms ease both;
+}
+
+@keyframes page-part-dim-in {
+  from { opacity: 0; }
+  to { opacity: 0.12; }
+}
+
+@keyframes page-part-dim-out {
+  from { opacity: 0.12; }
+  to { opacity: 0; }
+}
+
+@keyframes page-part-lift-in {
+  from { transform: scale(1); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: scale(1.035); opacity: 1; }
+}
+
+@keyframes page-part-settle {
+  from { transform: scale(1.035); }
+  to { transform: scale(1); }
+}
+
+@keyframes page-part-lift-out {
+  from { transform: scale(1.035); opacity: 1; }
+  to { transform: scale(1); opacity: 0; }
+}
+
+@keyframes page-part-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes page-part-fade-out {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The part lifts by its shadow alone. */
+  .page-part-lift[data-phase='menu'] .page-part-lift-card {
+    animation-name: page-part-fade-in;
+  }
+
+  .page-part-lift[data-phase='held'] .page-part-lift-card {
+    animation: none;
+  }
+
+  .page-part-lift[data-was='menu'] .page-part-lift-card {
+    animation-name: page-part-fade-out;
+  }
+}
+
 /* Page analysis in progress: a soft glow sweeps down the page and repeats,
    trailing a faint gradient. Both are barely tinted with the accent (white
    wouldn't show on white paper), so the page stays readable underneath.
@@ -1092,3 +1371,565 @@ html.no-browser-zoom body {
     animation: none;
   }
 }
+
+/* Look H's motion for its shared pieces (components/h; design-system.md,
+   Motion): content fading in once after a placeholder; a sheet rising from
+   the bottom (320ms, the enter ease), a wide screen's card fading up a
+   little; the scrim fading. Reduced motion: fades only. */
+@keyframes h-fade-in {
+  from { opacity: 0; }
+}
+@keyframes h-sheet-rise {
+  from { transform: translateY(100%); }
+}
+@keyframes h-card-in {
+  /* (Its centring is the `translate` property, Tailwind's; this adds to it.) */
+  from { opacity: 0; transform: translateY(12px); }
+}
+.h-sheet-scrim[data-state='open'] { animation: h-fade-in var(--duration-emphasized) var(--ease-enter); }
+.h-sheet-scrim[data-state='closed'] { animation: h-fade-in 200ms var(--ease-exit) reverse; }
+.h-sheet[data-state='open'] { animation: h-sheet-rise var(--duration-emphasized) var(--ease-enter); }
+.h-sheet[data-state='closed'] { animation: h-sheet-rise 220ms var(--ease-exit) reverse; }
+/* A small dialog: fades up a little. */
+.h-dialog[data-state='open'] { animation: h-card-in var(--duration-standard) var(--ease-enter); }
+.h-dialog[data-state='closed'] { animation: h-card-in 160ms var(--ease-exit) reverse; }
+@media (min-width: 40rem) {
+  .h-sheet[data-state='open'] { animation: h-card-in var(--duration-emphasized) var(--ease-enter); }
+  .h-sheet[data-state='closed'] { animation: h-card-in 200ms var(--ease-exit) reverse; }
+}
+/* The docked sheet (Sheet's `docked`): lifted as the companion's panel it's
+   docked to (Panel.css, "lifted"): a hairline ring and a long soft shadow
+   rising above it; in dark, the ring's top a touch lit (one line). */
+.h-sheet.h-sheet-docked {
+  box-shadow: 0 0 0 1px var(--color-border), 0 -24px 50px -16px rgba(18, 20, 28, 0.42);
+}
+/* The panel collapsed to its icon: no room kept under the sheet for it
+   (its content runs to the screen's bottom; the icon floats over it). */
+:root[data-panel-open='no'] .h-sheet.h-sheet-docked {
+  padding-bottom: 0;
+}
+/* With the deck (collapsed, a pill at the bottom's middle): room under its content for the deck, as every sheet's
+   (the phone's useDeckRoom: its place, its height and 12 over it), so its content always ends above the deck, the deck
+   on the sheet's own colour under it (2026-11-26, the user: it went behind the deck's icons). Its 40% the same. */
+:root[data-companion-deck]:not([data-companion-deck='off'])[data-panel-open='no'] .h-sheet.h-sheet-docked {
+  padding-bottom: calc(var(--deck-bottom) + var(--deck-height) + 12px);
+  max-height: calc(40dvh + var(--deck-bottom) + var(--deck-height) + 12px);
+}
+/* (Trial, lib/deckOverSheet 'bar': the deck a short panel under it) As wide as that panel (Panel.css
+   --deck-bar-width), both centred on the screen, where the deck's pill is. */
+:root[data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar'][data-panel-open='no'] .h-sheet.h-sheet-docked {
+  left: 50%;
+  width: var(--deck-bar-width);
+}
+/* (The same trial) Any other sheet rising from the bottom over the collapsed deck (a phone's width): its room under its
+   content the short panel's (Panel.css). */
+@media (max-width: 639.98px) {
+  /* Lifted as the docked sheet is (its ring and long soft shadow rising above it), the panel in front of it. */
+  :root:not([data-style='sailor'])[data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar'] .h-sheet[data-state='open']:not(.h-sheet-docked) {
+    box-shadow: 0 0 0 1px var(--color-border), 0 -24px 50px -16px rgba(18, 20, 28, 0.42);
+  }
+  :root:not([data-style='sailor'])[data-theme='dark'][data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar'] .h-sheet[data-state='open']:not(.h-sheet-docked) {
+    box-shadow: 0 -1px 0 0 color-mix(in oklch, var(--color-border-strong), white 10%), 0 0 0 1px var(--color-border-strong), 0 -24px 50px -16px rgba(0, 0, 0, 0.75);
+  }
+  :root[data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar'][data-panel-open='no'] .h-sheet[data-state='open']:not(.h-sheet-docked) {
+    padding-bottom: calc(var(--deck-bottom) + var(--deck-height) + 12px);
+  }
+}
+/* With the panel open, plain as collapsed (2026-11-26, the user's call: the accent's faint wash it had, a tone apart
+   from the panel, removed; the panel's rounded top corners and lift still set it apart). Sailor's too. */
+:root[data-theme='dark'] .h-sheet.h-sheet-docked {
+  box-shadow: 0 -1px 0 0 color-mix(in oklch, var(--color-border-strong), white 10%), 0 0 0 1px var(--color-border-strong), 0 -24px 50px -16px rgba(0, 0, 0, 0.75);
+}
+/* A sheet from the bottom at every width (Sheet's `bottom`): it rises as on
+   a phone. */
+.h-sheet.h-sheet-bottom[data-state='open'] { animation: h-sheet-rise var(--duration-emphasized) var(--ease-enter); }
+.h-sheet.h-sheet-bottom[data-state='closed'] { animation: h-sheet-rise 220ms var(--ease-exit) reverse; }
+/* A practice session's card (PracticeView): from 640, a sheet's entrance;
+   its scrim fades in as a sheet's. */
+@media (min-width: 40rem) {
+  .h-practice-scrim { animation: h-fade-in var(--duration-emphasized) var(--ease-enter); }
+  .h-practice-card { animation: h-card-in var(--duration-emphasized) var(--ease-enter); }
+}
+@media (min-width: 40rem) and (prefers-reduced-motion: reduce) {
+  .h-practice-card { animation-name: h-fade-in; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .h-sheet[data-state='open'], .h-sheet[data-state='closed'], .h-dialog[data-state='open'], .h-dialog[data-state='closed'] { animation-name: h-fade-in; }
+}
+
+/* The practice card's scrolling middle: what carries on past its foot dissolves
+   instead of being cut, so a card caught by the edge doesn't read as a stray
+   box tucked behind the buttons. A mask, so it works over either look's fill. */
+.h-practice-scroll {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+}
+
+/* Home's companion banner: the AI icon at the banner's size (56). */
+.h-banner-icon {
+  position: relative;
+  display: block;
+  width: 56px;
+  height: 56px;
+}
+/* The core's own white disc, border and shadow (Panel.css .ai-core) are the
+   panel's offline look; the character paints its own face, and the panel
+   clears them in its control: the banner clears them too (they showed as a
+   white box behind the icon). */
+.ai-core.h-banner-icon {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.h-banner-icon .ai-meter {
+  width: 56px;
+  height: 56px;
+}
+
+/* A plan task's AI icon (the companion's task, components/h/plan/StopDetails): the panel's character, small (28),
+   its core's own disc cleared as the banner's. */
+.plan-task-ai { position: relative; display: block; width: 28px; height: 28px; }
+.ai-core.plan-task-ai { background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.plan-task-ai .ai-meter { width: 28px; height: 28px; }
+
+/* «البحّار ٢»'s voyage (components/sailor/v2/IslandsVoyage): the sea across the page (the world's water, lighter at
+   the top), and the current island's ripples spreading and fading in turn (still with reduced motion). */
+.sailor-v2-sea { background: linear-gradient(180deg, color-mix(in srgb, var(--sailor-water) 65%, #FFFFFF), color-mix(in srgb, var(--sailor-water) 88%, #FFFFFF)); }
+.voyage-ripple { opacity: 0; animation: voyage-ripple 3.2s ease-out infinite; }
+@keyframes voyage-ripple { 0% { transform: scale(0.82); opacity: 0.9; } 100% { transform: scale(1.22); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .voyage-ripple { animation: none; opacity: 0.8; } }
+
+/* Practice being prepared (components/h/practice/Preparing): each line
+   bright as the sweep passes it, dim otherwise, one after another; reduced
+   motion, all together, slower. */
+@keyframes h-prep-sweep {
+  0%, 100% { opacity: 0.45; }
+  12% { opacity: 1; }
+  30% { opacity: 0.45; }
+}
+.h-prep-row {
+  animation: h-prep-sweep 1600ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .h-prep-row {
+    animation-duration: 3200ms;
+    animation-delay: 0ms !important;
+  }
+}
+
+/* The companion beside the page (Panel's `side`: core's companionAtSide, in
+   the reader from 1024 wide; the phone's TabletReader): a column on the
+   trailing side (the left in Arabic), 12 from the screen's edges and the
+   page, 420 wide, as tall as the screen, always open: its head, the tab's
+   content filling it, then the bar and the field. Radius 24, a hairline ring
+   and a soft shadow. Over every trial's placement and size. */
+.panel.side,
+:root[data-panel-position] .panel.side:not(.collapsed),
+.panel.side.panel-content-2:not(.collapsed),
+.panel.side.panel-content-2.minimized:not(.collapsed) {
+  top: 12px;
+  bottom: 12px;
+  left: auto;
+  right: auto;
+  inset-inline-end: 12px;
+  transform: none;
+  width: 420px;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 24px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border), 0 16px 40px -12px rgba(18, 20, 28, 0.25);
+  /* The tab's area takes what the head and the tools leave. */
+  --expanded-height: calc(100dvh - 24px - var(--tools-height) - var(--conv-head-height));
+}
+/* Its parts: the head and the tools at their height, the content (and the
+   lists in place of it) taking the rest, whatever the trials' sizes. */
+.panel.side > * {
+  flex: none;
+}
+.panel.side > .panel-content,
+.panel.side > .panel-history.visible {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+/* With the lists open (conversations, a conversation, the knowledge), the
+   content area fills the column's room rather than the bottom panel's fixed
+   height (--expanded-height, which ran past the column's bottom), and the
+   lists inside it (one level down, not the column's own children) fill it.
+   :root: over the bottom panel's heights, the conversation's included
+   (--expanded-height less its header: a gap under the list here). */
+:root .panel.side.history-open > .panel-content {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  flex-direction: column;
+}
+:root .panel.side .panel-content > .panel-history.visible {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  min-width: 0;
+}
+/* The main area and the board's column, hidden behind the lists, out of
+   the column's flow (stacked in it, their gaps and padding left room above
+   the lists); kept laid out, unseen, so the board keeps its size. */
+:root .panel.side.history-open > .panel-content > :is(.panel-content-main, .panel-board-column) {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* H's home hero (the user's pick 2026-11-25, option O of the canvas's "Home hero · H": L flipped, no radius): the
+   page's colour at the top, the accent's light (on the name's side) and a soft blue (the other side) rising to the
+   band's foot, a straight edge showing there (it scrolls with the page, the light lags: .h-hero-depth); the weekly card's top 86px above that edge, as Sailor's over its scene
+   (the bar 84 and the gap 10 above the greeting); the total a pill under the greeting; the card white and flat,
+   no hairline (the later H boards draw none on cards, only on round buttons: the user, 2026-11-25). The accent follows the chosen accent colour. */
+.h-hero {
+  --hero-light: color-mix(in srgb, var(--color-accent-fill) 14%, var(--color-accent-tint));
+  --hero-blue: #D3E4FF;
+  --hero-x: 85%;
+  --hero-blue-x: 10%;
+  background:
+    radial-gradient(95% 95% at var(--hero-x) 100%, var(--hero-light), transparent),
+    radial-gradient(80% 80% at var(--hero-blue-x) 90%, var(--hero-blue), transparent),
+    linear-gradient(180deg, var(--color-bg), var(--color-accent-tint));
+}
+:root[dir='ltr'] .h-hero { --hero-x: 15%; --hero-blue-x: 90%; }
+:root[data-theme='dark'] .h-hero { --hero-light: color-mix(in srgb, var(--color-accent-fill) 10%, var(--color-accent-tint)); --hero-blue: #1C2A46; }
+/* Depth (the user, 2026-11-25, as Sailor's scene): the band's edge scrolls with the page, its light lags behind
+   (half the scroll), so the page seems to slide over it. Transforms only; still with reduced motion. */
+.h-hero-depth { transform: translateY(calc(var(--home-scroll, 0) * 0.5px)); will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .h-hero-depth { transform: none; } }
+.h-greeting { min-height: calc(268px - 86px - 94px); padding: 0; }
+.h-total { background: var(--color-surface); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-card-ring); }
+:root[data-theme='dark'] .h-total { background: rgba(255, 255, 255, 0.08); }
+
+/* Home's learning days reaching the goal (components/h/home/LearningDays,
+   once a week): the learned days pop one after another, then the goal's tag
+   and the line rise in. Reduced motion: none. */
+@keyframes h-days-pop {
+  from { background: var(--color-surface); transform: scale(0.8); }
+}
+@keyframes h-days-rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.h-days-celebrate .h-days-on { animation: h-days-pop 360ms var(--ease-enter) both; }
+.h-days-celebrate .h-days-tag,
+.h-days-celebrate .h-days-line { animation: h-days-rise 420ms var(--ease-enter) 700ms both; }
+/* The kids' theme's weekly card (components/h/home/LearningDays, Sailor):
+   the sunrise (the night sky in dark mode) from theme.css's Sailor tokens;
+   celebrating, the learned stars pop in turn and sparks shine round today's
+   (H's own celebration raises the tag and the line). */
+/* Kids' theme learned totals (docs/kids-theme.md, Learned totals; the boards): the total under the greeting, a white
+   pill over the scene; this week's count on the week card, a soft light panel in its ink. */
+.sailor-total { background: color-mix(in srgb, var(--color-surface) 92%, transparent); color: var(--color-text); box-shadow: 0 6px 12px -8px rgba(30, 60, 90, 0.5); }
+.sailor-week-learned { background: color-mix(in srgb, var(--color-surface) 75%, transparent); color: var(--sailor-week-ink); }
+/* Kids' theme knowledge (docs/kids-theme.md, The panel; the canvas's "Sailor · docked sheet"): type tags in the
+   world's tints (core's sailorTypeTint), Explain as a violet pill with the companion's face, the reader's gem as a
+   violet sticker, a page not analysed yet on a white raised tile with the sea's progress bar. */
+.sailor-tag { flex: none; padding: 2px 8px; border-radius: 8px; font-size: 13px; font-weight: 700; line-height: 1.5; }
+.sailor-tag[data-tint='sea'] { background: var(--sailor-sea-tint); color: var(--sailor-sea-ink); }
+.sailor-tag[data-tint='sand'] { background: var(--sailor-sand-tint); color: var(--sailor-sand-ink); }
+.sailor-tag[data-tint='violet'] { background: var(--sailor-violet-tint); color: var(--sailor-violet-ink); }
+.sailor-explain { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding-inline: 8px 14px; border-radius: 999px; background: var(--sailor-violet-tint); color: var(--sailor-violet-ink); font-size: 15px; font-weight: 600; transition: transform 100ms; }
+.sailor-explain:active { transform: scale(0.97); }
+.sailor-analyse-bar { position: relative; height: 8px; border-radius: 999px; background: var(--color-surface); overflow: hidden; }
+.sailor-analyse-bar > span { position: absolute; inset-block: 0; width: 40%; border-radius: 999px; background: var(--sailor-sea); animation: sailor-analyse 1.6s ease-in-out infinite; }
+@keyframes sailor-analyse { from { inset-inline-start: -40%; } to { inset-inline-start: 100%; } }
+@media (prefers-reduced-motion: reduce) { .sailor-analyse-bar > span { animation: none; inset-inline-start: 0; } }
+
+.sailor-greeting {
+  /* The weekly card's top over the scene's bottom edge (86px up): the scene is
+     the phone's 362 units wide on a phone, 323px tall on anything wider
+     (core's lib/sailorScene); less the bar with the greeting (84) and the gap (10). */
+  min-height: calc(min(100vw * 300 / 362, 323px) - 86px - 94px);
+  padding: 0;
+}
+:root[data-style='sailor'] .section-action {
+  /* The boards' header buttons: 44 tall, 15 semibold, a hairline round them. */
+  height: 44px;
+  padding-inline: 16px;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--color-card-ring);
+}
+:root[data-style='sailor'] .see-all:not(.see-all-group .see-all),
+:root[data-style='sailor'] .h-notice {
+  /* The boards' white boxes: 24 corners, a hairline round them (none by night). */
+  border-radius: 24px;
+  box-shadow: 0 0 0 1px var(--color-card-ring);
+}
+:root[data-style='sailor'] .see-all-group .see-all { min-height: 48px; font-size: 15px; }
+:root[data-style='sailor'] .see-all:not(.see-all-group .see-all) {
+  /* Alone, as the last practice's card would be (the practice board): 18 corners,
+     the same padding, 15 semibold (the user: the two rows looked different). */
+  min-height: 48px;
+  padding-inline: 12px;
+  border-radius: 18px;
+  font-size: 15px;
+}
+.sailor-gem-chip { background: var(--sailor-violet-tint); color: var(--sailor-violet-ink); }
+.sailor-star-chip { background: var(--sailor-sand-tint); color: var(--sailor-sand-ink); }   /* the plan card's stars, as the gem sticker */
+/* (By the app's theme, <html data-theme>, not Tailwind's dark:, which follows the device.) */
+.sailor-gem-text { color: var(--sailor-violet-ink); }
+.sailor-deck-fade { background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--color-bg) 92%, transparent) 55%, var(--color-bg) 100%); }
+.sailor-book-row { scrollbar-width: none; }
+.sailor-book-row::-webkit-scrollbar { display: none; }
+.sailor-start-cards { background: var(--sailor-sand-tint); color: var(--sailor-sand-ink); }
+.sailor-start-quiz { background: var(--sailor-sea-tint); color: var(--sailor-sea-ink); }
+.welcome-scene-alive .scene-wave { animation: scene-wave linear infinite; }
+@keyframes scene-wave { to { transform: translateX(var(--wave)); } }
+.welcome-scene-alive .scene-boat { transform-box: fill-box; transform-origin: 50% 80%; animation: scene-boat 5s ease-in-out infinite; }
+@keyframes scene-boat {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50% { transform: translateY(2.5px) rotate(-2deg); }
+}
+/* The boat sails a short way and back (±20 units: never under the sun or
+   moon, never behind the weekly card; core's lib/sailorScene places it). */
+.welcome-scene-alive .scene-sailing { animation: scene-sailing 18s ease-in-out infinite alternate; }
+@keyframes scene-sailing {
+  from { transform: translateX(-20px); }
+  to { transform: translateX(20px); }
+}
+.welcome-scene-alive .scene-sail { transform-box: fill-box; transform-origin: left center; animation: scene-sail 2.8s ease-in-out infinite alternate; }
+.welcome-scene-alive .scene-jib { transform-box: fill-box; transform-origin: right center; animation: scene-sail 2.8s ease-in-out -1.1s infinite alternate; }
+@keyframes scene-sail {
+  0% { transform: scaleX(1) skewY(0deg); }
+  60% { transform: scaleX(0.9) skewY(-1.5deg); }
+  100% { transform: scaleX(1.04) skewY(0.5deg); }
+}
+.welcome-scene-alive .scene-sail-hi { transform-box: fill-box; transform-origin: left center; animation: scene-sail-hi 1.9s ease-in-out -0.6s infinite alternate; }
+@keyframes scene-sail-hi {
+  0% { transform: scaleX(0.85) skewY(1deg); }
+  50% { transform: scaleX(1.3) skewY(-2deg); }
+  100% { transform: scaleX(1) skewY(1.5deg); }
+}
+.welcome-scene-alive .scene-glow { transform-box: fill-box; transform-origin: center; animation: scene-glow 7s ease-in-out infinite; }
+@keyframes scene-glow { 50% { transform: scale(1.07); opacity: 0.85; } }
+.welcome-scene-alive .scene-birds { animation: scene-birds linear infinite; }
+@keyframes scene-birds {
+  from { transform: translateX(var(--from)); }
+  to { transform: translateX(var(--to)); }
+}
+.welcome-scene-alive .scene-bob { animation: scene-bob 3.6s ease-in-out infinite; }
+/* «البحّار ٢»'s scene in style N (WelcomeScene NStyleScene; core lib/sailorNScene). */
+.welcome-scene-alive .n-drift { animation: n-drift linear infinite; }
+@keyframes n-drift { from { transform: translateX(0); } to { transform: translateX(var(--p)); } }
+.welcome-scene-alive .n-breathe { animation: n-breathe 6s ease-in-out infinite; }
+@keyframes n-breathe { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.045); opacity: 1; } }
+.welcome-scene-alive .n-glint { animation: n-glint ease-in-out infinite; }
+@keyframes n-glint { 0%, 100% { transform: scaleX(0.8); opacity: 0.78; } 50% { transform: scaleX(1.06); opacity: 1; } }
+.n-flicker { opacity: 0; }
+.welcome-scene-alive .n-flicker { animation: n-flicker linear infinite; }
+.welcome-scene-alive .n-twinkle { opacity: 0; animation: n-twinkle 3s ease-in-out infinite; }   /* N's plan page: the chest's sparkles */
+@keyframes n-twinkle { 0%, 100% { opacity: 0; transform: scale(0.5) rotate(0deg); } 45%, 55% { opacity: 1; transform: scale(1.1) rotate(20deg); } }
+@keyframes n-flicker { 0% { opacity: 0; } 1.5%, 2.5% { opacity: 1; } 4%, 100% { opacity: 0; } }
+@keyframes scene-bob { 50% { transform: translateY(-4px); } }
+.welcome-scene-alive .scene-star { transform-box: fill-box; transform-origin: center; animation: scene-star ease-in-out infinite; }
+@keyframes scene-star {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  45% { opacity: 0.15; transform: scale(0.6); }
+  55% { opacity: 0.2; transform: scale(0.65); }
+}
+.welcome-scene-alive .scene-shimmer { animation: scene-shimmer 3.2s ease-in-out infinite; }
+@keyframes scene-shimmer { 50% { opacity: 0.12; } }
+/* The trial scenes' water (core's lib/sailorSceneStyles): a band or a line of foam slides to and fro, each at
+   its own pace and distance (--dx), as the built scene's waves drift. */
+.welcome-scene-alive .scene-drift { animation: scene-drift ease-in-out infinite alternate; animation-duration: 16s; }
+@keyframes scene-drift { from { transform: translateX(0); } to { transform: translateX(var(--dx, 6px)); } }
+/* The playful scene's dolphins: a long rest under the water, then one leap. */
+.welcome-scene-alive .scene-leap { transform-box: fill-box; transform-origin: 50% 100%; animation: scene-leap 9s ease-in-out infinite; }
+@keyframes scene-leap {
+  0%, 62%, 100% { transform: translateY(10px) rotate(6deg); opacity: 0.85; }
+  72% { transform: translateY(-10px) rotate(-6deg); opacity: 1; }
+  82% { transform: translateY(-2px) rotate(2deg); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-scene-alive .scene-wave, .welcome-scene-alive .scene-sailing, .welcome-scene-alive .scene-boat, .welcome-scene-alive .scene-sail, .welcome-scene-alive .scene-sail-hi, .welcome-scene-alive .scene-jib, .welcome-scene-alive .scene-glow,
+  .welcome-scene-alive .n-drift, .welcome-scene-alive .n-breathe, .welcome-scene-alive .n-glint, .welcome-scene-alive .n-flicker, .welcome-scene-alive .n-twinkle,
+  .welcome-scene-alive .scene-birds, .welcome-scene-alive .scene-bob, .welcome-scene-alive .scene-star, .welcome-scene-alive .scene-shimmer,
+  .welcome-scene-alive .scene-drift, .welcome-scene-alive .scene-leap { animation: none; }
+}
+/* The scene's depth while scrolling: the sky lags more than the sea. */
+.welcome-scene-alive .scene-far { transform: translateY(calc(var(--home-scroll, 0) * 0.35px)); }
+.welcome-scene-alive .scene-layer { transform: translateY(calc(var(--home-scroll, 0) * var(--lag, 0) * 1px)); }
+@media (prefers-reduced-motion: reduce) {
+  .welcome-scene-alive .scene-far, .welcome-scene-alive .scene-layer { transform: none; }
+}
+/* Kids' theme book page (docs/kids-theme.md): the sky's tint at the top of
+   the page; the learned panel on the sea's tint; the contents' dotted route. */
+.sailor-sky-page { background: linear-gradient(180deg, var(--sailor-sky) 0, var(--color-bg) 260px) no-repeat, var(--color-bg); }
+.sailor-learned { background: var(--sailor-sea-tint); }
+.sailor-learned a { color: var(--sailor-sea-ink); }
+.sailor-route-line { border-inline-start: 3px dotted var(--sailor-level-low); }
+
+/* Kids' theme practice (docs/kids-theme.md): the session's route at the top
+   (walked solid, ahead dotted, a white stop per question ahead); the
+   arrival scene's sky; the companion writing (dots one after another) and
+   the boat rocking while a session is written (still with reduced motion). */
+.sailor-route-ahead { border-top: 3px dotted var(--sailor-route); }
+.sailor-route-walked { border-top: 3px solid var(--sailor-route); }
+.sailor-route-stop { box-shadow: 0 0 0 2px var(--sailor-route); }
+.sailor-prep-dot { animation: sailor-prep-dot 1.2s ease-in-out infinite both; }
+.sailor-prep-boat svg { animation: sailor-prep-rock 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes sailor-prep-dot { 0%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+@keyframes sailor-prep-rock { 0%, 100% { transform: rotate(-4deg) translateY(0); } 50% { transform: rotate(3deg) translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .sailor-prep-dot, .sailor-prep-boat svg { animation: none; }
+}
+
+/* Kids' theme plan cards (docs/kids-theme.md): the words straight on the
+   pale picture, a faint halo of the picture's light behind them. */
+.sailor-plan-card { box-shadow: 0 6px 14px -8px rgba(20, 60, 90, 0.45); }
+/* «البحّار ٢»'s plan card (Plans.tsx PaintedPlanCard): the wash over its painting's sky, and its chips (white on a
+   picture: the sticker shadow, no hairline, as the total pill and the cover's open button; the day's values in both
+   themes while the painting is daylight: tokens sailor.painted). */
+.painted-wash { background: linear-gradient(180deg, rgb(255 255 255 / 0.45) 0%, rgb(255 255 255 / 0.15) 55%, transparent 100%); }
+.painted-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding-inline: 9px; border-radius: 999px; background: var(--sailor-painted-chip); box-shadow: var(--sailor-painted-chip-shadow); color: var(--sailor-painted-ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sailor-plan-words { color: #12141C; text-shadow: 0 0 6px rgba(255, 255, 255, 0.9), 0 0 2px rgba(255, 255, 255, 0.9); }
+.sailor-plan-details { color: #3B4256; }
+:root[data-theme='dark'] .sailor-plan-card { box-shadow: 0 0 0 1px var(--color-card-ring); }
+:root[data-theme='dark'] .sailor-plan-words { color: #EEF1FA; text-shadow: 0 0 6px rgba(13, 26, 51, 0.85), 0 0 2px rgba(13, 26, 51, 0.85); }
+:root[data-theme='dark'] .sailor-plan-details { color: #C9D3EA; }
+
+.sailor-week {
+  background: linear-gradient(180deg, var(--sailor-week-from), var(--sailor-week-to));
+  box-shadow: 0 0 0 1px var(--sailor-week-ring), var(--sailor-shadow-float);
+}
+/* Sailor 2 by day with the N hero (the user, 2026-11-29: "white sticker", then pale gold): Sailor 1's warm peach clashed
+   with N's blue and cream. A pale gold card, the plan cards' sticker shadow (no peach outline), the words in the painted inks, the "this week" strip white. */
+.sailor-week.sailor-week-n {
+  --sailor-week-from: var(--sailor-painted-week);   /* trying the options in turn (the user, 2026-11-29): pale gold #FFF4D2, pale aqua #E3F4FC, now the sky fade flipped (cream to aqua) */
+  --sailor-week-to: var(--sailor-painted-week-to);
+  --sailor-week-ring: transparent;
+  --sailor-week-ink: var(--sailor-painted-ink);
+  --sailor-week-muted: var(--sailor-painted-muted);
+  --sailor-week-faint: var(--color-text-faint);
+  /* the empty stars keep Sailor's own (white, a warm edge): they sit well on the gold */
+  box-shadow: var(--sailor-shadow-sticker);   /* the plan cards' shadow (the user, 2026-11-29), not the float */
+}
+.sailor-week-n .sailor-week-learned { background: var(--color-surface); }   /* white on the pale gold */
+@keyframes sailor-star-pop {
+  0% { transform: rotate(var(--r)) scale(0.55); opacity: 0.35; }
+  60% { transform: rotate(var(--r)) scale(1.25); opacity: 1; }
+  100% { transform: rotate(var(--r)) scale(1); }
+}
+@keyframes sailor-sparks {
+  0% { opacity: 0; transform: scale(0.4); }
+  30% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.3); }
+}
+.sailor-week-celebrate .sailor-star-on { animation: sailor-star-pop 420ms var(--ease-enter) both; }
+.sailor-week-celebrate .sailor-sparks { animation: sailor-sparks 700ms ease-out both; }
+.sailor-sparks { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .sailor-week-celebrate .sailor-star-on { animation: none; }
+  .sailor-week-celebrate .sailor-sparks { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .h-days-celebrate .h-days-on,
+  .h-days-celebrate .h-days-tag,
+  .h-days-celebrate .h-days-line { animation: none; }
+}
+/* In the column, the board and the captions (or options in the board's
+   place) take its width, not the bottom panel's 544 / 530 (they were cut
+   off at 420); fitToBox then sizes the board to it. */
+.panel.side .panel-content .panel-content-whiteboard.visible,
+.panel.side .panel-content .panel-content-main.visible {
+  width: auto;
+  max-width: 100%;
+  flex: none;
+}
+.panel.side .panel-content .panel-content-whiteboard.visible {
+  margin-inline: 8px;
+}
+.panel.side .panel-content-2 .panel-content-main.visible,
+.panel.side.panel-content-2 .panel-content .panel-content-main.visible {
+  margin-inline: 7px;
+}
+/* In the column, the board sits down by the bar (the user's call,
+   2026-10-31): its box a fixed height (the board fits to it, as in the
+   bottom panel) rather than the column's whole height, the board, its
+   Previous/Next and the captions packed at the bottom (the content area is a
+   reversed column there), the room above them empty. */
+.panel.side.step-open .panel-board-column {
+  flex: none;
+}
+.panel.side .panel-content .panel-content-whiteboard.visible {
+  flex: none;
+  height: calc(min(320px, 45dvh) - var(--board-cut, 0px));
+  min-height: 0;
+}
+.panel.side > .panel-content {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+/* A formula's symbols (an item's presentation, PresentationView): in the
+   text's own font, upright, not monospace or the browser's maths font (its
+   italic letters), wherever the item shows. */
+.presentation-symbol,
+.presentation-symbol :is(math, mi, mn, mo, mtext, msub, msup, mrow) {
+  font-family: inherit;
+  font-style: normal;
+  /* Bold as its chip says (the maths would draw it regular). */
+  font-weight: inherit;
+  /* A one-letter <mi> is drawn as a maths italic letter (math-auto). */
+  text-transform: none;
+}
+
+/* Its line no taller than the text's (the maths box is otherwise taller,
+   padding each row). */
+.presentation-symbol,
+.presentation-symbol math {
+  line-height: 1.2;
+}
+
+/* An item's presentation on a card of its own (PresentationView `flat`:
+   the topic page's detailed cards, the panel's): its white boxes would be
+   unseen on the card but still padded (empty gaps), so they're flat. */
+.presentation-flat .presentation-box {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+}
+
+/* Flat, a list's two columns have no boxes to keep them apart. */
+.presentation-flat ol {
+  column-gap: 16px;
+}
+
+/* A sheet swiped closed (useSwipeToClose) has already slid away: no exit
+   animation from its resting place again. */
+.h-sheet[data-swiped][data-state='closed'] { animation: none; }
+
+/* The kids' theme «البحّار» (docs/kids-theme.md): the same components, only
+   their look; nothing smaller than 13px for children. */
+:root[data-style='sailor'] .text-xs,
+:root[data-style='sailor'] .text-\[11px\],
+:root[data-style='sailor'] .text-\[11\.5px\],
+:root[data-style='sailor'] .text-\[12px\],
+:root[data-style='sailor'] .text-\[12\.5px\] {
+  font-size: 13px;
+}
+/* Sailor's five sizes only (28 / 20 / 17 / 15 / 13): the standard's in-between ones a step up. */
+:root[data-style='sailor'] .text-\[14px\] { font-size: 15px; }
+:root[data-style='sailor'] .text-\[16px\] { font-size: 17px; }
+/* The slim header's line: Sailor's hairline (none by night), not the border colour. */
+:root[data-style='sailor'] .compact-header { border-color: var(--color-card-ring); }
+
+/* Kids' theme docked sheet (docs/kids-theme.md): plain with the panel open, as H's (2026-11-26, the user's call: its
+   sea tint, and the white sticker cards on it, removed); the attachments' dots in the sea. */
+:root[data-style='sailor'] .image-sheet-dots span.on { background: var(--sailor-sea); }
+:root[data-style='sailor'] .image-sheet-frame { border: 3px solid var(--color-surface); box-shadow: var(--sailor-shadow-sticker); }
+
+/* The knowledge map (components/map/MindMap.tsx; core lib/knowledgeMap/motion): a new branch drawn out from its parent,
+   its node coming in as the line reaches it. */
+@keyframes mm-draw { from { transform: rotate(var(--mm-a)) scaleX(0); } to { transform: rotate(var(--mm-a)) scaleX(1); } }
+@keyframes mm-node-in { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }

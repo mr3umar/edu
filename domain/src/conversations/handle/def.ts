@@ -10,11 +10,17 @@ export type Def = {
         bookUid?: MessageE['data']["bookUid"];
         pageIndex?: MessageE['data']["pageIndex"];
         stepId?: MessageE['data']["stepUid"];
-        event?: 'audio' | 'json' | 'cancel' | 'pause' | 'resume';
+        event?: 'audio' | 'json' | 'cancel' | 'pause' | 'resume' | 'board-element-clicked';
         recordingId?: boolean;
-        preroll?: boolean;
+        recordingType?: 'live' | 'record';
         data?: string
+        preroll?: boolean;
         ended?: boolean;
+        discarded?: boolean;
+        boardElementId?: string;
+        knowledgeItemUid?: string;
+        flashcardUid?: string;
+        quizQuestionUid?: string;
         avgIsSpeech: number; //0 to 1: Average speech probability across the frames in that chunk, rounded to 3 decimals
         /*
         - 0 dBFS is that maximum, so real audio is always below it, which means negative.

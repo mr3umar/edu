@@ -1,0 +1,205 @@
+/* The slides lab's page (docs/slides.md), in look H's tokens
+   (design-system.md): cards on the page colour, round buttons on surface-2,
+   ink when on; no rings on press or focus. */
+
+html, body { background: var(--color-bg); }
+
+.slides-lab {
+  min-height: 100vh;
+  padding: 24px;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  box-sizing: border-box;
+}
+
+.slides-lab-head { max-width: 1400px; margin: 0 auto 16px; }
+.slides-lab-head h1 { margin: 0; font-size: 24px; font-weight: 600; }
+.slides-lab-head p { margin: 4px 0 0; color: var(--color-text-muted); font-size: 14px; }
+.slides-lab-head code { font-size: 13px; }
+
+.slides-lab-main {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .slides-lab-main { grid-template-columns: minmax(0, 1fr); }
+}
+
+.slides-lab-card {
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.slides-lab-card h2 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+
+.slides-lab-player { position: sticky; top: 16px; }
+
+.slides-lab-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  box-sizing: border-box;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(18, 20, 28, 0.08), 0 8px 24px rgba(18, 20, 28, 0.08);
+}
+
+/* The board, fitted by useBoardFit as the panel's. */
+.slides-lab-board { flex: none; }
+
+.slides-lab-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #5b6072;
+  text-align: center;
+}
+
+.slides-lab-caption {
+  min-height: 52px;
+  margin: 14px 4px 10px;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.slides-lab-caption .to-say { color: var(--color-text-faint); }
+
+.slides-lab-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.slides-lab-where { margin-inline: 6px auto; color: var(--color-text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+.slides-lab button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.slides-lab button:focus { outline: none; }
+.slides-lab button:focus-visible { filter: brightness(0.94); }
+
+.lab-round {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  transition: transform 100ms cubic-bezier(0.2, 0, 0, 1), background-color 100ms ease;
+}
+
+.lab-round:active, .lab-button:active, .lab-segments button:active, .slides-lab-line:active { transform: scale(0.97); }
+.lab-round[data-on], .lab-play { background: var(--color-primary); color: var(--color-primary-foreground) !important; }
+
+.lab-segments { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--color-surface-2); }
+.lab-segments button { height: 38px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; font-size: 14px; font-variant-numeric: tabular-nums; }
+.lab-segments button[data-on] { background: var(--color-primary); color: var(--color-primary-foreground); }
+
+.slides-lab-hint { margin: 10px 4px 0; color: var(--color-text-muted); font-size: 13px; }
+
+.slides-lab-side { display: flex; flex-direction: column; gap: 16px; }
+
+.slides-lab textarea {
+  width: 100%;
+  height: 220px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+  outline: none;
+}
+
+.slides-lab textarea:focus { box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+
+.slides-lab-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+.lab-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-surface-2);
+  font-size: 14px;
+  transition: transform 100ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.lab-button.primary { background: var(--color-primary); color: var(--color-primary-foreground) !important; }
+
+.slides-lab-warnings {
+  margin: 12px 0 0;
+  padding: 10px 12px 10px 28px;
+  border-radius: 12px;
+  background: var(--color-warning-tint);
+  color: var(--color-warning-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.slides-lab-outline { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; max-height: 420px; overflow: auto; padding-inline-end: 6px; }
+.slides-lab-slide-name { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+.slides-lab-slide-name span { margin-inline-start: 6px; color: var(--color-text-faint); font-weight: 400; }
+
+.slides-lab-line {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.slides-lab-line > span:first-child { width: 100%; }
+.slides-lab-line[data-on] { background: var(--color-accent-tint); }
+
+@media (hover: hover) {
+  .slides-lab-line:hover:not([data-on]) { background: var(--color-surface-2); }
+}
+
+.slides-lab-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.lab-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.lab-chip[data-kind='entrance'] { background: var(--color-live-tint); color: var(--color-live-ink); }
+.lab-chip[data-kind='emphasis'] { background: var(--color-warning-tint); color: var(--color-warning-ink); }
+.lab-chip[data-kind='mark'] { background: var(--color-accent-tint); color: var(--color-done-ink); }
+.lab-chip[data-kind='change'] { background: var(--color-danger-tint); color: var(--color-danger-ink); }
+
+.slides-lab-drop {
+  position: fixed;
+  inset: 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  background: var(--color-scrim);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+  pointer-events: none;
+}

@@ -11,15 +11,19 @@ import { UpdateTask } from '../../update/index.js';
 import { Def, serviceName } from './def.js';
 import { TextStepInput, TextStepsInput, TextStepsOutput, ValidatePagePartAnalysisInput } from '../../../entities/Task.js';
 import { CheckCompletion } from '../../helpers/check-completion/index.js';
-import { CreateAssessment, GeminiSendText, GetConversation, GetPageAnalysis, UpdateConversation } from '../../../index.js';
+import { CreateAssessment, GeminiSendText, GetConversation, GetPageAnalysis, SocketShowOptionsMessage, SocketUpdateAudioStreamMessage, UpdateConversation } from '../../../index.js';
 import { ExecuteValidatePartAnalysis } from '../validate-page-part-analysis/index.js';
+import { OpenaiShowOptions } from '../../../openai/show-options/index.js';
 // import { CreateConceptAssessment, CreateTermAssessment } from '../../../assessments/index.js';
+import he from 'he';
+import { removeTashkeel } from '../../../functions/others.js';
 
 export const createService = (
         context: {
                 getClientLanguage: Context.getClientLanguage
                 getUserId: Context.GetUserId
                 cacheRepo: Context.CacheRepo
+                sendToClient: Context.sendToClient
         },
         depends: {
                 tajData: {
@@ -45,6 +49,7 @@ export const createService = (
                 getPageAnalysis: Service<GetPageAnalysis>;
                 executeValidatePartAnalysis: Service<ExecuteValidatePartAnalysis>;
                 openaiAnalyzeQuestion: Service<OpenaiAnalyzeQuestion>;
+                openaiShowOptions: Service<OpenaiShowOptions>;
                                 
                 
         },
@@ -62,147 +67,210 @@ export const createService = (
                 const {task, taskGroup} = (await depends.getTask({ uid: params.taskUid, include: ["taskGroup"] }, scope)).data
                 const input = task.input as TextStepsInput
                 
-                const simpleAnswer = (await depends.openaiSimpleAnswer({
-                        taskUid: params.taskUid,
-                    }, scope)).data
-
-                // const simpleAnswer = {
-                //         textToSay: "مرحبا" ,
-                //         lang: "ar",
-                //         partId: "",
-                //         options: [],
-                //         termsAssessments: [],
-                //         conceptsAssessments: [],
-                //         continuationPlan: {
-                //                 skill: "",
-                //                 partId: ""
-                //         }
-                // }
-
-                console.log(`continuationPlan: `, simpleAnswer.continuationPlan)
-                    
-                const stepInput: TextStepInput = {
-                        stepIndex: 0, 
-                        stepId: `${taskGroup!.uid}-s-0`, 
-                        lines: [{
-                                lineId: `${taskGroup!.uid}-s-0-l-0`,
-                                lang: simpleAnswer.lang as 'en' | 'ar',
-                                textToSay: simpleAnswer.textToSay,
-                                partId: simpleAnswer.partId,
-                        }],
-                }
-                // const taskRes = (await depends.createTask({
-                //         taskGroupUid: task.taskGroupUid,
-                //         predecessorUids: [task.uid],
-                //         type: 'step-processing',
-                //         when: 'immediate',
-                //         input: stepInput,
-                // }, scope)).data
-                // await depends.startTask({
-                //         taskUid: taskRes.uid
-                // }, scope)
-
                 const output: TextStepsOutput = {
-                        steps: [stepInput],
-                        options: simpleAnswer.options,
-                        assessments: simpleAnswer.assessments,
-                        // conceptsAssessments: simpleAnswer.conceptsAssessments,
+                        steps: []
                 }
 
-                // const {output} = (await depends.openaiSendText({
-                //         taskUid: params.taskUid,
-                //     }, scope)).data
-                let linesAnswerOutput: TextStepsOutput | undefined;
-                if(simpleAnswer.continuationPlan) {
+                if(input.mode == "options") {
 
-                        if(simpleAnswer.continuationPlan.partId && input.pageIndex) {
-
-                                const pageUid = `${input.bookUid}/${input.pageIndex}`
-                                let task = (await depends.getPageAnalysis({
-                                        uid: pageUid
-                                }, {
-                                        ...scope,
-                                        cache: {
-                                                key: `page-analysis-${pageUid}`,
-                                                ttl: 1000 * 60 * 5,
-                                        },
-                                }))?.data.task
-
-                                let analysis = task?.output
-                                let part = analysis?.parts?.find((p: any) => p.id == simpleAnswer.continuationPlan!.partId)
-                                if (!part) {
-                                        console.warn(`part ID ${simpleAnswer.continuationPlan.partId} not exist`)
-                                }
-
-                                if(part?.checked === false) {
-
-                                        const input: ValidatePagePartAnalysisInput = {
-                                                pageUid: pageUid!,
-                                                partId: part.id,
-                                        }
-                                        const taskRes = (await depends.createTask({
-                                                taskGroupUid: task?.taskGroupUid!,
-                                                type: 'validate-page-part-analysis',
-                                                when: "immediate",
-                                                input,
-                                        }, scope)).data
-                                        await depends.executeValidatePartAnalysis({ taskUid: taskRes.uid}, scope)
-                                        
-                                        await context.cacheRepo.delete(scope, `page-analysis-${pageUid}`)
-
-                                
-                                }
-                        }
-
-                        const linesAnswer = (await depends.openaiGenerateStepsWithLines({
+                        const {options} = (await depends.openaiShowOptions({
                                 taskUid: params.taskUid,
-                                stepIndexFrom: 1,
-                                lang: simpleAnswer.lang as 'ar' | 'en',
-                                continuationPlan: {
-                                        textToSay: simpleAnswer.textToSay,
-                                        strategy: simpleAnswer?.continuationPlan.strategy,
-                                        visualType: simpleAnswer?.continuationPlan?.visiual
-                                }
-                            }, scope)).data
+                        }, scope)).data
 
-                        linesAnswerOutput = linesAnswer.output
+                        output.options = options
 
-                        output.steps = [...output.steps, ...linesAnswerOutput.steps]
-                        if(linesAnswerOutput.options) {
-                                output.options = linesAnswerOutput.options
+                        const msg: SocketShowOptionsMessage = {
+                                event: "show-options",
+                                requestId: taskGroup!.clientRequestId!,
+                                options: options.map((opt: string) => {
+                                        opt = he.decode(opt);
+                                        return removeTashkeel(opt)
+                                }),
                         }
+                        await context.sendToClient(scope, msg)
                 }
-                //     const {output} = (await depends.geminiSendText({
-                //             taskUid: params.taskUid,
-                //         }, scope)).data
-                
-                // const step = {
-                //         stepId: "0",
-                //         language: "ar" as 'ar' | 'en',
-                //         textToSay: "Hi hello",
-                //         stepIndex: 0,
+                else {
                         
-                // }
-                // await depends.onTextStepChunk({
-                //         type: "step",
-                //         taskUid: params.taskUid,
-                //         conversationUid: taskGroup?.conversationUid!,
-                //         chunk: step
-                // }, scope)
+                        const simpleAnswer = (await depends.openaiSimpleAnswer({
+                                taskUid: params.taskUid,
+                        }, scope)).data
 
-                // const output: TextStepsOutput = {
-                //         options: [],
-                //         steps: [step]
-                // }
+                        // const simpleAnswer = {
+                        //         textToSay: "مرحبا" ,
+                        //         lang: "ar",
+                        //         partId: "",
+                        //         options: [],
+                        //         termsAssessments: [],
+                        //         conceptsAssessments: [],
+                        //         continuationPlan: {
+                        //                 skill: "",
+                        //                 partId: ""
+                        //         }
+                        // }
+
+                        
+                        // if(1==1){
+                        //         throw new Error(">>>>")
+                        // }
+                        const stepInput: TextStepInput = {
+                                stepIndex: 0, 
+                                stepId: `${taskGroup!.uid}-s-0`, 
+                                lines: [{
+                                        lineId: `${taskGroup!.uid}-s-0-l-0`,
+                                        lang: simpleAnswer.lang as 'en' | 'ar',
+                                        textToSay: simpleAnswer.textToSay,
+                                        partId: simpleAnswer.partId,
+                                        ...(simpleAnswer.action?.type == "showExistingVisual" ? {
+                                        stepIdOfDiferenVisual: simpleAnswer.action.stepId,
+                                        effects: simpleAnswer.action.effects,
+                                        } : {})
+                                }],
+                        }
+
+                        output.steps = [stepInput]
+                        output.options = simpleAnswer.action?.type == "options" ? simpleAnswer.action?.options : undefined
+                        output.assessments = simpleAnswer.assessments
+                        output.strategy = simpleAnswer.action?.type == "continuationPlan" ? simpleAnswer.action?.strategy : undefined
+                        output.title = simpleAnswer.title
+                        
+
+                        if(stepInput.lines[0]!.partId || stepInput.lines[0].showVisualOfStepId || stepInput.lines[0].effects) {
+
+                                const msg: SocketUpdateAudioStreamMessage = {
+                                        event: "update-audio-stream",
+                                        requestId: taskGroup?.clientRequestId!,
+                                        stepId: stepInput.stepId,
+                                        lineId: stepInput.lines[0].lineId,
+                                        partId: stepInput.lines[0]!.partId,
+                                        showVisualOfStepId: stepInput.lines[0]!.showVisualOfStepId,
+                                        effects: stepInput.lines[0]!.effects,
+                                }
+                                await context.sendToClient(scope, msg);
+                        }
+                        // const taskRes = (await depends.createTask({
+                        //         taskGroupUid: task.taskGroupUid,
+                        //         predecessorUids: [task.uid],
+                        //         type: 'step-processing',
+                        //         when: 'immediate',
+                        //         input: stepInput,
+                        // }, scope)).data
+                        // await depends.startTask({
+                        //         taskUid: taskRes.uid
+                        // }, scope)
 
 
-                if(linesAnswerOutput?.title) {
-                        output.title = linesAnswerOutput.title
-                        await depends.updateConversation({uid: taskGroup?.conversationUid!, title: output.title}, scope)
-                }
-                
-                if(linesAnswerOutput?.assessments) {
-                        output.assessments = [...(output.assessments ?? []), ...linesAnswerOutput.assessments]
+                        // const {output} = (await depends.openaiSendText({
+                        //         taskUid: params.taskUid,
+                        //     }, scope)).data
+                        let linesAnswerOutput: TextStepsOutput | undefined;
+                        if(simpleAnswer.action?.type == "continuationPlan") {
+                                const action = simpleAnswer.action
+                                if(simpleAnswer.partId && input.pageIndex) {
+
+                                        if(!input.partId) {
+                                                const inputProps: Partial<TextStepsInput> = {
+                                                        partId: simpleAnswer.partId
+                                                }
+                                                await depends.updateTask({
+                                                        uid: params.taskUid,
+                                                        input: inputProps
+                                                }, scope)
+                                        }
+
+                                        const pageUid = `${input.bookUid}/${input.pageIndex}`
+                                        let task = (await depends.getPageAnalysis({
+                                                uid: pageUid
+                                        }, {
+                                                ...scope,
+                                                cache: {
+                                                        key: `page-analysis-${pageUid}`,
+                                                        ttl: 1000 * 60 * 5,
+                                                },
+                                        }))?.data.task
+
+                                        let analysis = task?.output
+                                        let part = analysis?.parts?.find((p: any) => p.id == simpleAnswer!.partId)
+                                        if (!part) {
+                                                console.warn(`part ID ${simpleAnswer.partId} not exist`)
+                                        }
+
+                                        if(part?.checked === false) {
+
+                                                const input: ValidatePagePartAnalysisInput = {
+                                                        pageUid: pageUid!,
+                                                        partId: part.id,
+                                                }
+                                                const taskRes = (await depends.createTask({
+                                                        taskGroupUid: task?.taskGroupUid!,
+                                                        type: 'validate-page-part-analysis',
+                                                        when: "immediate",
+                                                        input,
+                                                }, scope)).data
+                                                await depends.executeValidatePartAnalysis({ taskUid: taskRes.uid}, scope)
+                                                
+                                                await context.cacheRepo.delete(scope, `page-analysis-${pageUid}`)
+
+                                        
+                                        }
+                                }
+
+                                console.log(`calling openaiGenerateStepsWithLines.. `, {
+                                        taskUid: params.taskUid,
+                                        stepIndexFrom: 1,
+                                        lang: simpleAnswer.lang as 'ar' | 'en',
+                                        continuationPlan: {
+                                                textToSay: simpleAnswer.textToSay,
+                                                strategy: action.strategy,
+                                                visualType: action?.visiual
+                                        }
+                                })
+                                const linesAnswer = (await depends.openaiGenerateStepsWithLines({
+                                        taskUid: params.taskUid,
+                                        stepIndexFrom: 1,
+                                        lang: simpleAnswer.lang as 'ar' | 'en',
+                                        continuationPlan: {
+                                                textToSay: simpleAnswer.textToSay,
+                                                strategy: action.strategy,
+                                                visualType: action?.visiual
+                                        }
+                                }, scope)).data
+
+                                linesAnswerOutput = linesAnswer.output
+
+                                output.steps = [...output.steps, ...linesAnswerOutput.steps]
+                                if(linesAnswerOutput.options) {
+                                        output.options = linesAnswerOutput.options
+                                }
+                        }
+
+                        //     const {output} = (await depends.geminiSendText({
+                        //             taskUid: params.taskUid,
+                        //         }, scope)).data
+                        
+                        // const step = {
+                        //         stepId: "0",
+                        //         language: "ar" as 'ar' | 'en',
+                        //         textToSay: "Hi hello",
+                        //         stepIndex: 0,
+                                
+                        // }
+                        // await depends.onTextStepChunk({
+                        //         type: "step",
+                        //         taskUid: params.taskUid,
+                        //         conversationUid: taskGroup?.conversationUid!,
+                        //         chunk: step
+                        // }, scope)
+
+                        // const output: TextStepsOutput = {
+                        //         options: [],
+                        //         steps: [step]
+                        // }
+
+                        
+                        console.log(output?.assessments, ">>>>")
+                        if(linesAnswerOutput?.assessments) {
+                                output.assessments = [...(output.assessments ?? []), ...linesAnswerOutput.assessments]
+                        }
                 }
                 if(output.assessments) {
                         for(const assess of output.assessments) {
@@ -244,6 +312,10 @@ export const createService = (
                 //                 }
                 //         }
                 // }
+
+                if(output?.title) {
+                        await depends.updateConversation({uid: taskGroup?.conversationUid!, title: output.title}, scope)
+                }
 
                 await depends.updateTask({
                         uid: params.taskUid,

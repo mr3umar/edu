@@ -22,7 +22,7 @@ export const createService = (
             height: params.height,
             fileSize: params.fileSize,
             pageNumber: params.pageNumber,
-            sectionId: params.sectionId,
+            sectionIndex: params.sectionIndex,
         };
 
         const {pk} = UID_SCHEMA.books.generate()

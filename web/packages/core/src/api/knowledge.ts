@@ -10,15 +10,15 @@ import { activeSince } from '../lib/userActivity';
 // What the learner knows of a resource (a book, for now): its knowledge
 // items (terms, concepts, formulas, …), each with the learner's level (low /
 // medium / high), none until the tutor has assessed it. Each item lists the
-// pages it's on (`pageIndexes`: the page's position in the book, as
-// getCurrentPageIndex).
+// pages it's on (`pageReferences`: the page's position in the book, as
+// getCurrentPageIndex, and what the page does with it).
 
 export type { KnowledgeLevel } from './knowledgeItem';
 export type PageKnowledgeItem = KnowledgeItem & { level?: KnowledgeLevel };
 export type { KnowledgeTopic } from './knowledgeItem';
 // The topics come with the items (`include: ['topics']`), by uid, for their
 // names (an item's `topicUid`).
-type Summary = { items: PageKnowledgeItem[]; topics: ReadonlyMap<string, KnowledgeTopic> };
+export type Summary = { items: PageKnowledgeItem[]; topics: ReadonlyMap<string, KnowledgeTopic> };
 
 const getResourceAssessmentSummary = createRestService<GetResourceAssessmentSummary>('getResourceAssessmentSummary', params => ({
   method: 'POST',
@@ -79,7 +79,7 @@ const LEVEL_ALIASES: Record<string, KnowledgeLevel> = {
 function knownLevel(level: unknown): KnowledgeLevel | undefined {
   return typeof level === 'string' ? LEVEL_ALIASES[level.trim().toLowerCase()] : undefined;
 }
-function withKnownLevel<T extends { level?: KnowledgeLevel }>(item: T): T {
+export function withKnownLevel<T extends { level?: KnowledgeLevel }>(item: T): T {
   return { ...item, level: knownLevel(item.level) };
 }
 
@@ -110,9 +110,25 @@ export type PageKnowledge = {
   progress: number;
   // Loads it again (e.g. as the details open, or after an answer).
   refresh: () => void;
+  // Set when these are a section's (useSectionKnowledge): its title, and
+  // its topics in the section's order (group the items in that order).
+  sectionTitle?: string;
+  topicOrder?: string[];
+  // Where the open page is (the panel's knowledge header): its sub-section's
+  // title, else its main section's; none outside sections.
+  placeTitle?: string;
+  // The main section the open page is in (its index: practising it).
+  sectionIndex?: number;
+  // A page's printed number by its index (else its position + 1).
+  pageLabel?: (pageIndex: number) => string;
 };
 
-const onPage = (pageIndex: number) => (item: { pageIndexes?: number[] }) => !!item.pageIndexes?.includes(pageIndex);
+// The reader's knowledge tab: the items whose page references include the
+// open page.
+// The tab shows the open page's section (useSectionKnowledge, bookDetails.ts);
+// the page's own items are its fallback for a book without sections.
+const onPage = (pageIndex: number) => (item: Pick<KnowledgeItem, 'pageReferences'>) =>
+  !!item.pageReferences?.some(ref => ref.pageIndex === pageIndex);
 
 // The knowledge items of the open page, for the learner acting now (the
 // active profile, else the account). Undefined until loaded, outside a book,
@@ -123,7 +139,10 @@ export function useLearnerUid(): string | undefined {
   return useActiveProfileUid() ?? account?.uid;
 }
 
-export function usePageKnowledge(bookUid: string | undefined, pageIndex: number | undefined): PageKnowledge | undefined {
+// What the learner knows of a resource, loaded and kept fresh: loaded on
+// first use, again every 30s while they're active. Shared by the page's and
+// the section's knowledge (the panel's knowledge tab).
+export function useResourceSummary(bookUid: string | undefined): { userUid?: string; summary?: Summary } {
   const userUid = useLearnerUid();
   const summaries = useSyncExternalStore(subscribeSummaries, () => _summaries);
 
@@ -142,7 +161,11 @@ export function usePageKnowledge(bookUid: string | undefined, pageIndex: number 
   }, [userUid, bookUid]);
 
   const summary = userUid && bookUid ? summaries[keyOf(userUid, bookUid)] : undefined;
+  return { userUid, summary };
+}
 
+export function usePageKnowledge(bookUid: string | undefined, pageIndex: number | undefined): PageKnowledge | undefined {
+  const { userUid, summary } = useResourceSummary(bookUid);
   return useMemo(() => {
     if (!summary || !userUid || !bookUid || pageIndex === undefined) return undefined;
     const items = summary.items.filter(onPage(pageIndex));
@@ -162,7 +185,7 @@ export function usePageKnowledge(bookUid: string | undefined, pageIndex: number 
 // page has them); items without a known topic last. For every platform's
 // knowledge tab (the web's PageKnowledge's, which the phone had again).
 export type PageTopicGroup = { topic?: KnowledgeTopic; items: PageKnowledgeItem[] };
-export function pageTopicGroups(items: PageKnowledgeItem[], topics: ReadonlyMap<string, KnowledgeTopic>): PageTopicGroup[] {
+export function pageTopicGroups(items: PageKnowledgeItem[], topics: ReadonlyMap<string, KnowledgeTopic>, topicOrder?: string[]): PageTopicGroup[] {
   const groups = new Map<string, PageTopicGroup>();
   for (const item of items) {
     const topic = item.topicUid ? topics.get(item.topicUid) : undefined;
@@ -174,7 +197,10 @@ export function pageTopicGroups(items: PageKnowledgeItem[], topics: ReadonlyMap<
     }
     group.items.push(item);
   }
-  const rank = (group: PageTopicGroup) => (group.topic ? group.topic.order ?? Number.MAX_SAFE_INTEGER - 1 : Number.MAX_SAFE_INTEGER);
+  // A section's own order when given (useSectionKnowledge), else the topics'.
+  const ranked = topicOrder ? new Map(topicOrder.map((uid, i) => [uid, i])) : undefined;
+  const rank = (group: PageTopicGroup) =>
+    !group.topic ? Number.MAX_SAFE_INTEGER : ranked ? ranked.get(group.topic.uid) ?? Number.MAX_SAFE_INTEGER - 1 : group.topic.order ?? Number.MAX_SAFE_INTEGER - 1;
   // A stable sort: same rank keeps the page's order.
   return [...groups.values()].sort((a, b) => rank(a) - rank(b));
 }

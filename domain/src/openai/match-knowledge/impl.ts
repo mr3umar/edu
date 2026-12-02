@@ -47,13 +47,13 @@ export const createService = (
         const model = 'gpt-5.6-luna'
 
         const existingSummary = {
-            topics: params.existingKnowledge.topics.map(t => ({id: t.uid.split("/")[1], name: t.name, description: t.description})),
-            knowledgeItems: params.existingKnowledge.items.map(t => ({id: t.uid.split("/")[1], type: t.type, name: t.name, description: t.description})),
+            topics: params.existingKnowledge.topics.map(t => ({id: t.uid.split("/")[1], name: t.name, summary: t.summary})),
+            knowledgeItems: params.existingKnowledge.items.map(t => ({id: t.uid.split("/")[1], type: t.type, name: t.name, presentation: t.presentation})),
         }
         
         const newSummary = {
-            topics: params.newKnowledge.topics.map(t => ({id: t.id, name: t.name, description: t.description})),
-            knowledgeItems: params.newKnowledge.knowledgeItems.map(t => ({id: t.id, term: t.name, definition: t.description})),
+            topics: params.newKnowledge.topics.map(t => ({id: t.id, name: t.name, summary: t.summary})),
+            knowledgeItems: params.newKnowledge.knowledgeItems.map(t => ({id: t.id, term: t.name, presentation: t.presentation})),
         }
         
         // 3. Request a Structured Output Completion from GPT-4o
@@ -85,7 +85,7 @@ export const createService = (
 
 
         const usage = response.usage
-        const reasoningTokens = (usage?.prompt_tokens_details as any)?.reasoning_tokens ?? 0
+        const reasoningTokens = (usage?.completion_tokens_details as any)?.reasoning_tokens ?? 0
 
         const tokensCount = {
             input: usage?.prompt_tokens ?? 0,

@@ -1,5 +1,11 @@
+import { SvgLayer } from '../ui/svg-layer';
+import Svg, { Path } from 'react-native-svg';
+import { useSailorRing } from '../../lib/sailor';
+import { SailorIcon } from '../sailor/SailorIcon';
+import { getAppLang } from '../../lib/appLanguage';
 import { useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../ui/text';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { Flashcard, FlashcardRating } from '@edu-ai/core/api/practice';
@@ -8,7 +14,7 @@ import { PRACTICE_WORDS } from '@edu-ai/core/lib/practiceWords';
 import { RotateBackIcon } from '../companion/icons';
 import { Button } from '../ui/button';
 import { motion } from '../../lib/motion';
-import { useThemeColors } from '../../lib/theme';
+import { useSailorColors, useSailorTheme, useThemeColors } from '../../lib/theme';
 import { useScreenLayout } from '../../lib/layout';
 import { Actions } from './Actions';
 import { Rich } from './Rich';
@@ -92,6 +98,9 @@ export function FlashcardPane({ card, flipped, onFlip, lang }: { card: Flashcard
   };
   const swipe = usePanGesture({ activeOffsetX: [-12, 12], failOffsetY: [-16, 16], onActivate: start, onUpdate: follow, onDeactivate: release });
 
+  // The kids' theme (docs/kids-theme.md, Practice): the card white with the hairline, softer corners, its type as a tag.
+  const sailorCard = useSailorTheme(), ringC = useSailorRing(), cardPairs = useSailorColors().pairs;
+  const cardRing = sailorCard && ringC ? { boxShadow: ringC } : null;
   return (
     <GestureDetector gesture={swipe}>
     <Pressable
@@ -102,19 +111,34 @@ export function FlashcardPane({ card, flipped, onFlip, lang }: { card: Flashcard
       onPress={onFlip}
       className="flex-1 active:scale-[0.99]"
     >
-      <Animated.View pointerEvents="none" className="absolute inset-0 rounded-2xl bg-surface p-5.5" style={[{ backfaceVisibility: 'hidden' }, frontStyle]} importantForAccessibility={flipped ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={flipped}>
+      {/* The kids' theme: a deck, sand and sea cards peeking out behind (docs/kids-theme.md, Practice). */}
+      {sailorCard && (
+        <>
+          <View pointerEvents="none" className="absolute inset-x-3.5 -bottom-2.5 top-2.5 rounded-[28px]" style={{ backgroundColor: cardPairs['sand-tint'], transform: [{ rotate: '3deg' }] }} />
+          <View pointerEvents="none" className="absolute inset-x-2 -bottom-1.5 top-1.5 rounded-[28px]" style={{ backgroundColor: cardPairs['sea-tint'], transform: [{ rotate: '-2.5deg' }] }} />
+        </>
+      )}
+      <Animated.View pointerEvents="none" className={`absolute inset-0 overflow-hidden bg-surface p-5.5 ${sailorCard ? 'rounded-[28px]' : 'rounded-2xl'}`} style={[{ backfaceVisibility: 'hidden' }, frontStyle, cardRing]} importantForAccessibility={flipped ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={flipped}>
         <View className="flex-1 gap-3">
+          {/* (the kids' theme: its type as a tag, on sand) */}
+          {sailorCard && (
+            <View className="flex-row items-center gap-1.5 self-start rounded-full pe-3 ps-2" style={{ height: 32, backgroundColor: cardPairs['sand-tint'] }}>
+              <SailorIcon name="cards" size={20} />
+              <Text className="font-body-semibold text-[13px]" style={{ color: cardPairs['sand-ink'] }}>{PRACTICE_WORDS[getAppLang()].kinds.flashcards.name}</Text>
+            </View>
+          )}
           <View className="flex-1 items-center justify-center gap-2.5">
             <Rich text={card.front.text} color={colors.text} size={24} lineHeight={36} weight="semibold" align="center" />
             {!!card.front.note && <Rich text={card.front.note} color={colors['text-muted']} size={14} lineHeight={22} align="center" />}
           </View>
-          <View className="flex-row items-center justify-center gap-1.5">
-            <RotateBackIcon color={colors['text-faint']} size={16} />
-            <Text className="font-body text-[13px] text-text-faint">{t.tapToTurn}</Text>
+          <View className={`flex-row items-center justify-center gap-1.5 ${sailorCard ? 'mb-6' : ''}`} style={sailorCard ? { zIndex: 1 } : undefined}>
+            <RotateBackIcon color={sailorCard ? cardPairs['sea-ink'] : colors['text-faint']} size={16} />
+            <Text className="font-body text-[13px]" style={{ color: sailorCard ? cardPairs['sea-ink'] : colors['text-faint'] }}>{t.tapToTurn}</Text>
           </View>
         </View>
+          {sailorCard && <CardWave />}
       </Animated.View>
-      <Animated.View pointerEvents="none" className="absolute inset-0 rounded-2xl bg-surface p-5.5" style={[{ backfaceVisibility: 'hidden' }, backStyle]} importantForAccessibility={flipped ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!flipped}>
+      <Animated.View pointerEvents="none" className={`absolute inset-0 overflow-hidden bg-surface p-5.5 ${sailorCard ? 'rounded-[28px]' : 'rounded-2xl'}`} style={[{ backfaceVisibility: 'hidden' }, backStyle, cardRing]} importantForAccessibility={flipped ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!flipped}>
         <View className="flex-1 gap-4">
           <Rich text={card.front.text} color={colors['text-muted']} size={14} lineHeight={22} />
           <View className="flex-1 justify-center gap-4">
@@ -150,6 +174,7 @@ export function FlashcardActions({ turned, onFlip, onRate, busy, lang }: {
   const colors = useThemeColors();
   // A tablet: the four ratings in one row.
   const { tablet } = useScreenLayout();
+  const sailorRate = useSailorTheme(), rateRing = useSailorRing(), ratePairs = useSailorColors().pairs;
   return (
     <Actions>
       {turned ? (
@@ -164,18 +189,20 @@ export function FlashcardActions({ turned, onFlip, onRate, busy, lang }: {
                 accessibilityState={{ disabled: busy }}
                 disabled={busy}
                 onPress={() => onRate(rating)}
-                className={`h-15 grow items-center justify-center rounded-button active:scale-97 ${tablet ? 'basis-[22%]' : 'basis-[47%]'} ${RATING_CLASS[rating].box} ${busy ? 'opacity-60' : ''}`}
+                className={`grow items-center justify-center active:scale-97 ${sailorRate ? 'h-16 gap-0.5 rounded-[18px]' : 'h-15 rounded-button'} ${tablet ? 'basis-[22%]' : 'basis-[47%]'} ${sailorRate && (rating === 'hard' || rating === 'easy') ? (rating === 'hard' ? 'bg-surface' : '') : RATING_CLASS[rating].box} ${busy ? 'opacity-60' : ''}`}
+                // (the kids' theme: Hard white with the hairline, Easy on violet)
+                style={sailorRate ? (rating === 'hard' ? (rateRing ? { boxShadow: rateRing } : undefined) : rating === 'easy' ? { backgroundColor: ratePairs['violet-tint'] } : undefined) : undefined}
               >
-                <Text className={`font-body-semibold text-[15px] ${RATING_CLASS[rating].ink}`}>{t.ratings[rating].name}</Text>
-                <Text className={`font-body text-[11px] opacity-85 ${RATING_CLASS[rating].ink}`}>{t.ratings[rating].line}</Text>
+                <Text className={`font-body-semibold ${sailorRate ? 'text-[16px]' : 'text-[15px]'} ${sailorRate && rating === 'hard' ? 'text-text' : sailorRate && rating === 'easy' ? '' : RATING_CLASS[rating].ink}`} style={sailorRate && rating === 'easy' ? { color: ratePairs['violet-ink'] } : undefined}>{t.ratings[rating].name}</Text>
+                <Text className={`font-body opacity-85 ${sailorRate ? 'text-[13px]' : 'text-11'} ${sailorRate && rating === 'hard' ? 'text-text' : sailorRate && rating === 'easy' ? '' : RATING_CLASS[rating].ink}`} style={sailorRate && rating === 'easy' ? { color: ratePairs['violet-ink'] } : undefined}>{t.ratings[rating].line}</Text>
               </Pressable>
             ))}
           </View>
         </>
       ) : (
-        <Button onPress={onFlip}>
+        <Button big={sailorRate} onPress={onFlip}>
           <RotateBackIcon color={colors['primary-foreground']} size={18} />
-          <Text className="font-body-semibold text-[15px] text-primary-foreground">{t.turnOver}</Text>
+          <Text className={`font-body-semibold text-primary-foreground ${sailorRate ? 'text-[17px]' : 'text-[15px]'}`}>{t.turnOver}</Text>
         </Button>
       )}
     </Actions>
@@ -186,3 +213,14 @@ export function FlashcardActions({ turned, onFlip, onRate, busy, lang }: {
 // phone, two by two; two on a tablet, in one row) (the card's room kept the
 // same; before turning, Turn over sits at the bottom, beside the companion).
 export const flashcardActionRows = (tablet: boolean) => (tablet ? 2 : 3);
+
+// The kids' theme's card foot: a wave of the sea's tint (the web's CardWave).
+function CardWave() {
+  const c = useSailorColors();
+  return (
+    <SvgLayer viewBox="0 0 340 56" preserveAspectRatio="none" place={{ top: undefined, height: 56 }}>
+      <Path d="M0 22 C40 8 80 34 120 22 S200 8 240 22 S310 34 340 20 V56 H0Z" fill={c.pairs['sea-tint']} />
+      <Path d="M0 36 C50 26 90 46 140 36 S230 26 270 38 S320 42 340 34 V56 H0Z" fill={c.levels.low} opacity={0.6} />
+    </SvgLayer>
+  );
+}

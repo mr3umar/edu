@@ -6,6 +6,7 @@ export type Def = {
         chunkIndex: number, 
         chunk?: Buffer<ArrayBuffer>
         completed: boolean
+        uploadUid: string,
     };
     Data: {
     };

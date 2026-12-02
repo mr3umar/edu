@@ -21,11 +21,29 @@ export const createService = (
         if (params.title !== undefined) {
             props.title = params.title;
         }
+        if (params.subtitle !== undefined) {
+            props.subtitle = params.subtitle;
+        }
         if (params.language !== undefined) {
             props.language = params.language;
         }
         if (params.pagesCount !== undefined) {
             props.pagesCount = params.pagesCount;
+        }
+        if (params.pdfContentType !== undefined) {
+            props.pdfContentType = params.pdfContentType;
+        }
+        if (params.fingerprint !== undefined) {
+            props.fingerprint = params.fingerprint;
+        }
+        if (params.pageDir !== undefined) {
+            props.pageDir = params.pageDir;
+        }
+        if (params.pageDirSource !== undefined) {
+            props.pageDirSource = params.pageDirSource;
+        }
+        if (params.textDir !== undefined) {
+            props.textDir = params.textDir;
         }
         if(Object.keys(props).length === 0){ 
             throw errorout({

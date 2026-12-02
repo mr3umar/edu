@@ -328,6 +328,9 @@ const FACES: Record<CharacterFace, (args: FaceArgs) => void> = {
 // ── Backgrounds ─────────────────────────────────────────────────────────
 
 const WARM: Rgb = [255, 196, 128];
+// A pale tile's lamp and bounce (see Tile's `light`): the face's violet and teal.
+const PALE_LAMP: Rgb = [150, 125, 255];
+const PALE_BOUNCE: Rgb = [60, 205, 190];
 const DAYLIGHT: Rgb = [214, 226, 255];
 const PAGE: Rgb = [235, 238, 250];
 const ink = (a: number) => `rgba(18,19,26,${a})`;
@@ -337,6 +340,46 @@ const ink = (a: number) => `rgba(18,19,26,${a})`;
 // panel is collapsed to just the icon, in any theme: alone over the page, a
 // fading edge melts into it.
 const isLight = () => document.documentElement.dataset.theme === 'light';
+// On trial (lib/aiIconWhite): its tile from the app's colours, in either
+// theme (each theme's token values), and the face's colours where the usual
+// bright pair wouldn't read on it (the light theme's deeper pair on light
+// tiles, a light pair on the light theme's solid violet, deep ink on the
+// dark theme's).
+// `light`: a pale tile, where a warm lamp adds nothing: its lamp and the
+// page's bounce drawn in the face's own tints instead (violet from above,
+// teal from below), its rim a step darker, so it keeps the dark tile's depth.
+type Tile = { centre: string; edge: string; face?: { from: Rgb; to: Rgb }; light?: boolean };
+const DEEP: { from: Rgb; to: Rgb } = { from: [13, 148, 136], to: [109, 40, 217] };
+const TILES_DARK: Record<string, Tile> = {
+  on: { centre: 'rgb(246,247,252)', edge: 'rgb(214,219,233)', face: DEEP, light: true },
+  tint: { centre: 'rgb(48,42,74)', edge: 'rgb(37,33,58)' },
+  fill: { centre: 'rgb(186,170,250)', edge: 'rgb(168,151,245)', face: { from: [26, 21, 48], to: [44, 30, 92] } },
+  surface: { centre: 'rgb(52,54,60)', edge: 'rgb(42,44,49)' },
+  live: { centre: 'rgb(36,60,57)', edge: 'rgb(27,45,43)' },
+};
+const TILES_LIGHT: Record<string, Tile> = {
+  on: { centre: 'rgb(246,247,252)', edge: 'rgb(214,219,233)', face: DEEP, light: true },
+  tint: { centre: 'rgb(240,236,255)', edge: 'rgb(216,208,250)', face: DEEP, light: true },
+  fill: { centre: 'rgb(124,58,237)', edge: 'rgb(109,40,217)', face: { from: [180, 245, 236], to: [233, 226, 255] } },
+  surface: { centre: 'rgb(238,240,245)', edge: 'rgb(214,218,228)', face: DEEP, light: true },
+  live: { centre: 'rgb(230,247,244)', edge: 'rgb(200,234,228)', face: DEEP, light: true },
+};
+// The default ('auto', the attribute unset; decided 2026-11-09): white in the
+// dark theme, the original dark tile in the light one.
+// The kids' theme «البحّار» (docs/kids-theme.md; <html data-style='sailor'>):
+// the companion is the sun in the light theme (a soft gold, lighter in the
+// middle, not orange: the user's call 2026-11-16; not the rewards' flat gold) and the moon in the dark one (pale
+// moonlight, a night-blue face); its shape and face are the same (the
+// tokens' sailor.companion).
+const SAILOR_SUN: Tile = { centre: 'rgb(255,224,138)', edge: 'rgb(242,190,69)', face: { from: [122, 74, 18], to: [140, 90, 20] } };
+const SAILOR_MOON: Tile = { centre: 'rgb(236,237,240)', edge: 'rgb(201,208,216)', face: { from: [30, 63, 122], to: [46, 26, 120] }, light: true };
+const trialTile = (): Tile | undefined => {
+  if (document.documentElement.dataset.style === 'sailor') return isLight() ? SAILOR_SUN : SAILOR_MOON;
+  const pick = document.documentElement.dataset.aiWhite ?? 'auto';
+  if (pick === 'auto') return isLight() ? undefined : TILES_DARK.on;
+  return (isLight() ? TILES_LIGHT : TILES_DARK)[pick];
+};
+const whiteTile = () => !!trialTile();
 
 // How the fill is drawn: fading out at the edge (dark theme, in the panel),
 // an opaque tile (light theme), or a deeper one for the icon alone.
@@ -344,7 +387,11 @@ type Fill = 'fade' | 'tile' | 'alone';
 
 const darkFill = (ctx: CanvasRenderingContext2D, R: number, edge: number, fill: Fill) => {
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-  if (fill === 'alone') {
+  const tile = trialTile();
+  if (tile) {
+    g.addColorStop(0, tile.centre);
+    g.addColorStop(1, tile.edge);
+  } else if (fill === 'alone') {
     g.addColorStop(0, 'rgb(24,25,33)');
     g.addColorStop(1, 'rgb(10,11,15)');
   } else if (fill === 'tile') {
@@ -379,9 +426,32 @@ const BACKGROUNDS: Record<CharacterBackground, { edge: number; lamp?: Lamp; livi
   'living-lamp': { edge: 0.3, lamp: { color: WARM, alpha: 0.22, radius: 1.1 }, living: true },
 };
 
+// A pale tile's gloss (the dark tile's lamp-lit depth, on light): darker
+// towards its foot and a bright sheen across its top (no rim: the dark one
+// has none), so it reads as a glossy, rounded tile rather than a flat one.
+function paleGloss(ctx: CanvasRenderingContext2D, R: number) {
+  const shade = ctx.createLinearGradient(0, -R, 0, R);
+  shade.addColorStop(0, 'rgba(18,20,40,0)');
+  shade.addColorStop(0.55, 'rgba(18,20,40,0.03)');
+  shade.addColorStop(1, 'rgba(18,20,40,0.16)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(-R, -R, 2 * R, 2 * R);
+  ctx.save();
+  ctx.translate(0, -0.52 * R);
+  ctx.scale(1, 0.48);
+  const sheen = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.95 * R);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.95)');
+  sheen.addColorStop(0.6, 'rgba(255,255,255,0.45)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(-R, -R, 2 * R, 2 * R);
+  ctx.restore();
+}
+
 function drawBackground(ctx: CanvasRenderingContext2D, R: number, t: number, w: Weights, level: number, dir: number, name: CharacterBackground, fill: Fill) {
   const bg = BACKGROUNDS[name];
   darkFill(ctx, R, bg.edge, fill);
+  const pale = trialTile()?.light;
   // Alone, the lamp and the page's bounce are softer, so it stays deep.
   const light = fill === 'alone' ? 0.55 : 1;
   if (bg.lamp) {
@@ -392,9 +462,10 @@ function drawBackground(ctx: CanvasRenderingContext2D, R: number, t: number, w: 
     alpha *= 1 - 0.6 * w.offline;
     // At rest above, a little to the left; while thinking, following the reading.
     const x = lerp(-0.15, readingAcross(t) * 0.6 * dir, w.thinking);
-    glow(ctx, R, x, lerp(-0.95, -0.9, w.thinking), lerp(radius, 0.95, w.thinking), color, alpha + 0.06 * w.thinking);
+    glow(ctx, R, x, lerp(-0.95, -0.9, w.thinking), lerp(radius, 0.95, w.thinking), pale ? PALE_LAMP : color, (alpha + 0.06 * w.thinking) * (pale ? 0.9 : 1));
   }
-  if (bg.bounce) glow(ctx, R, 0, 1, 0.75, PAGE, 0.12 * light);
+  if (bg.bounce) glow(ctx, R, 0, 1, 0.75, pale ? PALE_BOUNCE : PAGE, pale ? 0.2 * light : 0.12 * light);
+  if (pale) paleGloss(ctx, R);
 }
 
 // ── Pose ────────────────────────────────────────────────────────────────
@@ -736,7 +807,7 @@ export default function AiCharacter({
       drawBackground(ctx, R, t, weights, level, dir, current.background, alone ? 'alone' : solid ? 'tile' : 'fade');
       // Alone on a dark screen its shadow doesn't show: a faint light rim
       // holds its shape instead (half the line is clipped, leaving 1px).
-      if (alone && !isLight()) {
+      if (alone && !isLight() && !whiteTile()) {
         ctx.lineWidth = 2;
         ctx.strokeStyle = 'rgba(255,255,255,0.1)';
         ctx.stroke();
@@ -749,8 +820,9 @@ export default function AiCharacter({
       glowRef.current?.style.setProperty('--glow-angle', `${(turn * 180 / Math.PI + 90).toFixed(1)}deg`);
       const ax = Math.cos(turn) * R * 0.85, ay = Math.sin(turn) * R * 0.85;
       const color: Ink = ctx.createLinearGradient(-ax, -ay, ax, ay);
-      color.addColorStop(0, rgba(CHARACTER.colors.from, 1));
-      color.addColorStop(1, rgba(CHARACTER.colors.to, 1));
+      const faceColors = trialTile()?.face ?? CHARACTER.colors;
+      color.addColorStop(0, rgba(faceColors.from, 1));
+      color.addColorStop(1, rgba(faceColors.to, 1));
       ctx.fillStyle = color;
       ctx.strokeStyle = color;
       ctx.lineCap = 'round';

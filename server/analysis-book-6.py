@@ -5,7 +5,7 @@ import torch
 processor = TrOCRProcessor.from_pretrained("microsoft/trocr-base-printed")
 model = VisionEncoderDecoderModel.from_pretrained("microsoft/trocr-base-printed")
 
-image = Image.open("images/math-05-1-005.jpg")
+image = Image.open("tmp/16.png")
 
 pixel_values = processor(images=image, return_tensors="pt").pixel_values
 

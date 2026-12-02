@@ -5,7 +5,7 @@ import { PracticeE } from '../../entities/Practice.js';
 import { GetKnowledge } from '../../knowledge/index.js';
 import { GetPractice } from '../../practices/index.js';
 import { Def, serviceName } from './def.js';
-import { GetKnowledgeAssessment } from '../../assessments/index.js';
+import { GetKnowledgeAssessment, ListUserKnowledgeAssessments } from '../../assessments/index.js';
 import { ListBooks } from '../../books/index.js';
 import { notEmpty } from '../../functions/not-empty.js';
 import { isServiceError } from '../../types.js';
@@ -26,6 +26,7 @@ export const createService = (
         createTaskGroup: Service<CreateTaskGroup>;
         createTask: Service<CreateTask>;
         startTask: Service<StartTask>;
+        listUserKnowledgeAssessments: Service<ListUserKnowledgeAssessments>;
     },
 ) =>
     createBaseService<Def>(serviceName, ["userUid", "focus", "scope", "language", "timeZone", "count"], async (params, scope, errorout, warn) => {
@@ -33,9 +34,9 @@ export const createService = (
         let knowledgeItemUids = params.scope!.knowledgeItemUids
         if(!knowledgeItemUids) {
 
-            let resourceUids = []
-            if(params.scope?.resourceUid) {
-                resourceUids.push(params.scope?.resourceUid)
+            let resourceUids: string[] = []
+            if(params.scope?.books) {
+                resourceUids = [...resourceUids, ...params.scope.books.map(b => b.bookUid)]
             }
             else {
                 resourceUids = (await depends.listBooks({userUid: params.userUid}, scope)).data.items.map(it => it.uid)
@@ -58,8 +59,10 @@ export const createService = (
                     return knowledgeRes.data.item.items
                     .map(it => {
                         const itemAssessment = assessmentRes?.data.item.aggItems.find(ai => ai.knowledgeItemUid == it.uid)
+                        const topic = knowledgeRes.data?.item.topics.find(t => t.id == it?.topicId)
                         return {
                             item: it,
+                            topic,
                             assessment: itemAssessment
                         }
                     })
@@ -68,28 +71,28 @@ export const createService = (
                         if(params.focus == "learned") return obj.assessment?.level == "high" || obj.assessment?.level == "medium";
                         if(params.focus == "weak") return obj.assessment?.level == "low" || obj.assessment?.level == "medium";
                     })
-                    .filter(obj => {
-                        const pageIndexes = obj.item.pageIndexes;
-                        if (params.scope?.fromPageIndex != null &&
-                            !pageIndexes?.some(pi => pi >= params.scope!.fromPageIndex!)) {
-                            return false;
-                        }
-                        if (params.scope?.toPageIndex != null &&
-                            !pageIndexes?.some(pi => pi <= params.scope!.toPageIndex!)) {
-                            return false;
-                        }
-                        return true;
-                    })
+                    // .filter(obj => {
+                    //     const pageIndexes = (obj.item.pageReferences ?? []).map(r => r.pageIndex);
+                    //     if (params.scope?.fromPageIndex != null &&
+                    //         !pageIndexes?.some(pi => pi >= params.scope!.fromPageIndex!)) {
+                    //         return false;
+                    //     }
+                    //     if (params.scope?.toPageIndex != null &&
+                    //         !pageIndexes?.some(pi => pi <= params.scope!.toPageIndex!)) {
+                    //         return false;
+                    //     }
+                    //     return true;
+                    // })
                     .filter(obj => {
                         if (params.scope?.subjectKey != null &&
-                            params.scope?.subjectKey != obj.item.subjectKey) {
+                            (!obj.topic || params.scope?.subjectKey != obj.topic.subjectKey)) {
                             return false;
                         }
                         return true;
                     })
                     .filter(obj => {
-                        if (params.scope?.topicUid != null &&
-                            params.scope?.topicUid != obj.item.topicUid) {
+                        if (params.scope?.topicUids != null &&
+                            !params.scope?.topicUids.includes(obj.item.topicUid)) {
                             return false;
                         }
                         return true;
@@ -114,6 +117,9 @@ export const createService = (
             })
         }
 
+        // TODO: to retrive by knowledgeUid
+        const assessments = (await depends.listUserKnowledgeAssessments({userUid: params.userUid}, scope)).data.items.map(it => it.items).flat()
+
         const data: PracticeE['data'] = {
             kind: 'quiz',
             scope: params.scope,
@@ -123,6 +129,10 @@ export const createService = (
             timeZone: params.timeZone,
             status: 'preparing', 
             knowledgeItemUids,
+            knowledgeItemsStates: knowledgeItemUids.map(uid => ({
+                uid,
+                before: assessments.find(a => a.knowledgeItemUid == uid)?.level ?? 'not-begin'
+            }))
         };
 
         const {pk} = UID_SCHEMA.practices.generate()

@@ -10,4 +10,7 @@ export * from './analyze-question/index.js';
 export * from './upload-file/index.js';
 export * from './generate-flashcards/index.js';
 export * from './generate-quiz/index.js';
+export * from './analyze-book-text-step-1/index.js';
+export * from './analyze-book-text-step-2/index.js';
+export * from './show-options/index.js';
 

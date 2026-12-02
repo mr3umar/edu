@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, type LucideIcon } from 'lucide-react';
-import { Button } from './button';
+import { Button } from '../h/Button';
 import { cn } from '../../lib/utils';
 import { useDocumentLang } from '../../lib/useDocumentLang';
 import { createMessageQueue, type MessageAction, type MessageTone } from '@edu-ai/core/lib/messageQueue';
@@ -39,18 +39,17 @@ const messages = createMessageQueue<MessageOptions>();
 export const showMessage = messages.show;
 const closeCurrent = messages.close;
 
+// Look H's tones (the phone's dialog): the round behind the icon and its ink.
 const TONES: Record<MessageTone, { icon: LucideIcon; className: string }> = {
-  info: { icon: Info, className: 'bg-accent-100 text-accent-700' },
-  success: { icon: CheckCircle2, className: 'bg-success-bg text-success' },
-  warning: { icon: AlertTriangle, className: 'bg-warning-bg text-warning' },
-  danger: { icon: AlertCircle, className: 'bg-danger-bg text-danger' },
+  info: { icon: Info, className: 'bg-accent-tint text-accent' },
+  success: { icon: CheckCircle2, className: 'bg-accent-tint text-accent' },
+  warning: { icon: AlertTriangle, className: 'bg-warning-tint text-warning-ink' },
+  danger: { icon: AlertCircle, className: 'bg-danger-tint text-danger-ink' },
 };
 
-const VARIANT_CLASS: Record<NonNullable<MessageAction['variant']>, { variant: 'primary' | 'secondary'; className?: string }> = {
-  primary: { variant: 'primary' },
-  secondary: { variant: 'secondary' },
-  danger: { variant: 'primary', className: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/90' },
-};
+// A label longer than this puts the buttons one under the other (as the
+// phone's: three, or a long one, never spill).
+const STACK_LABEL = 14;
 
 export function MessageDialogHost() {
   const current = useSyncExternalStore(messages.subscribe, messages.current);
@@ -66,15 +65,16 @@ export function MessageDialogHost() {
   const Icon = message.icon ?? tone.icon;
   const actions = message.actions ?? [{ id: 'ok', label: isEnglish ? 'OK' : 'حسنًا' }];
   const dismissible = message.dismissible ?? true;
+  const stacked = actions.length > 2 || actions.some(action => action.label.length > STACK_LABEL);
 
   return (
     <Dialog.Root open={!!current} onOpenChange={open => { if (!open) closeCurrent(undefined); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="message-dialog-overlay fixed inset-0 z-[400] bg-black/60" />
+        <Dialog.Overlay className="message-dialog-overlay h-sheet-scrim fixed inset-0 z-[400] bg-scrim" />
         <Dialog.Content
           onEscapeKeyDown={e => { if (!dismissible) e.preventDefault(); }}
           onPointerDownOutside={e => { if (!dismissible) e.preventDefault(); }}
-          className="message-dialog fixed left-1/2 top-1/2 z-[400] w-[calc(100%-32px)] max-w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface p-6 shadow-e3 focus:outline-none"
+          className="message-dialog h-dialog fixed left-1/2 top-1/2 z-[400] w-[calc(100%-32px)] max-w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-surface p-6 shadow-[0_12px_24px_-4px_rgba(18,20,28,0.28)] focus:outline-none"
         >
           <div className="flex flex-col items-center gap-4 text-center">
             <div className={cn('flex h-12 w-12 items-center justify-center rounded-full', tone.className)}>
@@ -82,9 +82,9 @@ export function MessageDialogHost() {
             </div>
 
             <div className="min-w-0">
-              <Dialog.Title className="text-[15px] font-semibold text-text">{message.title}</Dialog.Title>
+              <Dialog.Title className="text-base font-semibold text-text">{message.title}</Dialog.Title>
               {message.description ? (
-                <Dialog.Description className="mt-1 text-[13px] leading-relaxed text-text-muted">
+                <Dialog.Description className="mt-1 text-[13.5px] leading-[21px] text-text-muted">
                   {message.description}
                 </Dialog.Description>
               ) : (
@@ -92,20 +92,12 @@ export function MessageDialogHost() {
               )}
             </div>
 
-            <div className="mt-1 flex w-full gap-2">
-              {actions.map(action => {
-                const style = VARIANT_CLASS[action.variant ?? 'primary'];
-                return (
-                  <Button
-                    key={action.id}
-                    variant={style.variant}
-                    className={cn('flex-1', style.className)}
-                    onClick={() => closeCurrent(action.id)}
-                  >
-                    {action.label}
-                  </Button>
-                );
-              })}
+            <div className={cn('mt-1 flex w-full gap-2', stacked && 'flex-col')}>
+              {actions.map(action => (
+                <Button key={action.id} variant={action.variant ?? 'primary'} className={stacked ? 'w-full' : 'flex-1'} onClick={() => closeCurrent(action.id)}>
+                  {action.label}
+                </Button>
+              ))}
             </div>
           </div>
         </Dialog.Content>

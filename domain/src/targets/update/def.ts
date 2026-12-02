@@ -1,11 +1,11 @@
-import { TargetE } from "../../entities/Target.js";
+import { TargetE, TargetScope } from "../../entities/Target.js";
 
 export const serviceName = 'updateTarget';
 export type Def = {
     Params: {
         uid: string;
-        fromPageIndex?: TargetE["data"]["fromPageIndex"];
-        toPageIndex?: TargetE["data"]["toPageIndex"];
+        title?: TargetE["data"]["title"];
+        scope: TargetScope;
         duration?: TargetE["data"]["duration"];
         startAt?: TargetE["data"]["startAt"];
         dueAt?: TargetE["data"]["dueAt"];

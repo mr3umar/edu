@@ -14,7 +14,7 @@ export type QuizQuestionE = {
             hint?: RichText;
             content: QuizQuestionContent;
             /** The right answer, by type, returned once a question is answered. */
-            solution: DistributiveOmit<QuizSolution, 'type'>;
+            solution: QuizSolution;
             /** Set once answered or skipped. */
             answer?: QuizAnswer | null;
             result?: QuizResult | null;
@@ -42,7 +42,8 @@ export enum QuizQuestionChildsKeys {
 
 export type QuizQuestionM = DistributiveOmit<QuizQuestionE['data'], 'solution'> & QuizQuestionE['meta'] & {
     uid: string;
-    solution?: DistributiveOmit<QuizSolution, 'type'>;
+    id: string;
+    solution?: QuizSolution;
 };
 
 export const mapQuizQuestion = (item: QuizQuestionE) => {
@@ -51,6 +52,7 @@ export const mapQuizQuestion = (item: QuizQuestionE) => {
         ...item.data,
         ...item.meta,
         uid: UID_SCHEMA.quizQuestions.toUid(item.pk),
+        id: item.pk.id,
         solution: item.data.answer ? item.data.solution : undefined,
     };
 
@@ -180,9 +182,9 @@ type QuizResult = {
     /** 1 right, 0 wrong; in between for part of it (some pairs, some blanks, a partly right short answer). */
     score: number;
     correct: boolean;
-    solution: QuizSolution;
+    // solution: QuizSolution;
     /** Why, in the session's language: what was right, what wasn't, from the item. */
-    explanation: RichText;
+    explanation?: RichText;
     /**
      * Per part, where the type has parts: option, blank or left ids → right or
      * not, so the client marks each one.

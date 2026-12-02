@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
-import { Button } from '../components/ui/button';
+import { Button } from '../components/h/Button';
 import { ItemDialog, TopicCard } from '../components/learning/KnowledgeItems';
 import { PracticeButton } from '../components/learning/PracticeButton';
 import type { KnowledgeItem } from '@edu-ai/core/api/learning';
@@ -15,10 +14,13 @@ import { subjectName } from '../lib/learningLabels';
 import { useSubjects } from '@edu-ai/core/api/subjects';
 import { cn } from '../lib/utils';
 import { SubjectIcon } from '../components/learning/SubjectIcon';
+import { useSubjectInfo } from '../components/h/useSubjectInfo';
+import { goBack } from '../lib/goBack';
 
 const COPY = {
   en: {
     learned: (n: number) => `${n} learned`,
+    learnedLabel: 'learned',
     topics: (n: number) => (n === 1 ? '1 topic' : `${n} topics`),
     showAll: (n: number) => `Show all ${n}`,
     itemsCount: (n: number) => (n === 1 ? '1 item' : `${n} items`),
@@ -30,6 +32,7 @@ const COPY = {
   },
   ar: {
     learned: (n: number) => `تعلّمت ${n}`,
+    learnedLabel: 'تعلّمت',
     topics: (n: number) => `${n} ${n === 1 ? 'موضوع' : n === 2 ? 'موضوعان' : n <= 10 ? 'مواضيع' : 'موضوعاً'}`,
     showAll: (n: number) => `عرض الكل (${n})`,
     itemsCount: (n: number) => (n === 1 ? 'عنصر واحد' : n === 2 ? 'عنصران' : n <= 10 ? `${n} عناصر` : `${n} عنصراً`),
@@ -43,7 +46,7 @@ const COPY = {
 
 type Copy = (typeof COPY)[AppLang];
 
-const CARD = 'rounded-lg bg-surface shadow-card';
+const CARD = 'rounded-xl bg-surface';
 
 // One subject: everything in it, learned or not (a tile shows its level when
 // the item has an assessment), each topic a group of item tiles (a few at
@@ -54,11 +57,11 @@ const CARD = 'rounded-lg bg-surface shadow-card';
 export default function SubjectView() {
   const { subjectKey = '' } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
   const lang = getAppLang();
   const t = COPY[lang];
   const listed = useSubjects();
   const name = subjectName(subjectKey, lang, listed);
+  const tint = useSubjectInfo(lang).tint(subjectKey);
   // Its topics, each with its first items (core's, shared with the mobile app).
   const { subject, loading, error, reload, groups } = useSubjectTopics(subjectKey);
   const phase = useLoadingPlaceholder(loading);
@@ -69,35 +72,35 @@ export default function SubjectView() {
   }, [name]);
 
   // Back where the user came from (home, the subjects), else the subjects.
-  const back = () => (location.key !== 'default' ? navigate(-1) : navigate('/subjects'));
+  const back = () => goBack(navigate, '/subjects');
 
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
       <PageHeader title={name} onBack={back} wide />
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6 sm:px-6 sm:py-8">
-        <section className={cn(CARD, 'flex items-center gap-4 p-5')}>
-          <SubjectIcon subjectKey={subjectKey} size={48} />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[20px] font-bold text-text">{name}</h1>
-            {subject && (
-              <p className="text-[13px] text-text-muted">
-                {t.learned(subject.learned)} · {t.topics(subject.topics)}
-              </p>
-            )}
+      <main className="mx-auto flex w-full max-w-[834px] flex-1 flex-col gap-2.5 px-3.5 pb-28 pt-2 sm:gap-3.5 sm:px-8">
+        {/* Its header on its tint (look H's subject tile; the web's icon,
+            name and counts, and Practice). */}
+        <section className="flex items-end justify-between gap-3 rounded-2xl p-4.5 sm:p-5.5" style={{ backgroundColor: tint.fill, color: tint.ink }}>
+          <div className="flex min-w-0 flex-col gap-2">
+            <SubjectIcon subjectKey={subjectKey} size={48} onTint />
+            {subject && <span className="font-title text-[52px] font-medium leading-[56px] tracking-tight tabular-nums">{subject.learned}</span>}
+            {subject && <span className="text-sm">{t.learnedLabel}</span>}
           </div>
-          <PracticeButton lang={lang} what={name} size="md" />
+          <div className="flex shrink-0 flex-col items-end">
+            <PracticeButton lang={lang} what={name} entry={{ from: 'subject', subjectKey }} onTint />
+          </div>
         </section>
 
         {loading || phase !== 'hidden' ? (
           <div aria-busy="true" className={cn('flex flex-col gap-4 transition-opacity duration-180', phase === 'leaving' && 'opacity-0')}>
-            {phase !== 'hidden' && [0, 1].map(i => <div key={i} className="h-56 animate-pulse rounded-lg bg-surface-2" />)}
+            {phase !== 'hidden' && [0, 1].map(i => <div key={i} className="h-56 rounded-2xl bg-surface" />)}
           </div>
         ) : error && groups.length === 0 ? (
           <div className={cn(CARD, 'flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-[13px] text-text-muted')}>
             <span role="alert">{t.loadError}: {errorMessage(error, lang)}</span>
-            <Button variant="secondary" size="sm" onClick={reload}>{t.retry}</Button>
+            <Button variant="tonal" onClick={reload}>{t.retry}</Button>
           </div>
         ) : groups.length === 0 ? (
           <p className={cn(CARD, 'px-5 py-10 text-center text-[14px] text-text-muted')}>{t.empty}</p>
@@ -157,6 +160,7 @@ function TopicGroup({
       description={description}
       countLabel={t.itemsCount(count)}
       subjectKey={subjectKey}
+      topicUid={topicUid}
       items={group.items}
       lang={lang}
       onOpen={item => onOpen(item, topic)}
@@ -164,24 +168,20 @@ function TopicGroup({
       {group.failed && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-text-muted">
           <span role="alert">{t.loadError}: {errorMessage(group.error, lang)}</span>
-          <Button variant="secondary" size="sm" onClick={group.retry}>{t.retry}</Button>
+          <Button variant="tonal" onClick={group.retry}>{t.retry}</Button>
         </div>
       )}
       <div className="flex flex-wrap justify-center gap-2 empty:hidden">
         {group.canShowAll && (
-          <Button variant="secondary" size="sm" onClick={group.showAll} disabled={group.showingAll}>
-            {group.showingAll && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} aria-hidden="true" />}
-            {t.showAll(count)}
+          <Button variant="tonal" onClick={group.showAll} loading={group.showingAll}>{t.showAll(count)}
           </Button>
         )}
         {group.canShowMore && (
-          <Button variant="secondary" size="sm" onClick={group.showMore} disabled={group.loadingMore}>
-            {group.loadingMore && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} aria-hidden="true" />}
-            {t.showMore}
+          <Button variant="tonal" onClick={group.showMore} loading={group.loadingMore}>{t.showMore}
           </Button>
         )}
         {group.canShowLess && (
-          <Button variant="ghost" size="sm" onClick={group.showLess}>{t.showLess}</Button>
+          <Button variant="link" onClick={group.showLess}>{t.showLess}</Button>
         )}
       </div>
     </TopicCard>

@@ -76,9 +76,10 @@ export const createService = (
                 
                 const knowldge = knowledges.find(k => k.uid == ia.knowledgeUid)
                 const item = knowldge?.items.find(i => i.uid == ia.knowledgeItemUid)
+                const topic = knowldge?.topics.find(i => i.id == item?.topicId)
 
                 if (!item) return false;
-                if (filter?.subjectKey && item.subjectKey !== filter.subjectKey) return false;
+                if (filter?.subjectKey && (!topic || topic.subjectKey !== filter.subjectKey)) return false;
                 if (filter?.topicUid && item.topicId !== filter.topicUid) return false;
                 if (filter?.type && item.type !== filter.type) return false;
                 if (filter?.resourceUid && ia.knowledgeUid !== filter.resourceUid) return false;
@@ -119,10 +120,18 @@ export const createService = (
                 : b.learnedAt.localeCompare(a.learnedAt)
         );
 
-        const items = knowledges.map(k => k.items).flat().filter(it => 
-                !params.query?.filter?.subjectKey || it.subjectKey == params.query?.filter?.subjectKey &&
+        const items = knowledges.map(k => {
+            return k.items.map(it => {
+                const topic = k?.topics.find(i => i.id == it?.topicId)
+                return {
+                    ...it,
+                    subjectKey: topic?.subjectKey
+                }
+            }).filter(it => {
+                return !params.query?.filter?.subjectKey || it.subjectKey == params.query?.filter?.subjectKey &&
                 !params.query?.filter?.topicUid || it.topicUid == params.query?.filter?.topicUid
-            )
+            })
+        }).flat()
 
         const groups = params.groupBy === "topic"
             ? Object.values(
@@ -135,7 +144,7 @@ export const createService = (
 
                     if (!acc[key]) {
                         acc[key] = {
-                            subjectKey: item.subjectKey,
+                            subjectKey: item.subjectKey!,
                             topicUid: item.topicUid,
                             count: 0,
                         };

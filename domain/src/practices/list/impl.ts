@@ -41,14 +41,14 @@ export const createService = (
         if(params.query?.filter?.subjectKey) {
             items = items.filter(it => it.scope?.subjectKey == params.query?.filter?.subjectKey)
         }
-        if(params.query?.filter?.topicUid) {
-            items = items.filter(it => it.scope?.topicUid == params.query?.filter?.topicUid)
+        if(params.query?.filter?.topicUids) {
+            items = items.filter(it => it.scope?.topicUids?.some(uid => params.query?.filter?.topicUids!.includes(uid)))
         }
         if(params.query?.filter?.targetUid) {
             items = items.filter(it => it.scope?.targetUid == params.query?.filter?.targetUid)
         }
-        if(params.query?.filter?.resourceUid) {
-            items = items.filter(it => it.scope?.resourceUid == params.query?.filter?.resourceUid)
+        if(params.query?.filter?.bookUid) {
+            items = items.filter(it => (it.scope?.books ?? []).find(b => b.bookUid == params.query?.filter?.bookUid))
         }
 
 

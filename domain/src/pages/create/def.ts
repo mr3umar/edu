@@ -9,7 +9,7 @@ export type Def = {
         height: PageE["data"]["height"];
         fileSize: PageE["data"]["fileSize"];
         pageNumber?: PageE["data"]["pageNumber"];
-        sectionId?: PageE["data"]["sectionId"];
+        sectionIndex?: PageE["data"]["sectionIndex"];
     };
     Data: {
         uid: string;

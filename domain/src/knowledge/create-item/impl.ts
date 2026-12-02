@@ -15,26 +15,31 @@ export const createService = (
         };
     },
 ) =>
-    createBaseService<Def>(serviceName, ["knowledgeUid", "topicId", "subjectKey", "id", "name", "description"], async (params, scope, errorout, warn) => {
+    createBaseService<Def>(serviceName, ["knowledgeUid", "topicId", "id", "name"], async (params, scope, errorout, warn) => {
         const data: KnowledgeItemE['data'] = {
-            subjectKey: params.subjectKey,
+            // subjectKey: params.subjectKey,
             topicId: params.topicId,
             type: params.type,
             name: params.name,
-            description: params.description,
+            // description: params.description,
             importance: params.importance,
         //     dependsOn: params.dependsOn,
         //     relatedTerms: params.relatedTerms,
-            pageIndexes: params.pageIndexes,
+            pageReferences: params.pageReferences,
+            difficulty: params.difficulty,
+            cognitiveLevel: params.cognitiveLevel,
+            learningObjectives: params.learningObjectives,
+            misconceptions: params.misconceptions,
+            presentation: params.presentation,
         };
-
+        
         const parentPk = UID_SCHEMA.knowledges.generate().pk
         parentPk.id = params.knowledgeUid
 
         const {pk} = UID_SCHEMA.knowledgeItems.generate(parentPk)
         pk.id = params.id
 
-        console.log(`creating a new knowledge item in ${params.subjectKey}`)
+        console.log(`creating a new knowledge item in ${params.topicId}`)
 
         await depends.tajData.createItem(
             {

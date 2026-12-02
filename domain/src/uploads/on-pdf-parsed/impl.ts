@@ -29,11 +29,6 @@ export const createService = (
         }, scope)).data.item
 
 
-        console.log({
-            uid: upload.bookUid!,
-            title: params.title,
-            pagesCount: params.pagesCount,
-        }, 4444)
         await depends.updateBook({
             uid: upload.bookUid!,
             title: params.title,

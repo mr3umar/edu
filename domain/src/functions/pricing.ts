@@ -15,6 +15,10 @@ export const MODEL_PRICING: {[key: string]: {
         'gpt-5.6-terra': { input: 2, output: 12, cachedInput: 0.2 },
         'gpt-5.6-sol': { input: 4, output: 20, cachedInput: 0.4 },
         'gpt-6-astra': { input: 10, output: 50, cachedInput: 1 },
+
+        'text-embedding-3-small': { input: 0.02, output: 0, cachedInput: 0 },
+        // For your Edu AI application, I would use text-embedding-3-small by default and switch to text-embedding-3-large when retrieval quality is insufficient, especially for Arabic content.
+        'text-embedding-3-large': { input: 0.13, output: 0, cachedInput: 0 }, 
     
         'gemini-2.5-pro': { input: 1.25, output: 10 },
         'gemini-3.1-pro-preview': { input: 2, output: 12 },
@@ -134,15 +138,11 @@ export const calculateCost = (model: keyof typeof MODEL_PRICING, count: {input: 
                 outputRate = 18;
         }
 
-        if(priority) {
-                count.input *= 2
-                count.cachedInput *= 2
-                count.output *= 2
-        }
+        const multiplier = priority ? 2 : 1;
         
-        const input = inputRate / 1_000_000 * count.input;
-        const cachedInput = cachedInputRate / 1_000_000 * count.cachedInput;
-        const output = outputRate / 1_000_000 * count.output;
+        const input = inputRate / 1_000_000 * count.input * multiplier;
+        const cachedInput = cachedInputRate / 1_000_000 * count.cachedInput * multiplier;
+        const output = outputRate / 1_000_000 * count.output * multiplier;
 
         
         // const price = MODEL_PRICING[model]

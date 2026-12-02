@@ -1,4 +1,5 @@
 import type { BoardData, QuestionOption, StepId } from './book';
+import type { LineVisual } from '../lib/boardVisuals';
 
 // What the companion's audio player reports and carries, the same shape on
 // every platform (the web's audioStreamPlayer; mobile's own player).
@@ -15,10 +16,15 @@ export type StreamInfo = {
         lineId?: string;
         stepLineIds?: string[];
         stepLineClassNames?: Map<string, string>;
+        // What each of its step's lines does to the board, by line id.
+        stepLineVisuals?: Map<string, LineVisual>;
         // The step's place in its answer ('new-step'), to keep steps in order.
         stepIndex?: number;
         requestId?: string;
         lang?: 'ar' | 'en';
+        // A line with no audio to come ('new-audio-stream' with `textOnly`): its text only, shown in the companion's
+        // bubble and kept in the conversation like the others (2026-12-01).
+        textOnly?: boolean;
 };
 
 export type PlaybackState = {

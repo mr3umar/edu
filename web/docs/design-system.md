@@ -3,149 +3,116 @@
 ## General
 
 ### Status and sources
-- **Chosen look: H** (decided 2026-10-23/24, from mocks of directions A–G). G's bento home, F's companion banner and input sheets, ink-black main actions, a neutral graphite dark mode. **Nothing here is built yet**: the app still has the previous look. It rolls out page by page (order below).
-- **Mocks**: the "My Learning – phone cards" design canvas (claude.ai/artifact/JFLPhnzasWqgXp7DBXshwj). The main page has H; the old directions are under "Explorations". Artboards: `FinalHome`, `FinalHomeGraphite` (dark), `FinalTarget` (new plan sheet), `HomeV2` / `HomeV2Scrolled` (current home and its scrolled header), `SubjectTop` / `SubjectScrolled` (inner page), `HPanel*` (companion panel, light and dark, bar and conversation), `HMotion` (interactive motion), `TabletHome`, `TabletReader`, `Practice*` (2026-10-30, approved and built on the phone: start sheet, preparing, flashcards front/back/summary, a quiz board per question type, answered, summary). Mocks show the look; this doc wins where they differ.
-- **UI system**: built today with shadcn/ui + Radix + Tailwind on Material 3 principles. The system may be replaced later; the tokens and rules here don't depend on it. A React Native app will follow (see React Native).
-- **Design lab** (`theme.md`): every option stays. H only changes which value is the default as each part is built (Sheet position, Solid panel, Readex font, dark tutor bubbles, AI duo accent, dim pages on, collapse to icon on).
+- **Look H** (decided 2026-10-23/24 from directions A–G): bento home, the companion's banner, ink-black main actions, graphite dark mode. Built on the web and the phone (rollout done 2026-11-13; the old web: git tag `web-before-h`).
+- **Mocks**: the design canvas (claude.ai/artifact/JFLPhnzasWqgXp7DBXshwj), page "H – chosen" (home, inner pages, panel, tablet, practice, book pages), "Plan creation", "Plan trail". This doc wins where they differ.
+- **Values**: `packages/tokens/tokens.json` (colours light and dark, trail colours, radii, motion, AI icon sizes); `theme.css` (web) and `uniwind.css` (phone) are generated from it (`npm run build:css -w @edu-ai/tokens`).
+- **UI kit**: web `components/h/` (shadcn/Radix/Tailwind), phone `components/ui` (Uniwind). Every text pair ≥4.5:1.
+- **Kids theme**: an optional look per profile, «البحّار» / Sailor, over H (its tokens in `tokens.json` → `sailor`, on `<html data-style='sailor'>`): kids-theme.md.
 
 ### Principles
-- **AI-native and calm**: cool neutral surfaces, colour used sparingly, the AI as the only thing that glows. It fits the AI icon (dark tile, teal→violet face, warm lamp).
-- **The companion is always within reach**, and is never covered by the app's own overlays.
-- **The interface reacts, the AI lives**: screens move only when the user acts; only the companion (icon, glow, banner aurora) moves on its own, slowly.
-- **Bento for overview, calm for reading**: tiles of mixed sizes and big numbers on home and stats; plain, quiet surfaces in the reader and sheets.
-- **App-like on the web**: phone patterns everywhere (bottom sheets, a bottom-edge companion, big touch targets, safe areas, installable).
+- **AI-native and calm**: cool neutrals, colour used sparingly; only the AI glows.
+- **The companion is always within reach**, never covered by the app's own overlays.
+- **The interface reacts, the AI lives**: screens move when the user acts; only the companion moves on its own, slowly.
+- **Bento for overview, calm for reading.** **App-like on the web** (bottom sheets, big targets, safe areas).
 
 ### Colour roles
-**Source of truth for values: `packages/tokens/tokens.json`** (with `theme.css` generated from it for the web); the tables here explain them. Same token names as today (`styles.css`); H changes their values. Danger (not in the mocks) is in the tokens file. Every text pair there is checked at ≥4.5:1. Light / graphite dark:
-
-| Role | Token | Light | Dark |
-|---|---|---|---|
-| Page | `--color-bg` | #F3F4F8 | #0F1012 |
-| Card, sheet, panel | `--color-surface` | #FFFFFF | #1A1B1F |
-| Controls, tracks, segmented bg | `--color-surface-2` | #F1F2F6 | #26282D |
-| Hairlines, empty tracks | `--color-surface-3` | #ECEEF3 | #2A2C31 |
-| Field and secondary-button edge | `--color-border` | #E3E5EC | #2A2C31 |
-| Card ring (light only) | `--shadow-card` | 0 0 0 1px #E6E8EF | none: depth from the surface step |
-| Text | `--color-text` | #12141C | #ECEDF0 |
-| Secondary text | `--color-text-muted` | #5B6072 | #A0A3AD |
-| Faint text (≥4.5:1 still) | `--color-text-faint` | #646A7E | #8E919B |
-| **Primary action** (ink) | new `--color-primary` / `-foreground` | #12141C / #FFFFFF | #ECEDF0 / #0F1012 |
-| Accent: links, small accents | `--color-accent` (text) | #5B2BD0 | #B7A8FF |
-| Accent fill / tint | `--color-accent-600` / `-50` | #6D28D9 / #EEEAFF | #A897F5 / #25213A |
-| Live, progress, on track | `--color-live` / `-ink` / tint | #14B8A6 / #0F766E / #E2F6F3 | #3FBFB0 / #6FD6C9 / #1B2D2B |
-| Behind | `--color-warning` / ink / tint | #F59E0B / #9A5800 / #FEF3E2 | #E0A44A / #F0B866 / #3A2C17 |
-| Done | accent | #7C5CFA ring / #5B2BD0 ink / #EEEAFF | #9C88F2 / #B7A8FF / #25213A |
-
-- **Status**: behind = orange, on track = teal, done = violet. A chip is tint plus ink; a ring or bar uses the fill.
-- **Subjects**: each subject's soft tint with deep ink text, light and dark, comes from the backend (`listSubjects`: `tints`, plus a `color` for dots and charts), all in one lightness band (tint ≈ L 95%, ink ≈ L 34%; dark tint ≈ L 27%, ink ≈ L 90%), ink on tint ≥ 4.5:1. A subject it doesn't list falls back to the token set, picked by key: violet #EEEAFF/#2E1A78, teal #E2F6F3/#0B4F48, blue #E8EFFB/#1E3F7A (dark #25213A/#D9D1FF, #1B2D2B/#BFEDE6, #1D2533/#C9D8F5). Never loud fills.
-- **Reserved for the AI**: the face gradient rgb(96,225,210) → rgb(168,150,255) (`config/aiIcon.ts`), its glow, and the **aurora** (two blurred radial blobs, teal 28% and violet 30%, half that in dark) behind the companion's banner and plan box. Never on buttons, tiles or backgrounds elsewhere.
-- **Dark mode is graphite**: no borders on tiles, no glows on tiles or rings, and slightly muted status colours. Book pages stay white, dimmed to 86% (Dim pages); boards stay white. A blue-ink dark with glowing tiles ("Night lab") and a warm charcoal were tried and rejected (too noisy; too warm).
+- Page, surface (cards, sheets, panel), surface-2 (controls, tracks), surface-3 (hairlines); text, muted, faint.
+- **Primary action is ink** (`primary`); the accent (violet) for links and small accents.
+- **Status**: behind orange, on track teal (`live`), done violet. A chip is tint + ink; a bar or ring the fill.
+- **Gems**: by difficulty, basic teal, intermediate amber, advanced violet (gems.md).
+- **Subjects**: their tint and ink from the backend (`listSubjects`, plus a `color` for dots and charts), in one lightness band (tint ≈ L 95%, ink ≈ L 34%; dark ≈ 27% / 90%); one it doesn't list falls back to the tokens' violet, teal or blue by key. Never loud fills. **Subjects keep their icons** (the user's call): core `lib/subjectIcon` picks the name; in the subject's ink on its tint.
+- **Reserved for the AI**: its face gradient, glow, the aurora (banner, the companion's bubble). Nowhere else.
+- **Dark is graphite**: no borders or glows on tiles, status colours a little muted; book pages and boards stay white (pages dimmed). Tried and rejected: a blue-ink dark with glowing tiles ("Night lab", too noisy) and a warm charcoal (too warm).
 
 ### Type
-- **Readex Pro for titles only** (page, section, sheet and dialog titles, the greeting, the reader's book title; 2026-10-26: **not** the names of things in lists and grids, a plan's, a book's, a subject's, a topic's, the account's name: those are the text font, semibold; tab and segmented-control labels are the title font, semibold selected and medium otherwise) **and display numbers** (Display, Number L, M), and for all English text. **Arabic text in IBM Plex Sans Arabic, one size up, at every weight**: body, labels, buttons, chips, options, list rows (a conversation in the history is a row, not a title) (2026-10-25; decided 2026-10-25: Readex reads wide and geometric over several lines of Arabic, Plex's more traditional shapes are easier on long text; Plex draws its Arabic smaller, so its glyphs are 7% larger at the same size, 14.5 reading as 15.5: the font file itself, "AppBody Arabic", as the sizes are set everywhere). **Arabic font pairings** (2026-10-26, the phone's account settings, under the language; core's `lib/arabicFontChoice`): «عصري» (the default: titles Readex Pro, text Plex one size up), «كتابي» (titles Readex Pro, text **Noto Naskh Arabic**, the style of printed school books, easier over long text), «كتابي بعناوين هادئة» (titles Plex one size up, text Naskh). Chosen from a comparison page (claude.ai/artifact/3D1iWgqTfuUQgwCEQu57da) with Naskh over Vazirmatn, Noto Sans Arabic and Almarai. English stays Readex Pro. **Western digits**, tabular (`font-variant-numeric: tabular-nums`) wherever numbers line up.
-
-| Style | Size / weight | Use |
-|---|---|---|
-| Display | 64–88 / 500, −0.04em, line 0.9 | The hero number (this week) |
-| Number L | 44–56 / 500, −0.03em | Stat tiles, subject counts |
-| Number M | 30–36 / 500 | Plan and topic percentages |
-| Title L | 26–30 / 600 | Greeting, an inner page's large title |
-| Title | 19–20 / 600 | Section headers |
-| Title S | 15–17 / 600 | Card titles |
-| Body | 14–15 / 400, line 1.6–1.7 | Text, bubbles |
-| Label | 13–14 / 500 | Buttons, chips, field labels |
-| Caption | 12 / 400–500 | Card meta, status chips |
-| Micro | 10–11 | Day letters under charts |
+- **Titles and display numbers** in the title font (Readex Pro, or the pairing's); everything else in the text font (names in lists are text, semibold). English always Readex Pro.
+- **Hide tashkeel** (2026-11-30, the user; core `lib/tashkeel`, per device, off until chosen): a switch in the account sheet under the Arabic font; the marks (fatha, shadda, tanween…) dropped in the conversation list and a conversation's history, every platform, the live answer's lines too from the moment they show (2026-12-01; they kept them until the saved copy came); its words still light up as said (core's `useCaptionWord` matches the caption with or without marks); the letters stay. Captions and the bubble outside the chat keep them.
+- **Arabic pairings** (core `lib/arabicFontChoice`, the account sheet): «عصري» Readex / Plex (the default), «كتابي» Readex / Noto Naskh (printed school books' style), «كتابي بعناوين هادئة» Plex / Naskh. Plex is one size up: its Arabic draws about 7% smaller (the font file itself scaled, "AppBody Arabic"). Readex reads wide over long Arabic, hence a text face. Naskh chosen over Vazirmatn, Noto Sans Arabic and Almarai (comparison: claude.ai/artifact/3D1iWgqTfuUQgwCEQu57da). The web self-hosts the faces (`public/fonts`, the Arabic ones Arabic-only by `unicode-range`); boards load the same faces from Google Fonts (the phone's board page can't reach the app's files). **Western digits**, tabular where numbers line up.
+- **A book's own words** (its title, subtitle, sections, what comes from its pages) keep their own direction, whatever the session's language — an English book read in Arabic lays out left to right (core `lib/textDirection`, `contentDirection`: the string's own script leads, the book's declared `textDir` / `language` decides when it has no letters of its own). The face follows the script by itself on the web, the Arabic ones being Arabic-only by `unicode-range`; React Native has no such fallback, so the phone picks the family per script where it matters.
+- **Scale**: Display 64–88/500 (the hero number); Number L 44–56/500, M 30–36/500; Title L 26–30/600 (greeting, large titles), Title 19–20/600 (section headers), Title S 15–17/600 (card titles); Body 14–15/400 (line 1.6–1.7); Label 13–14/500; Caption 12; Micro 10–11.
+- **Reading text** (the reader's knowledge cards): 16 on a 1.8 line, about 60 letters wide.
 
 ### Shape, spacing, elevation
-- **Radius**: 28 hero tiles and sheets' top corners; 24 cards; 20–22 tiles inside sheets; 14–18 buttons and fields; full for chips and round buttons. Add `--radius-2xl: 1.75rem` (28) to the existing sm–xl.
-- **Spacing** on a 4px grid. Phone: 14–16 side gutter, 10 between tiles, 16–18 inside cards, 14 above a section header. Tablet and desktop: 32 gutter, 14 between tiles, 18–22 inside cards.
-- **Elevation**: cards are flat (a 1px ring in light, a surface step in dark). Only floating layers have shadows: sheets and the companion panel cast theirs upward (dark: a lit hairline on the open edge), and the collapsed companion has a soft lift.
-- **Touch targets** at least 44px; the main buttons are 46–56 tall.
+- **Radius**: 28 hero tiles and sheets, 24 cards, 20–22 tiles in sheets, 14–18 buttons and fields, full for chips.
+- **Spacing**: a 4px grid; phone gutter 14–16, wider 32; sections apart by 32 above each section's title plus the 10 between blocks (about 42 on a phone; 36 + 14 wider). Both apps from 2026-11-20 (the user, over 24 + 10), every page with section titles.
+- **Corners inside a card**: a control pinned to a card's corner sits at the card's own padding from both edges; corners on one side line up.
+- **Elevation**: cards flat: white on the grey page, no hairline round them (the later boards; the user, 2026-11-25), a surface step in dark; a hairline only on round buttons and pills (back, ⋯, profile, the total). Only floating layers cast shadows.
+- **Lists in the panel** (the conversations, 2026-11-25, the user's call; both apps): rows without lines; the day titles and a little room part them; rows edge to edge across the panel, square, their content lined up with the day's title (2026-11-30, the user's call, every look: the day cards gone; before, rounded 14 with room each side; the web stops 5px short of a real scrollbar), a surface-2 hover only with a real pointer, pressed as every list row (Press, below); the current one in the accent (title, icon, «الحالية»), no fill or ring. The line under the head only while something is scrolled under it, in the list and in a conversation alike (2026-11-26, the user's call: the platforms' own, iOS's scroll edge and Material's raised bar; before, the list had none and the conversation always one): a conversation opens at its newest, so with older messages above it shows, at the list's top it doesn't (web: `data-scrolled`; phone: the showing tab's at-its-top, the panel's swipe's); the one over the tools only while more of the list is below. Sailor's keep their lines. Rejected: a hairline under every row and inset surface-3 hairlines (Sailor's).
+- **Touch targets** ≥44 (a smaller circle keeps a 44 tap area).
 
-### Components (to build in `src/components/ui`)
-- **Button**: primary (ink), secondary (surface with a 1px border), tonal (surface-2), link (accent text). **IconButton**: round 44. Press feedback is a 0.97 scale with a slight tint; no rings (CLAUDE.md).
-- **Chip** (40 tall, pill; selected = ink), **SegmentedControl** (surface-2 track, selected = surface with a hairline shadow), **StatusChip** (tint and ink).
-- **Card / Tile**, **StatTile** (label, big number, optional mini chart), **ProgressRing** and **ProgressBar** (with an empty state), **SectionHeader** (title plus an optional action: "عرض الكل", "خطة جديدة"), **BookCard** (cover, reading-progress line, page and items), **SubjectTile**.
-- **PageHeader** (large title that becomes a compact bar), **HomeHeader** (greeting that becomes a chip bar), **Sheet** (bottom sheet, `vaul` on the web), **EmptyState**, skeleton **Placeholder**s, **Toast**, **OverlayPill**.
-- **CompanionHint** (the companion icon plus a bubble or banner; tapping opens the companion with that prompt): the one way the companion speaks outside its panel.
-- Fields (see CLAUDE.md): neutral focus cue, never the accent.
+### Components
+- Buttons: primary (ink), secondary, tonal (surface-2), link (accent), danger; IconButton round 44. Press: a 0.97 scale; no rings (CLAUDE.md). **Rows in lists** (2026-11-26, the user's call; both looks): each platform's standard instead, nothing moving — the phone: Android's ripple (behind the content, in the row's corners), iOS's grey highlight while pressed (`components/ui/row-press`, set in `config/listPress`: `ripple` / `none` / `scale` to try on a phone); the web: a tint (surface-2, surface-3 under a hovering pointer). **A row in a card or a sheet** (2026-11-30, the user's call, every look, over a little room each side): its press fills the whole row, edge to edge, the card clipping it at its corners; the row's padding keeps its content in place; the line between rows starts where the text starts (after the icon or tile) and runs to the far edge, never across both edges (a card without a hairline would read as separate slabs). The lines' colour is the look's (H: surface-3; Sailor's: kids-theme.md). Buttons, chips, cards, tiles and answer options keep the 0.97 scale (a ripple on Android's buttons could be a later trial). Why: a row usually opens another view, and its shrink easing back showed as the new one came in (the conversations). Chip (40, pill, selected = ink), segmented control (its labels Label 13/500 in the text font, Sailor 14; the one open told by its raised fill, not heavier text: 2026-11-20, the user's call), status chip, StatTile, progress bar and ring (with an empty state), section header, sheet, notice, skeleton, empty state, toast.
+- **CompanionHint** (the icon with a bubble or banner; a tap opens the companion with that prompt): the only way the companion speaks outside its panel, with a real suggestion, no fake states.
+- Fields: a neutral focus cue, never the accent.
 
 ### Layout and navigation
-- **No bottom tab bar** for now: home is the hub, and the bottom edge belongs to the companion. Revisit when sections grow; then a tab bar with the companion in its centre.
-- **Home**: header (greeting, profile avatar) → companion banner → this week → streak and journey → **خططي** (my plans) → **مكتبتي** (my library) → by subject. No Practice section.
-- **Home scrolled**: once the greeting has scrolled away, a compact 64px header slides in (the page colour with a hairline): chips **خططي** and **مكتبتي** (jump to the section; the one in view is selected) and the profile avatar. No search box: searching goes through the companion. It goes away at the top.
-- **Inner pages**: round back and ⋯ buttons, then a large title with a subtitle. On scroll: a compact bar with back, the title centred, and ⋯. The same on every inner page.
-- **Breakpoints**: phone ≤600 (single column); 601–1023 (content in a centred column ≤770, 2–4 columns of tiles); ≥1024 desktop and tablet landscape (the same column for app pages).
-- **Tablet** (Android, 2026-10-25; the phone app, mobile.md): pages in the centred column; home as TabletHome (banner and this week side by side, plans three across, the library four across, the subjects a bento: the most learned wide, then four across), with home v2's content; tiles two across in lists; sheets as a centred card (at most 560 wide, 82% tall, over the scrim, clear of the companion's panel); the companion's sheet at most 640 wide, centred (Material 3's large-screen bottom sheet), taller. A tablet is a 600+ shorter side; a phone turned sideways stays a phone.
-- **Reader with the companion**: a **side column** (≈420px, on the trailing side: left in Arabic) whenever the page fits beside it at a comfortable size (from about 1024px wide), on desktop too; otherwise the **bottom panel**, against the bottom edge (Sheet position). Switches live on resize. The column (TabletReader) is always open: its head, the tab's content, then the bar and the field; 12 from the screen's edges and the page, radius 24, a hairline ring and a soft shadow. Built on the phone app (tablets in landscape); the web doesn't have it yet.
-- **English** mirrors Arabic (logical start/end only).
+- **No bottom tab bar**: home is the hub; the bottom edge belongs to the companion. Revisit when sections grow (then a tab bar with the companion in its centre).
+- **Home** (2026-11-30, the user's calls, every look): greeting → learning days (and the companion's banner, hidden for now: 2026-11-14, it may not be used; core `lib/homeBlocks` `HOME_COMPANION_BANNER`, its code kept) → مكتبتي (books as a grid in every look) → خططي. Practice moved to the book page (book-details.md); the knowledge map hidden (`SHOW_MAP`, code kept). **No slim header** (`SHOW_SLIM_HEADER`, code kept: home is short now): the greeting still stays pinned and fades as the week card reaches it; on the phone a strip of the page's colour then sits behind the status bar. (When on, its pills scroll when they don't fit and none is on until its section is reached.) Section names: Arabic «ـي» (personal; «ال» reads as a catalogue), English without "My" (Plans, Library, Practice, Knowledge map). Words: core `lib/homeWords`.
+- **Learning days** (2026-10-31, both apps; core `lib/learningDays`): this week's days learned against a light goal of 3 (`WEEK_GOAL`); no streak, daily or weekly (missing a day or a week loses nothing). Encouraging until the goal, praise once there with a «✓ هدف الأسبوع» tag; reaching it celebrates once a week per device (`useWeekCelebration`). The learning page has the same card. Laid out as Sailor's in both looks (2026-11-25, the user): the title with one line under it (the count, then the encouragement or praise), the goal's tag beside; a mark a day (H: a round mark, learned the live teal with a check, missed on surface-2, the days to come dashed; today's letter underlined); this week's learned count at the foot. No big number.
+- **Home's top** (2026-11-25, both apps; canvas page "Home hero · H", option O): the page's colour at the top, the accent's light (name's side) and a soft blue (the other side) rising to a straight edge, the week card over that edge (86 up), as Sailor's over its scene. Depth as Sailor's: the edge scrolls with the page, the light lags at half the scroll (still with reduced motion). The greeting («أهلاً بك» + the name, one greeting at every hour) sits where the brand was, beside the profile picture, with the learned total as a pill under it (H: white with a hairline). Both looks: the greeting, the total and the profile picture stay pinned while the cards slide over them, then fade out (as the slim header came in, while it was on), when the week card reaches the greeting's foot (before covering it) — the greeting's foot is the **total's**, not the block's (the block is stretched down to the hero's edge). On the phone it waits for the later of that and the card reaching the slim header's own foot (the user, 2026-11-25: it still came in too soon), so the header only arrives as the card is about to slide under it; the web still comes in on the greeting's foot alone — **open**: whether the web follows. A `[home] slim header at …px of scroll` log in dev says where each is. On the web the profile picture rides a layer of its own over the cards: home's `main` is isolated and paints above the bar, so a card sliding up took the taps meant for it (the bar keeps a spacer in its place). Rejected: the greeting lagging with the scroll (text is content; it would slide under the card), fading it on scroll, and heroes with shapes or rings (A–C), a plain tint, ink, teal tint, a corner glow and a white fade (D–N).
+- **Plans on home and the book page** (2026-11-25, both looks, both apps): one row to swipe, snapping to each card; on a phone a card 78% wide with the next peeking, wider 43%; a single plan the whole width on a phone. Chosen over H's grid of two / three and Sailor's stacked cards. No page range on any plan card (the plan's page keeps them; core `planPlace(…, { pages: false })`); the book page heads each card with what it covers (sections or topics), else the plan's name. Its route's dots small and close (1.6 every 5, 2026-11-25, the user's call), those ahead in the card's route colour (`trail.card-route`: light a sea blue, as small white dots were lost on the pale sea).
+- **Practice on home and the book page** (2026-11-25): H takes Sailor's shape and order in its own look: the rings (to carry on, then the latest ended, ending with a tile to every session; H: Sailor's two icons drawn as the start cards' pictures — paper, the accent on the «؟» and the ✓, no writing lines by the «؟», the card behind in the cards icon the accent's tint, nothing on it (2026-11-26, over the line icons) — and the ring in the accent, no hairline), then a card to start each type (H: the drawing of what that type gives, on one neutral panel for both, the accent on the «؟» and the ✓ alone — 2026-11-25, over the small type mark and over a tint per type; core `lib/practiceArt`). practice.md.
+- **Library (H)**: the cover's open button white with the book in the accent (the ink one was heavy, 2026-11-25), sitting at the card's own padding from the corner; more room between the cards (14 across, 20 down on a phone's grid; 20 / 24 wider). The card is a 24 card like the rest (it was 12) and its title Title S (15, 16 wider). In light, a faint grey wash runs down the picture — nothing at its head, `surface-3` at its foot — so a pale cover doesn't melt into the card's white; multiplied on the web, laid on more gently on the phone (no such blend there). Not by night (the card is already darker than any cover), not in Sailor (its cover is a sticker).
+- **خريطة معرفتي / Knowledge map**: on the web, the plan and practice wizards' subject cards (the user's call, 2026-11-18; replacing the bento of tiles), each opening that subject's map in 3D (sailor-3d-island.md). The cards come from one shared component (`components/h/SubjectCard`). The phone still has the bento (web first).
+- **Inner pages**: round back and ⋯, a large title; a compact bar on scroll.
+- **Breakpoints**: phone ≤600; a centred column ≤770 above; ≥1024 the reader's side column. A tablet is a 600+ shorter side; a phone turned sideways stays a phone. Tablet: two-up tiles, sheets as centred cards (≤560, 82% tall). The companion's sheet is at most 560 wide (`COMPANION_SHEET_MAX`; Material's 640 felt too wide).
+- **Reader with the companion**: a side column (≈420, trailing side, 12 from the edges, radius 24) when the page fits beside it (core `lib/companionSide`), else the bottom panel; switches live. In the column the board and captions take its width, the board down by the bar. English mirrors Arabic (logical start/end only).
 
 ### The companion
-- It's an **AI companion**, never a teacher or tutor, in anything user-facing. Its name and nature are still to be decided; the stand-in is «رفيقك» / "your companion".
-- **Icon**: the live `AiCharacter` only, never a static copy. Sizes: 40 in the bar, 44–48 inline, 52–60 in a banner, 64 collapsed. **At most one per screen.**
-- **Starts collapsed** (the icon in the bottom corner). On home's first load it sits in the banner and **docks to the corner** as the banner scrolls away: the same icon flies there (≈320ms), once the banner is mostly out of view, and returns once it's mostly back (no jitter at the edge). Its status carries on in flight. With reduced motion it fades instead of flying. Pages without a banner start in the corner.
-- It speaks outside its panel only through **CompanionHint**: a real suggestion that opens the companion with that context; no fake states.
-- The status-change rules (`theme.md`) and its gestures (thinking lean, "got it" hop, welcome) are unchanged.
+- An **AI companion**, never a teacher or tutor; stand-in name «رفيقك».
+- **Icon**: the live `AiCharacter` only (the phone draws the web's in a web view). Its tile white in dark mode (the default). At most one per screen; home's banner icon and the deck's may both show.
+- **The deck** (2026-11-14): collapsed, the companion sits on a solid pill at the bottom centre with notes and search either side; the panel opens round it and it becomes the panel's bottom row (tutor-panel.md). It replaced the corner icon (a web Design lab option still).
+- **Panel** (tutor-panel.md): its Design-lab trials decided and removed (solid, a bottom sheet, one column at every width: board then captions; white companion bubbles; no page dim; the violet accent). "Playback over the board" stays a trial.
+- **Account**: one account sheet on both apps (the active profile, switching and adding profiles, appearance, language, edit profile, password, sign out); the language choice moved there from home's bar (profiles.md).
 
 ### Overlays and the companion panel
-- **Layers**, bottom to top: page → content overlays (knowledge item, image viewer with previous/next, quiz, the new-plan sheet) → **the companion panel** → blocking dialogs only (confirm, payment, session expired) → toasts. The panel is always usable, even with an overlay open.
-- **Which sheets are over it, which under** (decided 2026-10-30): a sheet is **under the panel** when it's about what's being learned and the companion can help with it (a knowledge item with Explain, a plan, the new-plan and practice start sheets, the quiz, the image viewer): the companion stays within reach above it. A sheet is **over the panel** when it's about the app or the account, not the learning (the account, the energy balance, profile and password pages), or a picker that needs the whole bottom of the screen (the book's index): the panel steps aside while it's open (the phone's `STEPS_ASIDE`, CompanionPanel.tsx) and is back when it closes. Blocking dialogs are always over everything. A new sheet picks one of the two by this rule.
-- **Phone**: an overlay ends at the top of the panel's bar; the page behind it is dimmed, the bar isn't. Opening the panel's chat while an overlay is open **folds the overlay into a pill** above the panel ("جمع الكسور ×"); tapping it unfolds it, × closes it. **Side column**: no fold (both fit), and overlays cover the page area only.
-- **One overlay at a time** (a new one replaces it). **Back**: closes the chat (the overlay unfolds), then the overlay, then the panel's area.
-- **Context**: while an overlay is open (or folded) the companion's input shows a removable chip ("حول: الصورة 2"), so "explain this" means what's open.
-- **Knowledge item**: content, Explain (answers in the panel; the item stays), Open page. **Image viewer**: swipe or ‹ ›, "2 / 5", close; the image shown is the one discussed. **Quiz**: one question per card, big answer buttons, progress dots; the companion can hint but doesn't give the answer; a wrong answer gets a calm shake and tint.
+- **Kinds, by name key**: overlays.md (`menu`, `list-popover`, `action-menu`, `part-menu`, `sheet`, `over-sheet`, `docked-sheet`, `small-sheet`, `sheet-screen`, `dialog`).
+- **Layers**: page → content overlays → the companion panel → blocking dialogs → toasts.
+- **Under the panel**: sheets about what's learned (an item, a plan, the wizards, the quiz, the image viewer): the companion stays within reach above them. **Over it**: the account, energy, profile, password, and pickers needing the whole bottom (the phone's `STEPS_ASIDE`). A new sheet picks one by this rule.
+- **Planned, not built**: opening the chat over an overlay folds it into a pill above the panel («جمع الكسور ×»); one overlay at a time; Back closes the chat, then the overlay, then the area; a context chip in the field («حول: الصورة 2»). The context is sent today without a chip (core `lib/viewContext`).
+- **Docked sheet** (the reader's knowledge, or a conversation's images: one at a time, opening one closes the other, 2026-11-16): non-modal, no scrim, on the panel's top edge, as wide as it, ≤40% of the screen; its × at the end of its title row, the normal sheet's round (2026-11-14; it floated above its corner). With the panel open it stays plain, as collapsed (2026-11-26, the user's call: its accent tint, and the white cards and tiles on it, removed; the panel's rounded top and lift set the two apart); Sailor's too. Beside the page, it's the side column's upper half. **Both open, the page dimmed** (2026-11-26, the user's call: asking the companion about the sheet, two layers over the page made it a distraction): the docked sheet with the panel open in front of it dims the page behind (the scrim, under both, coming and going with the panel; a tap on it does nothing — it keeps the dimmed page from being used; 2026-11-28, the user's call: it put the panel away). The sheet alone stays undimmed and the page usable, as before.
+- **Swipe to close** (2026-11-13, both apps; core `lib/swipeToClose.ts`): a sheet from the bottom, the docked sheet too, follows a drag down from its grabber strip; let go past a quarter of its height, or flicked, it closes, else it settles back. The phone's small sheets (`components/ui/bottom-sheet.tsx`: menus, rename, the + sheet) take the drag anywhere on them; its native sheets swipe by themselves. A centred card (wide screens) doesn't swipe.
 
 ### Motion
-- **Source**: use the UI system's standard motion (today Material 3's tokens and shadcn/Radix enter and exit patterns; `vaul`'s sheet motion) wherever it doesn't conflict with the current animation logic (Waiting and status; the panel's layout sequence and instant tab switches, `tutor-panel.md`). Keep custom animations only for specific cases (the AI icon, the knowledge bulb and ring, chat messages rising, the panel sequence), adapting a standard one when it's similar.
-- **Today's values**: enter `cubic-bezier(0.2, 0, 0, 1)`; exits shorter; 100ms press, ~160–240ms small things, 320ms sheets, pages and the panel opening, 600ms rings and count-ups, 14s ambient loops (the icon's colour turn, the aurora drift).
-- **Patterns**: a press is a 0.97 scale; sheets rise from the bottom; inner pages slide in from the reading side (from the left in Arabic) and back out; home tiles fade up one after another (30ms apart) on the session's first view only; rings and big numbers fill and count up once when first visible, and later only when the value changes.
-- **Reduced motion**: short fades only (no slides, scales, count-ups or aurora drift); rings show their value; the icon keeps only its lean.
+- Use the UI kit's standard motion (Material 3, Radix, sheets') unless it conflicts with the app's own logic; custom animation only for specific cases (the AI icon, the knowledge gem, chat messages rising, the panel). Enter `cubic-bezier(0.2, 0, 0, 1)`, exits shorter; 100ms press, 160–240ms small things, 320ms sheets and the panel, 600ms rings and count-ups, 14s ambient loops. Prefer transforms over height.
+- Sheets rise from the bottom; inner pages slide in from the reading side; home tiles fade up once per session (30ms apart); numbers count up when first seen, later only when they change.
+- **Reduced motion**: short fades only; rings show their value; the icon keeps only its lean.
 
 ### Waiting and status
-One principle (CLAUDE.md): don't show a wait or a state straight away, keep it up long enough to read, one thing out before the next comes in. The values differ by purpose:
+Don't show a wait or a state straight away, keep it up long enough to read, one thing out before the next in (CLAUDE.md).
 
-| What | Wait before showing | Shown at least | Out | Source |
-|---|---|---|---|---|
-| Loading placeholder or spinner | 150ms (300ms for the Files list and the knowledge ring's analysis spin) | 300ms (600ms until 2026-10-26) | 180ms fade | `useLoadingPlaceholder` |
-| The AI icon's states | until it settles | one animation cycle | old face out, then new in | `theme.md`, "Status changes" |
-| The icon's badge | 350ms | 900ms | 130ms swap | `theme.md`, badge |
+| What | Wait | At least | Source |
+|---|---|---|---|
+| Loading placeholder or spinner | 150ms (300ms some) | 300ms | `useLoadingPlaceholder` |
+| The AI icon's states | until it settles | one cycle | `theme.md` |
+| The icon's badge | 350ms | 900ms | `theme.md` |
 
-- **Arrival**: after a fast load (no placeholder), content arrives with its entrance (tiles fading up, count-ups, rings). After a placeholder, the content fades in once, without its entrance. Count-ups and rings start when the content is visible, not when the screen mounts.
+After a placeholder, content fades in once, without its own entrance.
 
 ### Gamification and celebrations
-- Reward learning, not tapping: daily streak, plans, item levels (existing); to add: milestones (first plan done, 7-day streak, 100 items, a topic mastered), a weekly recap from the companion, a streak freeze (once a week), personal bests. No leaderboards by default (stress, minors' privacy). Needs backend support (none yet).
-- **Three sizes**: small (an item learned: its ring ticks, a soft vibration on phones); medium (a plan done, a topic mastered: the ring closes, the check draws, the companion hops, one line from it); large (a milestone: one full-screen moment with a badge card and the companion's welcome, optional share). **No confetti.**
-- Never during reading or a playing answer (they wait for a pause); one at a time; sound off by default; reduced motion gets fades.
+- Reward learning, not tapping. To add: milestones (first plan done, 100 items, a topic mastered), a weekly recap from the companion, personal bests. No leaderboards by default (stress, minors' privacy). Needs backend support.
+- **Three sizes**: small (an item learned: its gem fills, a soft vibration on phones), medium (a plan done, a topic mastered: the ring closes, the companion hops, one line from it), large (a milestone: one full-screen moment, optional share). No confetti; never during reading or a playing answer; one at a time; sound off by default.
 
 ### Subscription and limits (early assumptions)
-- **Wording**: the subscription (اشتراكي, "My subscription") with tiers **الأساسي** (Basic) and **Pro**; «ترقية إلى Pro» (Upgrade to Pro); «جرّب Pro مجاناً لمدة 3 أيام» (Try Pro free for 3 days). Never "plans" (those are learning plans), never «الباقة».
-- **Decided (2026-10-30)**: the energy word is **الطاقة**, its balance **رصيد الطاقة** (Energy balance), shown as a number (this week's percent left, `getUserBalance`); one balance shared by the account and its profiles.
-- **Assumed**: Basic has a low daily energy cap and no voice; Pro has a high cap and voice; a 3-day Pro trial. Energy is spent by the companion and by page analysis. Payment through Apple and Google first. The **main account** pays (profiles).
-- **Rules**: reading the book is always free; never cut off mid-answer (the current answer finishes); at the limit the companion says so in its own bubble, with when it resets and Upgrade; on Basic, voice buttons stay visible with a small Pro mark that explains it and offers the trial. Only the main account sees Upgrade and the paywall; an additional profile at the limit is told to ask the main account's holder. The Pro mark is ink, never the AI gradient. No usage meter until the metrics are defined.
-- Backend needed (none yet): plan, usage, a quota error code, purchase checks.
+- «اشتراكي» with **الأساسي** / **Pro**; «ترقية إلى Pro»; «جرّب Pro مجاناً لمدة 3 أيام». Never "plans", never «الباقة». Energy: **الطاقة**, «رصيد الطاقة» (this week's percent, `getUserBalance`), one balance for the account and its profiles.
+- **Assumed**: Basic a low daily cap and no voice; Pro a high cap and voice; energy spent by the companion and by page analysis; Apple and Google payments first; the main account pays.
+- **Rules**: reading is always free; never cut off mid-answer; at the limit the companion says so in its bubble, with when it resets and Upgrade; on Basic, voice buttons show a small Pro mark (ink, never the AI gradient) that explains and offers the trial; only the main account sees Upgrade (an extra profile is told to ask). No usage meter until the metrics are defined. Backend needed: plan, usage, a quota error, purchase checks.
 
 ### Wording
-- **Plans**, not targets: «خططي», «خطة جديدة», «أنشئ الخطة»; «خطة مذاكرة» once in the new-plan sheet's subtitle or onboarding. «تحدٍّ» (challenge) is kept for gamification. Code and API names keep `target` until that UI is touched.
-- **مكتبتي** (my library) for the books section. **رفيقك** for the companion (stand-in).
+- **The learner's gender** (2026-11-15, the user's call): in Arabic, home's words speak to a girl in the feminine and to a boy, or when no gender is set, in the masculine (the active profile's `user.gender`; core `lib/gender`, `useHomeWords` / `usePlanWords` / `usePracticeWords`). Both looks; the rest of the app's words to follow.
+- **Plans**, not targets (code keeps `target`): «خططي», «خطة جديدة», «أنشئ الخطة»; «خطة مذاكرة» once (onboarding or a subtitle). «تحدٍّ» is kept for gamification. «مكتبتي», «رفيقك». A knowledge item «معلومة» / "learned"; never "gem".
 
-### React Native
-- The phone app will be React Native. Plan for it: one token source (`packages/tokens/tokens.json`) generating the web theme and the mobile one (Uniwind, Tailwind v4); React Native Reusables (shadcn's port, same names and props); Reanimated for motion with the same tokens; `@gorhom/bottom-sheet`; lucide-react-native; the AI icon via Skia. Shared code: `api/`, `domain.d.ts`, stores, `lib`. Only logical start/end styles; no web-only effects in shared components.
-
-### Rollout
-- Directly, page by page, each finished before the next: tokens and dark mode → shared components → home → learning and subject pages → plan and item sheets → companion panel → reader header, profile, sign-in.
-
-### Open (placeholders until decided)
-- The companion's name and nature; the exact side-column breakpoint; the backend for milestones, plans and quotas.
+### Open
+- The companion's name; the backend for milestones and quotas.
 
 ## User Story: Open the app
-The student opens the app: home's tiles fade up one after another, this week's number counts up, the plan rings fill. The companion sits in its banner with a suggestion ("3 items get you back on track in science"). Scrolling down, the banner's icon goes under the header and the companion rises into the bottom corner (a hand-over: one icon at a time, never two, no flight across the screen); a slim header with خططي, مكتبتي and the avatar slides in. Scrolling back up reverses both.
+Home's tiles fade up, numbers count up. Scrolling, the greeting fades as the cards reach it.
 
 ## User Story: Ask about what's open
-In the reader on a phone, the student opens a knowledge item, then taps the companion: the item folds into a pill above the panel and the input shows "حول: جمع الكسور". They ask, read the answer, tap the pill: the item unfolds. On a wide screen the companion is a side column and nothing folds.
+In the reader, the learner opens an item or a quiz question and asks the companion: what's open is sent with the question, the answer shows in the panel and the item stays.
 
 ## User Story: Finish a plan
-The student learns the last item of a plan: when the answer ends, the plan's ring closes, its check draws itself, the companion hops and says one line. Nothing interrupts while the answer is playing.
+The learner learns a plan's last item: when the answer ends, its progress completes, the companion hops and says one line. Nothing interrupts a playing answer.
 
 ## User Story: Reach the daily limit
-On Basic, the student's energy runs out mid-session: the current answer finishes; the companion then says the energy is used up for today, when it comes back, and offers Upgrade (or, on an additional profile, to ask the main account). Reading the book carries on.
+On Basic, energy runs out mid-session: the answer finishes, then the companion says it's used up, when it returns, and offers Upgrade (an extra profile: ask the main account). Reading carries on.

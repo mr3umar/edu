@@ -137,6 +137,10 @@ export const createTasksContext = () => {
                                 await SERVICES.executeGenerateQuiz({ taskUid: task.uid }, scope)
                                 break;
 
+                        case "analyze-book-text":
+                                await SERVICES.executeAnalyzeBookText({ taskUid: task.uid }, scope)
+                                break;
+
                         default:
                                 throw new Error('UNSUPPORTED_TASK_TYPE')
                 }

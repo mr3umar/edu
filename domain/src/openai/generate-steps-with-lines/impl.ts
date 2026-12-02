@@ -20,6 +20,8 @@ import { Def, serviceName } from './def.js';
 import { toFile } from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import { OpenaiUploadFile } from '../upload-file/index.js';
+import { SLIDES_PROMPT } from '../../prompts/slides.js';
+import { OPENAI_CONVS } from '../simple-answer/impl.js';
 
 
 interface PendingToolCall {
@@ -30,10 +32,10 @@ interface PendingToolCall {
 
 
 // TODO: should be on redis:
-const convs: {[key: string]: {
-    last: string;
-    lastResponseId: string;
-}} = {}
+// const OPENAI_CONVS: {[key: string]: {
+//     last: string;
+//     lastResponseId: string;
+// }} = {}
 
 export const createService = (
     context: {
@@ -61,16 +63,16 @@ export const createService = (
 
     let messages = (await depends.compactForTextSteps({ conversationUid: taskGroup?.conversationUid! }, scope)).data.messages
 
-    if(convs[taskGroup!.conversationUid!]) {
+    if(OPENAI_CONVS[taskGroup!.conversationUid!]) {
 
         messages = messages.filter(m => 
-            m.addedAt > convs[taskGroup!.conversationUid!].last &&
+            m.addedAt > OPENAI_CONVS[taskGroup!.conversationUid!].last &&
             (
                 m.type != "assistant" //|| m.stepsCount! > 1
             )
         )
 
-        // console.log(`Messages after shortlisted: `, messages, convs[taskGroup!.conversationUid!])
+        console.log(`[generate steps] Messages after shortlisted: `, messages, OPENAI_CONVS[taskGroup!.conversationUid!])
     }
 
     const openai = await context.getOpenaiSession(scope)
@@ -103,6 +105,10 @@ export const createService = (
 
     for (const message of messages) {
 
+        if(message.type == "user-audio") {
+            continue;
+        }
+
         if (message.type === "page-image" || message.type === "user-upload-image") {
             const caption = message.type === "page-image"
                 ? "The following image is the textbook page the user is looking at."
@@ -124,13 +130,18 @@ export const createService = (
             case "user-text": role = "user"; break;
             case "assistant": role = "assistant"; break;
             case "user-info": role = "developer"; break;
+            case "knowledge-topic": role = "developer"; break;
+            case "knowledge-item": role = "developer"; break;
+            case "quiz-question": role = "developer"; break;
+            case "flashcard": role = "developer"; break;
         }
 
         inputItems.push({ role, content: message.content! })
     }
 
     const userMsgs = messages.filter(m => m.type == "user-text")
-    const generateTitle = userMsgs.length == 1 || userMsgs.length == 5
+    // const generateTitle = userMsgs.length == 1 || userMsgs.length == 5
+    const generateTitle = false // now it managed by simple answer service
     const includesAssessment = messages.find(m => m.type == "page-knowledge" && m.bookUid == input.bookUid && m.pageIndex == input.pageIndex) !== undefined
 
     let instructions = TEACHING_PLAN
@@ -143,7 +154,27 @@ export const createService = (
     }
     if (includesAssessment) {
         instructions += '\n\n' + TEACH_PLAN_KNOWLEDGE
+
+        inputItems.push({
+            role: 'developer',
+            content: `Assess and evaluate user on knowledge items and add assessments record when applicable, check Adaptive Teaching and Assessment Rules.`
+        })
     }
+
+    const lastUserMsgLang = params.lang ?? messages.findLast(m => m.userTextLang)?.userTextLang
+
+    if(lastUserMsgLang == "ar") { 
+        inputItems.push({
+            role: 'developer',
+            content: `- Apply Tashkeel to the textToSay field of each line object only. Use the Tashkeel defined in the textbook page, if available. Otherwise, apply appropriate Arabic diacritics.
+- Preserve the intended meaning of each word according to its context.
+- Use correct Arabic grammatical and lexical diacritics.
+- For educational and mathematical content, use the established terminology and its correct vocalization.
+- Do not guess diacritics based only on the written word; consider the surrounding sentence and subject. 
+            `
+        })
+    }
+
 
     if (params.continuationPlan) {
         // inputItems.push({
@@ -157,7 +188,7 @@ export const createService = (
         console.log(`You said "${params.continuationPlan.textToSay}", that was your last message and it is already been delivered to the user. Do not repeat, paraphrase, summarize, or acknowledge it again. Continue and start directly with the next details or actions, as if continuing your own previous response.`)
     }
 
-    const dir = params.lang == 'ar' ? 'rtl' : undefined
+    const dir = lastUserMsgLang == 'ar' ? 'rtl' : undefined
     if(params.continuationPlan?.visualType == "math.longDivision") {
         inputItems.push({
             role: 'developer',
@@ -166,10 +197,13 @@ export const createService = (
     }
     else {
 
-        inputItems.push({
-            role: 'developer',
-            content: BOARD_INSTRUCTIONS(dir)
-        })
+        instructions += '\n\n' + SLIDES_PROMPT(dir)
+
+        // const content = BOARD_INSTRUCTIONS(dir)
+        // inputItems.push({
+        //     role: 'developer',
+        //     content
+        // })
     }
 
     if(params.continuationPlan?.strategy) {
@@ -181,6 +215,7 @@ export const createService = (
 
         console.log(`strategy prompt:`, TEACHING_STRATEGIES[params.continuationPlan?.strategy])
     }
+
 
     // const pageViewed = messages.find(m => m.type == "page-image") !== undefined
     // 🔧 Executes a fully-assembled tool call via depends.callTool and
@@ -236,7 +271,12 @@ export const createService = (
         const chunk: TextStepOutputChunk = {
             stepIndex: index,
             stepId: `${taskGroup!.uid}-s-${index}`,
-            lines: step.lines,
+            lines: step.lines.map(l => ({
+                ...l,
+                ...(l.effects ? {
+                    effects: l.effects
+                } : {})
+            })),
             boardContent: step.boardContent,
         }
         await depends.onTextStepChunk({
@@ -250,7 +290,7 @@ export const createService = (
 
     try {
         const model = "gpt-5.6-luna"
-        const priority = true
+        const priority = false
 
         const responseStream = await openai.responses.create({
             model,
@@ -260,12 +300,13 @@ export const createService = (
             text: {
                 format: input.mode === 'options'
                     ? zodTextFormat(DocumentOptionsSchema, 'options_payload')
-                    : zodTextFormat(DocumentTeachingWithLinesSchema(generateTitle, includesAssessment, dir, params.continuationPlan?.visualType ?? 'general'), 'teaching_payload'),
+                    : zodTextFormat(DocumentTeachingWithLinesSchema(generateTitle, includesAssessment, dir, params.continuationPlan?.visualType ?? 'general', lastUserMsgLang), 'teaching_payload'),
             },
             service_tier: priority ? 'priority' : 'default',
-            previous_response_id: convs[taskGroup!.conversationUid!]?.lastResponseId,
+            previous_response_id: OPENAI_CONVS[taskGroup!.conversationUid!]?.lastResponseId,
         }, {
-            signal: activeAbortController.signal
+            signal: activeAbortController.signal,
+            timeout: 1000 * 10,
         });
 
         let fullAssistantResponse = "";
@@ -283,11 +324,6 @@ export const createService = (
 
             switch (event.type) {
                 case "response.created":
-
-                    convs[taskGroup!.conversationUid!] = {
-                        lastResponseId: event.response.id,
-                        last: new Date().toISOString()
-                    }
                     break;
                 case "response.output_text.delta": {
                     fullAssistantResponse += event.delta;
@@ -320,11 +356,15 @@ export const createService = (
                 }
 
                 case "response.completed":
+                    usage = event.response.usage;
+                    OPENAI_CONVS[taskGroup!.conversationUid!] = {
+                        lastResponseId: event.response.id,
+                        last: new Date().toISOString()
+                    }
+                    break;
                 case "response.incomplete": {
                     usage = event.response.usage;
-                    if (event.type === "response.incomplete") {
-                        console.warn(`⚠️ Response incomplete:`, event.response.incomplete_details);
-                    }
+                    console.warn(`⚠️ Response incomplete:`, event.response.incomplete_details);
                     break;
                 }
 
@@ -455,7 +495,15 @@ export const createService = (
                         normalizeBoardLineIds(step.boardContent!.content!.richHtmlWithSVGAndMathML, step.lines, aiLineIds)
                     delete step.boardContent?.content?.richHtmlWithSVGAndMathML
                 }
-                return step
+                return {
+                    ...step,
+                    lines: step.lines.map(l => ({
+                        ...l,
+                        ...(l.effects ? {
+                            effects: l.effects
+                        } : {})
+                    })),
+                }
             }),
             runOptions: {
                 generateTitle,

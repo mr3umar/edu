@@ -1,0 +1,74 @@
+{
+ "page": "01a17252-p106",
+ "status": "draft: written from the page image, to be checked by a person",
+ "page_fields": {
+  "page_type": "summary",
+  "printed_page": "١٠٧",
+  "running_footer": "الفصل الرابع"
+ },
+ "items": [
+  {
+   "id": "s1",
+   "type": "title",
+   "number": null,
+   "text": "مفردات الفكرة العامة",
+   "parent": null
+  },
+  {
+   "id": "d1",
+   "type": "text",
+   "number": null,
+   "text": "الهضم: عملية تفكيك الغذاء وتجزئته إلى قطع وأجزاء صغيرة تستعملها الخلية.",
+   "parent": "s1"
+  },
+  {
+   "id": "d2",
+   "type": "text",
+   "number": null,
+   "text": "التنفس: عملية إطلاق الطاقة المختزنة في جزيئات الغذاء، وتحدث في الخلية في وجود الأكسجين.",
+   "parent": "s1"
+  },
+  {
+   "id": "d3",
+   "type": "text",
+   "number": null,
+   "text": "الدوران: حركة مواد مهمة مثل الأكسجين والجلوكوز والفضلات داخل الجسم وخلاله.",
+   "parent": "s1"
+  },
+  {
+   "id": "d4",
+   "type": "text",
+   "number": null,
+   "text": "الجهاز الهيكلي: جهاز يتكون من مجموعة العظام والأوتار والأربطة التي تحمي الجسم وتعطيه شكله الخارجي.",
+   "parent": "s1"
+  },
+  {
+   "id": "d5",
+   "type": "text",
+   "number": null,
+   "text": "الجهاز العصبي: الجهاز الذي يشتمل في الفقاريات على الدماغ والحبل الشوكي والأعصاب وأعضاء الحس.",
+   "parent": "s1"
+  },
+  {
+   "id": "d6",
+   "type": "text",
+   "number": null,
+   "text": "الهرمون: مادة كيميائية تفرزها الغدد الصماء في الدم، وتعمل على تغيير أنشطة الجسم.",
+   "parent": "s1"
+  },
+  {
+   "id": "ft1",
+   "type": "footer",
+   "number": null,
+   "text": "الفصل الرابع",
+   "parent": null
+  },
+  {
+   "id": "ft2",
+   "type": "footer",
+   "number": null,
+   "text": "١٠٧",
+   "parent": null
+  }
+ ]
+}

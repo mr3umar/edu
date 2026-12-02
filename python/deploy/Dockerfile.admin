@@ -1,0 +1,6 @@
+# Admin panel (admin/server.py): Docker's own CLI image (docker + compose)
+# plus Python, standard library only. The code is mounted, not copied.
+FROM docker:27-cli
+RUN apk add --no-cache python3
+EXPOSE 8004
+CMD ["python3", "admin/server.py"]

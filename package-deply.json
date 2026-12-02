@@ -1,0 +1,23 @@
+{
+  "name": "edu-ai",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "domain",
+    "server"
+  ],
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.9.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "@dija/gormic-cloud-public": "^1.0.28",
+    "@dija/gormic-iam-public": "^1.0.24",
+    "@dija/gormic-service-kit-domain": "^1.0.75",
+    "express": "^5.2.1",
+    "taj-data-server": "file:///usr/src/taj-data-server",
+    "taj-data-services": "file:///usr/src/taj-data-services"
+  }
+}

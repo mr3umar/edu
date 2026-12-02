@@ -1,3 +1,4 @@
+import { getViewContext } from '../lib/viewContext'
 import { _socket } from '../socket';
 import type { AiAgentStatus, BoardData, BoardLines, Message, StepId } from '../types/book';
 import { markVadEvent } from '../lib/vadDiagnostics';
@@ -86,6 +87,11 @@ let _answerPage: { bookUid: string; pageIndex: number | undefined } | undefined
 onThinkingStarted(() => {
         _answerPage = _currentBookUid ? { bookUid: _currentBookUid, pageIndex: _currentPageIndex } : undefined
 })
+// The live answer's page (above), for its steps as they stream in (a step
+// picked from the chat offers to go to its page, as a saved one's).
+export function getAnswerPage() {
+        return _answerPage
+}
 function onAnswerPage() {
         return !_answerPage || (_answerPage.bookUid === _currentBookUid && _answerPage.pageIndex === _currentPageIndex)
 }
@@ -115,14 +121,21 @@ export async function changeTutorialStep(tutorialId: string, stepNumber: number)
         console.log(`[delegate] changing tutorial to step ${stepNumber}`)
         _delegate?.changeTutrialStep(tutorialId, stepNumber)
 }
+// A text-only line, reached in the answer: its text in the companion's bubble, as options are.
+export function showText(text: string, lang?: 'ar' | 'en') {
+        _tutorDelegate?.showText(text, lang)
+}
+
 export async function showOptions(options: {content: string}[]) {
         console.log(`[delegate] showOptions ${JSON.stringify(options)}`)
         _tutorDelegate?.showOptions(options)
 }
 // The closed caption for the stream being heard (undefined clears it).
 // `lang`: the language it's in (for its direction).
-export function showCaption(text: string | undefined, lang?: 'ar' | 'en') {
-        _tutorDelegate?.showCaption(text, lang)
+// With the step and the line it is (their ids the same live and saved: the chat finds the step and the line playing
+// by them; the saved line's text is what's said, not always the caption's).
+export function showCaption(text: string | undefined, lang?: 'ar' | 'en', stepId?: string, lineId?: string) {
+        _tutorDelegate?.showCaption(text, lang, stepId, lineId)
 }
 export async function setAiAgentStatus(status: AiAgentStatus) {
         markVadEvent(`AI status: ${status}`)
@@ -165,14 +178,14 @@ export function showBoardLine(stepId: StepId | undefined, lines: BoardLines) {
         _onBoardLineChanged?.(stepId, lines)
 }
 
-// Whether the step being heard has no board of its own, the last one (an
-// earlier step's) still up: the panel dims it.
-let _onBoardStale: ((stale: boolean) => void) | undefined
-export function onBoardStale(handler: ((stale: boolean) => void) | undefined) {
-        _onBoardStale = handler
+// The board taken away: an answer asked without the board (no step on its
+// question) starts on an empty board until a step of its own writes one.
+let _onBoardCleared: (() => void) | undefined
+export function onBoardCleared(handler: (() => void) | undefined) {
+        _onBoardCleared = handler
 }
-export function showBoardStale(stale: boolean) {
-        _onBoardStale?.(stale)
+export function clearBoard() {
+        _onBoardCleared?.()
 }
 
 // Kept in sync by BookProvider (see api/book/provider.tsx) whenever the
@@ -253,6 +266,7 @@ export async function sendText(text: string) {
                 currentBookUid: _currentBookUid,
                 currentPageIndex: _currentPageIndex,
                 language: getCurrentLanguage(),
+                ...getViewContext(),
                 data: JSON.stringify({
                         text,
                 })
@@ -264,6 +278,30 @@ export async function sendText(text: string) {
         })
         
 }
+// A tap on a button on the board ('board-element-clicked'): a new request,
+// as typed text is, about the step whose board it's on (`stepId`, not the
+// step playing) and the button (`boardElementId`; `text`, what it says).
+export async function sendBoardElementClick({ boardElementId, stepId, text }: { boardElementId: string; stepId: StepId | undefined; text?: string }) {
+        _socket.send({
+                event: 'board-element-clicked',
+                boardElementId,
+                ...(stepId !== undefined ? { stepId: String(stepId) } : {}),
+                currentBookUid: _currentBookUid,
+                currentPageIndex: _currentPageIndex,
+                language: getCurrentLanguage(),
+                ...getViewContext(),
+                data: JSON.stringify({
+                        boardElementId,
+                        ...(text ? { text } : {}),
+                })
+        });
+
+        _tutorDelegate?.addMessage({
+                type: "user",
+                data: {}
+        })
+}
+
 // Tells the backend the user cancelled the answer in progress.
 export async function cancelAnswer() {
         _socket.send({
@@ -271,6 +309,7 @@ export async function cancelAnswer() {
                 currentBookUid: _currentBookUid,
                 currentPageIndex: _currentPageIndex,
                 language: getCurrentLanguage(),
+                ...getViewContext(),
         });
 }
 
@@ -281,6 +320,7 @@ export async function pauseAnswer() {
                 currentBookUid: _currentBookUid,
                 currentPageIndex: _currentPageIndex,
                 language: getCurrentLanguage(),
+                ...getViewContext(),
         });
 }
 
@@ -290,6 +330,7 @@ export async function resumeAnswer() {
                 currentBookUid: _currentBookUid,
                 currentPageIndex: _currentPageIndex,
                 language: getCurrentLanguage(),
+                ...getViewContext(),
         });
 }
 
@@ -304,6 +345,7 @@ export async function clarifyPart(partId: string, action: PartAction = 'clarify-
                 currentBookUid: _currentBookUid,
                 currentPageIndex: _currentPageIndex,
                 language: getCurrentLanguage(),
+                ...getViewContext(),
                 data: JSON.stringify({
                         action,
                         partId,
@@ -322,13 +364,18 @@ export async function clarifyPart(partId: string, action: PartAction = 'clarify-
 import type { KnowledgeExplain } from './knowledgeItem'
 export type { KnowledgeExplain }
 
+// An item: 'explain-knowledge-item' with its knowledgeItemUid; a topic:
+// 'explain-knowledge-topic' with its knowledgeTopicUid.
 export async function explainKnowledge(item: KnowledgeExplain) {
-        const data = { action: 'explain-knowledge-item', knowledgeItemUid: item.knowledgeItemUid }
+        const data = 'knowledgeItemUid' in item
+                ? { action: 'explain-knowledge-item', knowledgeItemUid: item.knowledgeItemUid }
+                : { action: 'explain-knowledge-topic', knowledgeTopicUid: item.knowledgeTopicUid }
         _socket.send({
                 event: 'json',
                 currentBookUid: _currentBookUid,
                 currentPageIndex: _currentPageIndex,
                 language: getCurrentLanguage(),
+                ...getViewContext(),
                 data: JSON.stringify(data)
         });
 
@@ -378,6 +425,7 @@ export function stopAiTask(task: AiTask) {
                 currentBookUid: _currentBookUid,
                 currentPageIndex: _currentPageIndex,
                 language: getCurrentLanguage(),
+                ...getViewContext(),
         })
         handleAiTask({ ...task, status: 'stopped' })
 }
@@ -389,7 +437,8 @@ export async function setBooksDelegate(delegate: BooksDelegate | undefined) {
 // Set by TutorProvider (see api/tutor/provider.tsx), which lives for the whole app.
 export type TutorDelegate = {
         showOptions: (options: {content: string}[]) => void
-        showCaption: (text: string | undefined, lang?: 'ar' | 'en') => void
+        showText: (text: string, lang?: 'ar' | 'en') => void
+        showCaption: (text: string | undefined, lang?: 'ar' | 'en', stepId?: string, lineId?: string) => void
         setAiAgentStatus: (status: AiAgentStatus) => void,
         addMessage: (msg: Message<any>) => void,
         onAiTask: (task: AiTask) => void,

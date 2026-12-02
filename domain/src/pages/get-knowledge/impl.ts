@@ -21,7 +21,7 @@ export const createService = (
         
         const knowldge = (await depends.getKnowledge({uid: bookUid}, scope)).data.item
 
-        const knowledgeItems = knowldge.items.filter(t => t.pageIndexes?.includes(pageIndex))
+        const knowledgeItems = knowldge.items.filter(t => t.pageReferences?.find(r => r.pageIndex == pageIndex))
         // const concepts = knowldge.concepts.filter(c => c.pageIndexes?.includes(pageIndex))
 
 

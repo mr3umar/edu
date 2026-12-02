@@ -1,8 +1,9 @@
-import { Text } from 'react-native';
+import { Text } from '../ui/text';
 import { looksLikeHtml, needsHtmlView } from '@edu-ai/core/lib/richText';
 import { textDirection } from '@edu-ai/core/lib/textDirection';
 import { HtmlView } from '../HtmlView';
 import { plainText } from '../../lib/itemLine';
+import { textDirStyle } from '../../lib/textDir';
 
 // A card's or question's text (RichText: HTML that may hold MathML): plain
 // text as a Text in its own direction; HTML drawn as the web draws it
@@ -29,7 +30,7 @@ export function Rich({
   const font = weight === 'semibold' ? 'font-body-semibold' : weight === 'medium' ? 'font-body-medium' : 'font-body';
   const plain = looksLikeHtml(text) ? plainText(text) : text;
   const asText = (
-    <Text className={font} style={{ color, fontSize: size, lineHeight, writingDirection: textDirection(plain), textAlign: align === 'center' ? 'center' : undefined }}>
+    <Text className={font} style={{ color, fontSize: size, lineHeight, ...textDirStyle(textDirection(plain)), textAlign: align === 'center' ? 'center' : undefined }}>
       {plain}
     </Text>
   );

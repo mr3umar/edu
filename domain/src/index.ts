@@ -23,6 +23,8 @@ import * as subscriptions from './subscriptions/index.js';
 import * as openai from './openai/index.js';
 import * as grok from './grok/index.js';
 import * as gemini from './gemini/index.js';
+import * as python from './python/index.js';
+import * as reducto from './reducto/index.js';
 
 export * from './books/index.js'
 export * from './pages/index.js'
@@ -35,6 +37,7 @@ export * from './sections/index.js'
 export * from './conversations/index.js'
 export * from './messages/index.js'
 export * from './task-groups/index.js'
+export * from './tasks/index.js'
 export * from './usage-entries/index.js'
 export * from './usage-entries/index.js'
 export * from './usage-daily-summaries/index.js'
@@ -56,6 +59,8 @@ export * from './common/index.js'
 export * from './context.js'
 export * from './functions/index.js'
 export * from './entities/index.js'
+export * from './python/index.js'
+export * from './reducto/index.js'
 
 export const servicesLib = {
         ...books,
@@ -83,4 +88,6 @@ export const servicesLib = {
         ...flashcards,
         ...quizzes,
         ...subscriptions,
+        ...python,
+        ...reducto,
 }

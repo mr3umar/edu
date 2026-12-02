@@ -1,3 +1,4 @@
+import { pageSizeOf } from '@edu-ai/core/lib/pageSize';
 import type React from 'react';
 import {
   forwardRef,
@@ -9,7 +10,6 @@ import {
 } from 'react';
 
 import { useBookPage } from '../api/book-page/hook';
-import { sendText } from '../api/books';
 import { useBook } from '../api/book/hook';
 import type { PageM } from '@edu-ai/core/domain';
 import { useDocumentLang } from '../lib/useDocumentLang';
@@ -20,6 +20,12 @@ import { bookDirection } from '@edu-ai/core/lib/bookDirection';
 import LaserOverlay from './LaserOverlay';
 import PagePartMarker, { partKind, type PagePart } from './PagePartMarker';
 import PagePartBox, { PagePartTag, partVersion } from './PagePartBox';
+import PagePartsGlare from './PagePartsGlare';
+import PageGlareLayer from './PageGlareLayer';
+import PagePartLift from './PagePartLift';
+import type { PartLift } from '../lib/partLift';
+import { pagePartsLook } from '../lib/pagePartsLook';
+import { tappableParts } from '@edu-ai/core/lib/partActions';
 import type { VersionedPart } from '../api/book-page/provider';
 
 type Props = {
@@ -51,7 +57,6 @@ const ReaderPage = forwardRef<
     // least a while, then faded out before the page fades in.
     const placeholder = useLoadingPlaceholder(!loadedUrl);
     const showImage = !!loadedUrl && placeholder === 'hidden';
-    const [data, setData] = useState(null);
 
     const { book } = useBook()
     const isEnglish = useDocumentLang() === 'en'
@@ -59,6 +64,14 @@ const ReaderPage = forwardRef<
     const pageOverlay = usePageOverlay()
     const partsShown = pageOverlay === 'parts'
     const markersHidden = usePartMarkersHidden()
+    // How the parts show (on trial): sparkle markers, or tapped themselves
+    // with a glare over them.
+    const partsLook = pagePartsLook.use() ?? 'glare'
+    // The part lifted off the page in that look (its menu open, or answered about).
+    const [partLift, setPartLift] = useState<PartLift>()
+    // The parts' glare running in that look (0: none; see PagePartsGlare).
+    const [glare, setGlare] = useState(0)
+    const glareParts = useMemo(() => tappableParts(pageAnalysis?.parts as PagePart[] | undefined), [pageAnalysis])
     // The parts' source crops in their cards; while they show, the other
     // parts' tools are off (no version, rendered image or maths fixes).
     const partsCrop = usePartsCrop()
@@ -83,7 +96,6 @@ const ReaderPage = forwardRef<
     useEffect(() => {
       if (!isActive) return; // Do nothing if this page isn't active
 
-      let isMounted = true;
 
 
       const img = imgRef.current;
@@ -95,14 +107,21 @@ const ReaderPage = forwardRef<
 
       // Cleanup function: cancels the update if the user switches pages quickly
       return () => {
-        isMounted = false;
         ro.disconnect();
       };
     }, [page.pageNumber]); // Dependencies: Hook re-runs whenever these change
 
     const imgRef = useRef<HTMLImageElement>(null);
+    // The page's size, in its own units (the overlays' viewBox): as the book
+    // gives it, else the image's own once it has loaded (some pages come
+    // without one: a viewBox of "undefined" was rejected, the overlays lost).
+    const [natural, setNatural] = useState<{ w: number; h: number }>();
+    // (Core's pageSizeOf: its own, else its image's.)
+    const size = pageSizeOf(page, natural);
+    const viewBox = size ? `0 0 ${size.w} ${size.h}` : undefined;
 
-    const [laserScale, setLaserScale] = useState({ x: 1, y: 1 });
+    // (Read by the laser zones, drawn again once they're back: see below.)
+    const [, setLaserScale] = useState({ x: 1, y: 1 });
 
 
 
@@ -139,13 +158,18 @@ const ReaderPage = forwardRef<
         <img
           ref={imgRef}
           src={showImage ? loadedUrl : blankImage(page.width, page.height)}
+          onLoad={event => {
+            const img = event.currentTarget;
+            // The real image (not the blank placeholder): its own size.
+            if (showImage && img.naturalWidth > 2 && img.naturalHeight > 2) setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+          }}
           className="page-image"
           data-loading={placeholder !== 'hidden' ? '' : undefined}
           data-leaving={placeholder === 'leaving' ? '' : undefined}
           data-shown={showImage ? '' : undefined}
           draggable={false}
           style={{
-            aspectRatio: `${page.width} / ${page.height}`,
+            aspectRatio: size ? `${size.w} / ${size.h}` : undefined,
           }}
         />
         {/* <div
@@ -176,8 +200,16 @@ const ReaderPage = forwardRef<
           ))}
         </div> */}
 
+        {/* A part lifted off the page (the "glare" look): over the image,
+            under the companion's writing and laser, which stay on top. */}
+        {partsLook === 'glare' && size && (
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox={viewBox} className='page-part-lift-layer'>
+            <PagePartLift lift={partLift} size={size} imageUrl={loadedUrl} pageUid={page.uid} warm={isActive && showImage} />
+          </svg>
+        )}
+
         <svg xmlns="http://www.w3.org/2000/svg"
-          viewBox={"0 0 " + page.width + " " + page.height}
+          viewBox={viewBox}
           className='page-writings' data-s={teacherWritings.length}>
           {/* <circle cx="25" cy="25" r="20" fill="black"></circle> */}
 
@@ -193,20 +225,24 @@ const ReaderPage = forwardRef<
         {/* The spotlight: the part being discussed, drawn as the laser's
             marks, under the laser's words (its own layer, so they don't merge
             into it). */}
-        <LaserOverlay
-          width={page.width}
-          height={page.height}
-          zones={spotlightZones}
-          rtl={book?.language == "ar"}
-          spotlight
-        />
+        {size && (
+          <LaserOverlay
+            width={size.w}
+            height={size.h}
+            zones={spotlightZones}
+            rtl={book?.language == "ar"}
+            spotlight
+          />
+        )}
 
-        <LaserOverlay
-          width={page.width}
-          height={page.height}
-          zones={laserZones}
-          rtl={book?.language == "ar"}
-        />
+        {size && (
+          <LaserOverlay
+            width={size.w}
+            height={size.h}
+            zones={laserZones}
+            rtl={book?.language == "ar"}
+          />
+        )}
 
         {/* The laser before LaserOverlay: a cyan glowing ellipse over each word.
         <svg xmlns="http://www.w3.org/2000/svg"
@@ -242,8 +278,14 @@ const ReaderPage = forwardRef<
           ))}
         </svg> */}
 
+        {/* The parts' glare (the "glare" look), in HTML so it animates
+            without redrawing the page. Under the parts' tap areas. */}
+        {partsLook === 'glare' && size && (
+          <PageGlareLayer glare={glare} parts={glareParts} size={size} rtl={book?.language == "ar"} />
+        )}
+
         <svg xmlns="http://www.w3.org/2000/svg"
-          viewBox={"0 0 " + page.width + " " + page.height}
+          viewBox={viewBox}
           className='page-parts'>
 
           {/* Toggled from the panel: every part extracted from the page
@@ -280,11 +322,26 @@ const ReaderPage = forwardRef<
               orange circle for concepts, a green one for examples.) */}
           {/* Hidden while the parts are outlined (they'd sit on the cards),
               or when hidden from the panel. */}
-          {!partsShown && !markersHidden && (pageAnalysis?.parts as PagePart[] | undefined)
+          {partsLook === 'markers' && !partsShown && !markersHidden && (pageAnalysis?.parts as PagePart[] | undefined)
             ?.filter(part => part.coordinates && partKind(part.type))
             .map(part => (
               <PagePartMarker key={part.id} part={part} rtl={book?.language == "ar"} isEnglish={isEnglish} />
             ))}
+
+          {/* The "glare" look (on trial, in place of the markers): the parts
+              themselves tapped, a light sweeping over them. */}
+          {partsLook === 'glare' && !partsShown && !markersHidden && size && (
+            <PagePartsGlare
+              parts={glareParts}
+              size={size}
+              isEnglish={isEnglish}
+              settled={isActive && showImage}
+              lift={partLift}
+              setLift={setPartLift}
+              glare={glare}
+              setGlare={setGlare}
+            />
+          )}
 
           {/* The hovered part again, last so it's over the cards: its card
               whole (past its box if its text overflows), and its type and id.
@@ -306,7 +363,7 @@ const ReaderPage = forwardRef<
           {isAnalyzing && (
             <div
               className='page-scan'
-              style={{ aspectRatio: `${page.width} / ${page.height}` }}
+              style={{ aspectRatio: size ? `${size.w} / ${size.h}` : undefined }}
               role='status'
             >
               <span className='sr-only'>{isEnglish ? 'Analyzing page…' : 'جارٍ تحليل الصفحة…'}</span>

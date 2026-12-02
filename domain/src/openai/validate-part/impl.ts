@@ -113,7 +113,7 @@
 
 
 //         const usage = response.usage
-//         const reasoningTokens = (usage?.prompt_tokens_details as any)?.reasoning_tokens ?? 0
+//         const reasoningTokens = (usage?.completion_tokens_details as any)?.reasoning_tokens ?? 0
 
 //         const tokensCount = {
 //             input: usage?.prompt_tokens ?? 0,

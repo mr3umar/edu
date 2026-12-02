@@ -1,3 +1,5 @@
+import { expandOpensArea, panelStageStep, tabOnExpand } from '@edu-ai/core/lib/panelStages';
+import { chatReplayOf, useChatStepPlay, type ChatReplay } from '@edu-ai/core/hooks/useChatStepPlay';
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Alert } from 'react-native';
 import {
@@ -6,6 +8,7 @@ import {
   getCurrentPageIndex,
   pauseAnswer,
   resumeAnswer,
+  sendBoardElementClick,
   sendText,
   stopAiTask,
   subscribeCurrentContext,
@@ -27,7 +30,8 @@ import { isSocketConnected, startSocket, subscribeConnection } from '@edu-ai/cor
 import type { AiAgentStatus, BoardData, BoardLines, StepId } from '@edu-ai/core/types/book';
 import { getAppLang } from '../lib/appLanguage';
 import { pickImage } from './images';
-import { createCompanionMic, type MicPermission } from './mic';
+import { newestUserMessage, nextPendingExpiry, pendingShown } from '@edu-ai/core/lib/pendingMessages';
+import { createCompanionMic, RECORDING_TYPE, type MicPermission } from './mic';
 import { createCompanionPlayer } from './player';
 import { logSlowRender } from '../lib/jsStalls';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -44,9 +48,10 @@ import { useScreenLayout } from '../lib/layout';
 
 // A message the user sent, shown before the saved conversation has it (the
 // web waits for the reload): until a load asked for after it comes in.
-export type PendingMessage = { id: number; at: number; text?: string; voice?: boolean; image?: string };
+// (`spokenBefore`: the learner's newest saved message when a spoken one was sent, core's lib/pendingMessages.)
+export type PendingMessage = { id: number; at: number; text?: string; voice?: boolean; image?: string; spokenBefore?: string };
 
-export type PanelTab = 'chat' | 'knowledge' | 'board';
+export type PanelTab = 'chat' | 'knowledge' | 'board' | 'search' | 'notes';
 // The panel's tab as the flow (core's, the web's) names it.
 const flowTab = (tab: PanelTab): FlowTab => (tab === 'chat' ? 'chats' : tab);
 
@@ -59,7 +64,9 @@ type CompanionState = {
   pending: PendingMessage[];
   // Counts the questions asked (typed, spoken, an image) this session.
   asked: number;
-  caption?: { text: string; lang?: 'ar' | 'en' };
+  caption?: { text: string; lang?: 'ar' | 'en'; lineId?: string };
+  // A text-only line the answer last wrote ('new-audio-stream' with textOnly): in the companion's bubble (core's textInBubble).
+  writtenText?: { text: string; lang?: 'ar' | 'en' };
   board?: { content: BoardData; stepId?: StepId };
   // The live board's step's line being heard (its parts revealed line by line).
   boardLines?: BoardLines;
@@ -76,8 +83,10 @@ type CompanionState = {
   // The voice's speed (live and replayed).
   rate: number;
   setRate: (rate: number) => void;
-  // The options the answer ends on.
+  // The options the answer ends on, and what tells one set from the next
+  // (new options open the companion's bubble again).
   options: string[];
+  optionsKey: number;
   // The companion's background tasks (page analysis...), the web's.
   aiTasks: AiTaskItem[];
   stopAiTask: (task: AiTaskItem) => void;
@@ -94,10 +103,18 @@ type CompanionState = {
   flow: PanelFlow;
   // The step view's playback (core's useStepReplay, the web's).
   replay: StepReplay;
+  // A step playing in place in the chat (core's useChatStepPlay): what it
+  // shows there; and play / pause one there.
+  chatReplay: ChatReplay | undefined;
+  playChatStep: (step: HistoryStep) => void;
   openStep: (step: HistoryStep) => void;
   // The mic is on (listening hands-free); `userSpeaking`: a question is
   // being spoken now.
   recording: boolean;
+  // The record type: the recorder is hearing (the bar's recording look; before it, getting ready).
+  recordingReady: boolean;
+  // The mic tapped on and not on yet (its permission asked, the recorder starting).
+  voiceStarting: boolean;
   userSpeaking: boolean;
   muted: boolean;
   setMuted: (muted: boolean) => void;
@@ -109,7 +126,8 @@ type CompanionState = {
   // always open (lib/layout; design-system.md, Reader with the companion).
   panel: { open: boolean; tab: PanelTab; docked: boolean; collapsed: boolean; side: boolean };
   // The AI icon's: collapsed → the bar, and the idle bar → collapsed.
-  expandPanel: () => void;
+  // (On `tab`, else the face's own: the conversations.)
+  expandPanel: (tab?: PanelTab) => void;
   collapsePanel: () => void;
   // A tab's icon: goes to it, or hides the area if it's the one showing.
   selectTab: (tab: PanelTab) => void;
@@ -127,10 +145,11 @@ type CompanionState = {
   areaCover: SharedValue<number>;
   // The corner icon steps aside while the companion shows elsewhere (home's
   // banner has it): one icon at a time.
-  cornerHidden: boolean;
-  setCornerHidden: (hidden: boolean) => void;
   setPanelHeight: (height: number) => void;
   ask: (text: string) => void;
+  // A button on a board tapped: asks about it (core's sendBoardElementClick,
+  // the web's), about the step whose board it's on.
+  clickBoardElement: (boardElementId: string, text: string, stepId: StepId | undefined) => void;
   startVoice: () => Promise<MicPermission>;
   stopVoice: (discard?: boolean) => Promise<void>;
   pause: () => void;
@@ -186,6 +205,10 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   const player = useMemo(() => createCompanionPlayer(), []);
   const { playback, playing } = useSyncExternalStore(player.subscribe, player.snapshot);
   const [sent, setSent] = useState<PendingMessage[]>([]);
+  // The step playing when recording was tapped (see the mic's playingStepId).
+  const stepAtRecord = useRef<StepId | undefined>(undefined);
+  // The learner's newest saved message, as a spoken one is sent (see PendingMessage).
+  const spokenRef = useRef<string | undefined>(undefined);
   const nextId = useRef(0);
   const add = (message: Omit<PendingMessage, 'id' | 'at'>) => setSent(current => [...current, { ...message, id: nextId.current++, at: Date.now() }]);
   const [asked, setAsked] = useState(0);
@@ -198,14 +221,20 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   const mic = useMemo(
     () =>
       createCompanionMic(startSocket(), {
-        playingStepId: player.getPlayingStepId,
+        // (The step playing as recording was tapped, which it then paused: a paused player says none.)
+        playingStepId: () => stepAtRecord.current ?? player.getPlayingStepId(),
         // The live voice or a replayed step (the mic hears either).
         companionSpeaking: () => player.snapshot().playing || replayAudio.getLevel() > 0 || replayPlaying.current,
         onSpeechStart: () => setUserSpeaking(true),
         onSpeechEnd: sent => {
+          stepAtRecord.current = undefined;
           setUserSpeaking(false);
-          if (sent) add({ voice: true });
+          if (sent) add({ voice: true, spokenBefore: spokenRef.current });
         },
+        // (The record type's 2-minute cap: its question sent, the mic off.)
+        onStopped: () => setRecording(false),
+        // (The record type: the recorder is hearing; until then the bar shows it getting ready.)
+        onReady: () => setRecordingReady(true),
       }),
     // `add` only uses state setters and a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -214,13 +243,16 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   const connected = useSyncExternalStore(subscribeConnection, isSocketConnected);
 
   const [recording, setRecording] = useState(false);
+  const [recordingReady, setRecordingReady] = useState(false);
+  // From the mic's tap until it's on (its permission asked, the recorder started): the mic shows it at once.
+  const [voiceStarting, setVoiceStarting] = useState(false);
   // Thinking, speaking, paused, listening, as the web's (core's).
   const answer = useAnswerStatus(() => player, { playing, playback, micOn: recording });
   // What the live answer has put up (core's useLiveAnswer, the web's): its
   // board, the line its step is at, the caption, the options it ends on, its
   // tasks.
   const live = useLiveAnswer({ onServerStatus: answer.onServerStatus });
-  const caption = live.captionText ? { text: live.captionText, lang: live.captionLang } : undefined;
+  const caption = live.captionText ? { text: live.captionText, lang: live.captionLang, lineId: live.captionLineId } : undefined;
   const board = live.isBoardOpen && live.boardContent ? { content: live.boardContent, stepId: live.boardStepId } : undefined;
   const feed = useConversationFeed({
     loadKey: chatLoadKey,
@@ -228,7 +260,20 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     following: true,
     lang: getAppLang(),
     playingCaption: (playing || playback.paused) && caption ? caption.text : undefined,
+    playingStepId: (playing || playback.paused) && caption ? live.captionStepId : undefined,
   });
+  // The learner's messages shown as sent until the saved conversation has them (core's lib/pendingMessages): a spoken
+  // one until a new message of the learner's is saved, at most 20s (looked at again as it runs out).
+  const spokenNow = newestUserMessage(feed.entries);
+  spokenRef.current = spokenNow;
+  const [pendingClock, setPendingClock] = useState(() => Date.now());
+  useEffect(() => {
+    const end = nextPendingExpiry(sent, Date.now());
+    if (end === undefined) return;
+    const timer = setTimeout(() => setPendingClock(Date.now()), end - Date.now() + 20);
+    return () => clearTimeout(timer);
+  }, [sent, pendingClock]);
+  const shownPending = pendingShown(sent, feed.loadedAt, spokenNow, Date.now());
   const [muted, setMutedState] = useState(false);
   const [rate, setRateState] = useState(1);
   const [docked, setDockedState] = useState(false);
@@ -245,7 +290,6 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     setWasSide(side);
     if (!side && !docked) setCollapsed(true);
   }
-  const [cornerHidden, setCornerHidden] = useState(false);
   const [panelHeight, setPanelHeight] = useState(0);
   const areaCover = useSharedValue(0);
   const [uploadProgress, setUploadProgress] = useState<number>();
@@ -265,15 +309,22 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     setChatLoadKey(n => n + 1);
   };
   const flow = usePanelFlow({
+    // (No conversation open: the conversations' tab opens on their list, core's rule, the web's.)
+    hasConversation: !!conversationUid,
     boardContent: live.boardContent,
     boardWrites: live.boardWrites,
     isBoardOpen: live.isBoardOpen,
-    boardStale: live.boardStale,
     optionsShown: live.options.length > 0,
     optionsKey: live.optionsKey,
-    // Captions show in the area only while muted (the web's ccEnabled), and
-    // the companion's tasks.
-    showMain: (muted && !!caption) || live.aiTasks.length > 0,
+    // The companion's tasks; captions (only while muted, the web's
+    // ccEnabled) and options go in the companion's bubble over its icon,
+    // captions under the board while it's up and showing (core's rules,
+    // the web's, 2026-11-01).
+    showMain: live.aiTasks.length > 0,
+    captionUp: muted && !!caption,
+    captionsInBubble: false,   // (the bubble only for options: the user, 2026-11-20; captions in the panel)
+    optionsInBubble: true,
+    textShown: !!live.writtenText,
     chatSteps: feed.steps,
     openBookUid,
     openPageIndex,
@@ -290,17 +341,24 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (flow.areaOpen) setCollapsed(false);
   }, [flow.areaOpen]);
-  // The reader opens on the bar; leaving it with the area hidden, back to
-  // the corner (home has the companion's banner).
+  // Collapsed or open, never the bar alone (core's lib/panelStages, the
+  // web's; 2026-11-20): the area closing (Back, a swipe, the arrow, the flow
+  // by itself) takes the whole sheet into the deck in one motion, collapsed
+  // in the same render (`panel.collapsed`), so the sheet goes down whole.
+  // The reader opens collapsed too (it opened on the bar before).
+  const stage = panelStageStep({ barStage: false, pinned: side, collapsed, areaOpen: flow.areaOpen });
   useEffect(() => {
-    if (docked) setCollapsed(false);
-    else if (!flowRef.current.areaOpen) setCollapsed(true);
-  }, [docked]);
+    if (stage === 'collapse') setCollapsed(true);
+  }, [stage]);
   flowRef.current = flow;
   const replayAudio = useMemo(() => createPhoneReplayAudio(), []);
+  // Or a step played in place in the chat, from its board's play button
+  // (core's useChatStepPlay, the web's), while the chat shows.
+  const chatPlay = useChatStepPlay(flow.view === 'conversation' && flow.conversationTab === 'chat' && flow.areaOpen);
   const replay = useStepReplay(replayAudio, {
-    lines: flow.view === 'step' && flow.boardStep?.audio?.length ? flow.boardStep.audio : undefined,
-    onItsPage: !flow.stepOnOtherPage,
+    lines: flow.view === 'step' ? (flow.boardStep?.audio?.length ? flow.boardStep.audio : undefined) : chatPlay.lines,
+    // (A step played in the chat: no spotlight, its page may not be open.)
+    onItsPage: flow.view === 'step' && !flow.stepOnOtherPage,
     rate,
     busy: answer.status === 'thinking' || answer.status === 'speaking',
     nextStepWithAudio: flow.nextStepWithAudio,
@@ -318,6 +376,12 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   });
   const replayPlaying = useRef(false);
   replayPlaying.current = replay.playing;
+  // A step just picked in the chat: plays once the replay has its lines.
+  useEffect(() => {
+    chatPlay.start(replay.toggle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatPlay.step?.key]);
+  const chatReplay = chatReplayOf(chatPlay.step, replay, flow);
 
   useEffect(() => {
     playAnswersFrom(startSocket(), player);
@@ -369,7 +433,8 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
         setMutedState(value);
         player.setMuted(value);
         replayAudio.setMuted(value);
-        // The captions come with it: the area opens to show them (the web's).
+        // The captions come with it: the area opens to show them, under the
+        // board or in its place (never in the companion's bubble: options only; the web's).
         if (value) flowRef.current.setIsMinimized(false);
       },
       // Opens the area, on this tab (as it was left).
@@ -379,7 +444,16 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
         else if (!current.areaOpen) current.selectPanelTab(current.panelTab);
       },
       closePanel: () => flowRef.current.setIsMinimized(true),
-      expandPanel: () => setCollapsed(false),
+      // Expanding opens the area too (core's expandOpensArea: no bar
+      // alone), on the button's own tab: the face's, the conversations;
+      // search's or notes' (`tab`). Not the tab last open (core's
+      // tabOnExpand; the user, 2026-11-20).
+      expandPanel: (tab?: PanelTab) => {
+        setCollapsed(false);
+        const current = flowRef.current;
+        const next = tabOnExpand(tab && flowTab(tab));
+        if (expandOpensArea(false) && !(current.areaOpen && current.panelTab === next)) current.selectPanelTab(next);
+      },
       collapsePanel: () => {
         flowRef.current.setIsMinimized(true);
         setCollapsed(true);
@@ -393,10 +467,27 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
         add({ text: trimmed });
         void sendText(trimmed);
       },
+      clickBoardElement: (boardElementId: string, text: string, stepId: StepId | undefined) => {
+        void sendBoardElementClick({ boardElementId, stepId, text });
+      },
       startVoice: async () => {
-        const permission = await mic.start();
-        if (permission === 'granted') setRecording(true);
-        return permission;
+        // Recording (the record type, ./mic) pauses the answer playing at once: its first chunk, which the server
+        // pauses on, goes only after 5s.
+        stepAtRecord.current = undefined;
+        if (RECORDING_TYPE === 'record' && statusRef.current === 'speaking') {
+          stepAtRecord.current = player.getPlayingStepId();
+          void pauseAnswer();
+          void player.pause();
+        }
+        setRecordingReady(false);
+        setVoiceStarting(true);
+        try {
+          const permission = await mic.start();
+          if (permission === 'granted') setRecording(true);
+          return permission;
+        } finally {
+          setVoiceStarting(false);
+        }
       },
       // Off; a question being spoken is sent (`discard`: dropped).
       stopVoice: async (discard?: boolean) => {
@@ -473,7 +564,7 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     connected,
     status,
     feed,
-    pending: sent.filter(message => message.at >= feed.loadedAt),
+    pending: shownPending,
     asked,
     caption,
     board,
@@ -486,20 +577,24 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     getLevels: levelsOf,
     uploadProgress,
     options: live.options,
+    optionsKey: live.optionsKey,
+    writtenText: live.writtenText,
     aiTasks: live.aiTasks,
     stopAiTask,
     dismissAiTask: live.dismissAiTask,
     recording,
+    recordingReady,
+    voiceStarting,
     userSpeaking,
     muted,
-    panel: { open: flow.areaOpen, tab: flow.panelTab === 'chats' ? 'chat' : flow.panelTab, docked, collapsed: collapsed && !flow.areaOpen, side },
+    panel: { open: flow.areaOpen, tab: flow.panelTab === 'chats' ? 'chat' : flow.panelTab, docked, collapsed: (collapsed || stage === 'collapse') && !flow.areaOpen, side },
     panelHeight,
     areaCover,
-    cornerHidden,
-    setCornerHidden,
     conversationUid,
     flow,
     replay,
+    chatReplay,
+    playChatStep: (step: HistoryStep) => chatPlay.play(step, replay.toggle),
     resetTutor,
     ...actions,
   };

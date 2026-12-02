@@ -19,20 +19,21 @@ import { SimpleAnswerSchema } from './schema.js';
 
 
   const SYSTEM_INSTRUCTION = `
-Set 'continuationPlan' to an object describing what remains to be taught when the user's request requires further explanation, details, or skills to achieve the learning objective. Otherwise, set it to 'null'.
+Set action as 'continuationPlan' to an object describing what remains to be taught when the user's request requires further explanation, visualize, details, or skills to achieve the learning objective. Otherwise, set it to 'null'.
 
 Rules:
-1. If the user asks to explain, teach, or understand a concept, or requests a solution that requires step-by-step teaching, populate continuationPlan with the specific content the next model should teach. Do not provide the full explanation in this step. Briefly acknowledge the request. Only set continuationPlan to null if the request can be answered directly without further teaching.
-2. Do not ask the user questions when populating 'continuationPlan'. If clarification is genuinely required before proceeding, ask the question and set 'continuationPlan' to 'null'.
-3. If the request can be fulfilled directly without further teaching, answer normally and set 'continuationPlan' to 'null'.
-٤. Treat requests to explain again, re-explain, clarify, simplify, or explain further as requests for teaching, and populate 'continuationPlan' unless the request can be answered directly without further teaching.
+1. If the user asks to explain, teach, or understand a concept, or requests a solution that requires step-by-step teaching, set action as continuationPlan with the specific content the next model should teach. Do not provide the full explanation in this step. Briefly acknowledge the request. Only set continuationPlan to null if the request can be answered directly without further teaching.
+2. Do not ask the user questions when action equals 'continuationPlan'. If clarification is genuinely required before proceeding, ask the question without setting action to 'continuationPlan'.
+3. If the request can be fulfilled directly without further teaching, answer normally and don't set action as 'continuationPlan'.
+4. Treat requests to explain again, re-explain, clarify, simplify, or explain further as requests for teaching, and set action as 'continuationPlan'.
+5. If teaching strategy of last inquery not finished, and user need visual, set action as continuationPlan.
 `
 
     ;
 
 
 // TODO: should be on redis:
-const convs: {[key: string]: {
+export const OPENAI_CONVS: {[key: string]: {
     last: string;
     lastResponseId: string;
 }} = {}
@@ -60,14 +61,13 @@ export const createService = (
 
     let messages = (await depends.compactForTextSteps({ conversationUid: taskGroup?.conversationUid! }, scope)).data.messages
 
-    if(convs[taskGroup!.conversationUid!]) {
+    if(OPENAI_CONVS[taskGroup!.conversationUid!]) {
 
         messages = messages.filter(m => 
-            m.addedAt > convs[taskGroup!.conversationUid!].last &&
+            m.addedAt > OPENAI_CONVS[taskGroup!.conversationUid!].last &&
             (m.type != "assistant" || m.stepsCount! > 1)
         )
-
-        // console.log(`Messages after shortlisted: `, messages, convs[taskGroup!.conversationUid!])
+        console.log(`[simple-answer] Messages after shortlisted: `, messages, OPENAI_CONVS[taskGroup!.conversationUid!])
     }
 
     const openai = await context.getOpenaiSession(scope)
@@ -102,6 +102,11 @@ export const createService = (
 
     for (const message of messages) {
 
+        if(message.type == "user-audio") {
+            continue;
+        }
+        
+
         if (message.type === "page-image" || message.type === "user-upload-image") {
             const caption = message.type === "page-image"
                 ? "The following image is the textbook page the user is looking at."
@@ -123,13 +128,17 @@ export const createService = (
             case "user-text": role = "user"; break;
             case "assistant": role = "assistant"; break;
             case "user-info": role = "developer"; break;
+            case "knowledge-topic": role = "developer"; break;
+            case "knowledge-item": role = "developer"; break;
+            case "quiz-question": role = "developer"; break;
+            case "flashcard": role = "developer"; break;
         }
 
         inputItems.push({ role, content: message.content! })
     }
 
     const userMsgs = messages.filter(m => m.type == "user-text")
-    const generateTitle = userMsgs.length == 1 || userMsgs.length == 5
+    const generateTitle = userMsgs.length > 0 && userMsgs.length <= 5
     const includesAssessment = messages.find(m => m.type == "page-knowledge" && m.bookUid == input.bookUid && m.pageIndex == input.pageIndex) !== undefined
 
     let instructions = TEACHING_PLAN
@@ -142,10 +151,28 @@ export const createService = (
     }
     if (includesAssessment) {
         instructions += '\n\n' + TEACH_PLAN_KNOWLEDGE
+        inputItems.push({
+            role: 'developer',
+            content: `Assess and evaluate user on knowledge items and add assessments record when applicable, check Adaptive Teaching and Assessment Rules.`
+        })
     }
 
     instructions += '\n\n' + SYSTEM_INSTRUCTION
 
+
+    const lastUserMsgLang = messages.findLast(m => m.userTextLang)?.userTextLang
+
+    if(lastUserMsgLang == "ar") { 
+        inputItems.push({
+            role: 'developer',
+            content: `- Apply Tashkeel to the textToSay field of each line object only. Use the Tashkeel defined in the textbook page, if available. Otherwise, apply appropriate Arabic diacritics.
+- Preserve the intended meaning of each word according to its context.
+- Use correct Arabic grammatical and lexical diacritics.
+- For educational and mathematical content, use the established terminology and its correct vocalization.
+- Do not guess diacritics based only on the written word; consider the surrounding sentence and subject.            
+            `
+        })
+    }
 
         // const model = 'gpt-5.4-mini-2026-03-17'
 
@@ -189,9 +216,13 @@ export const createService = (
                 format: zodTextFormat(SimpleAnswerSchema(generateTitle, includesAssessment), 'simpleAnswerSchema'),
             },
             service_tier: priority ? 'priority' : 'default',
-            previous_response_id: convs[taskGroup!.conversationUid!]?.lastResponseId,
+            previous_response_id: OPENAI_CONVS[taskGroup!.conversationUid!]?.lastResponseId,
+            reasoning: {
+                // effort: 'none' // should not assign none, because it case math incorrect answer.
+            }
         }, {
-            signal: activeAbortController.signal
+            signal: activeAbortController.signal,
+            timeout: 1000 * 10,
         });
 
 
@@ -213,11 +244,6 @@ export const createService = (
 
             switch (event.type) {
                 case "response.created":
-
-                    convs[taskGroup!.conversationUid!] = {
-                        lastResponseId: event.response.id,
-                        last: new Date().toISOString()
-                    }
                     break;
                 case "response.output_text.delta": {
                     responseText += event.delta
@@ -233,6 +259,10 @@ export const createService = (
                                     lang: data.lang as 'en' | 'ar',
                                     textToSay: data.textToSay,
                                     partId: data.partId,
+                                    ...(data.action?.type == "showExistingVisual" ? {
+                                        stepIdOfDiferenVisual: data.action.stepId,
+                                        effects: data.action.effects,
+                                    } : {})
                                 }],
                             }
                             await depends.onTextStepChunk({
@@ -271,11 +301,15 @@ export const createService = (
                 }
 
                 case "response.completed":
+                    usage = event.response.usage;
+                    OPENAI_CONVS[taskGroup!.conversationUid!] = {
+                        lastResponseId: event.response.id,
+                        last: new Date().toISOString()
+                    }
+                    break;
                 case "response.incomplete": {
                     usage = event.response.usage;
-                    if (event.type === "response.incomplete") {
-                        console.warn(`⚠️ Response incomplete:`, event.response.incomplete_details);
-                    }
+                    console.warn(`⚠️ Response incomplete:`, event.response.incomplete_details);
                     break;
                 }
 
@@ -300,10 +334,12 @@ export const createService = (
 
         // const output = await splitter.getJson() as Def["Data"];
         const json = JSON.parse(responseText)
+
+        console.log(responseText, "%%%%%")
         
 
-        if(json.continuationPlan?.visiual == "whiteboard") {
-            json.continuationPlan.visiual = "general"
+        if(json.action?.visiual == "whiteboard") {
+            json.action.visiual = "general"
         }
 
         return {
@@ -316,13 +352,14 @@ export const createService = (
         textToSay: string;
         lang: string;
         partId?: string;
+        action?: Def["Data"]["action"];
       };
       
       function handleBeforeContinuationPlan(
         responseText: string,
         handler: (data: StreamText) => void
       ) {
-        const marker = /"continuationPlan"\s*:/;
+        const marker = /"partId"\s*:/;
         const match = marker.exec(responseText);
       
         if (!match) return;

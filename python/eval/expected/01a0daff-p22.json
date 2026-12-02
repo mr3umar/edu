@@ -1,0 +1,186 @@
+{
+ "page": "01a0daff-p22",
+ "status": "draft: written from the page image, to be checked by a person",
+ "page_fields": {
+  "page_type": "content",
+  "printed_page": "٢٣",
+  "running_footer": "الدرس ١-٣: ضرب الأعداد النسبية"
+ },
+ "items": [
+  {
+   "id": "s1",
+   "type": "title",
+   "number": null,
+   "text": "١-٣ ضرب الأعداد النسبية",
+   "parent": null
+  },
+  {
+   "id": "n0",
+   "type": "note",
+   "number": null,
+   "text": "رابط الدرس الرقمي www.ien.edu.sa",
+   "parent": null
+  },
+  {
+   "id": "b1",
+   "type": "box",
+   "number": null,
+   "text": "فكرة الدرس:",
+   "parent": "s1"
+  },
+  {
+   "id": "b1a",
+   "type": "text",
+   "number": null,
+   "text": "أضرب أعدادا نسبية.",
+   "parent": "b1"
+  },
+  {
+   "id": "b1b",
+   "type": "text",
+   "number": null,
+   "text": "المفردات: تحليل وحدات القياس.",
+   "parent": "b1"
+  },
+  {
+   "id": "s2",
+   "type": "title",
+   "number": null,
+   "text": "نشاط",
+   "parent": null
+  },
+  {
+   "id": "t1",
+   "type": "text",
+   "number": null,
+   "text": "يمكنك استعمال النماذج لإيجاد (١/٣ الـ ٢/٥)، النموذج أدناه يوضح ناتج ضرب ١/٣ في ٢/٥.",
+   "parent": "s2"
+  },
+  {
+   "id": "f1",
+   "type": "figure",
+   "number": null,
+   "text": "٢/٥ ارسم مستطيلا مقسما إلى خمسة أعمدة، وظلل خمسين منها باللون الأزرق.",
+   "parent": "s2"
+  },
+  {
+   "id": "f2",
+   "type": "figure",
+   "number": null,
+   "text": "١/٣ قسم المستطيل إلى ثلاثة صفوف، وظلل ثلث المستطيل باللون الأصفر.",
+   "parent": "s2"
+  },
+  {
+   "id": "t2",
+   "type": "text",
+   "number": null,
+   "text": "تمثل المنطقة المظللة بالأخضر (تقاطع اللونين الأصفر والأزرق) ١/٣ الـ ٢/٥.",
+   "parent": "s2"
+  },
+  {
+   "id": "q1",
+   "type": "question",
+   "number": "١",
+   "text": "ما ناتج ضرب الكسرين ١/٣، ٢/٥؟",
+   "parent": "s2"
+  },
+  {
+   "id": "q2",
+   "type": "question",
+   "number": "٢",
+   "text": "استعمل النماذج لإيجاد ناتج الضرب:",
+   "parent": "s2"
+  },
+  {
+   "id": "q2a",
+   "type": "question",
+   "number": "أ",
+   "text": "٣/٤ × ١/٢",
+   "parent": "q2"
+  },
+  {
+   "id": "q2b",
+   "type": "question",
+   "number": "ب",
+   "text": "٢/٥ × ٢/٣",
+   "parent": "q2"
+  },
+  {
+   "id": "q2c",
+   "type": "question",
+   "number": "جـ",
+   "text": "١/٤ × ٣/٥",
+   "parent": "q2"
+  },
+  {
+   "id": "q2d",
+   "type": "question",
+   "number": "د",
+   "text": "٢/٣ × ٤/٥",
+   "parent": "q2"
+  },
+  {
+   "id": "q3",
+   "type": "question",
+   "number": "٣",
+   "text": "ما العلاقة بين بسطي العاملين المضروبين وبين بسط الناتج؟",
+   "parent": "s2"
+  },
+  {
+   "id": "q4",
+   "type": "question",
+   "number": "٤",
+   "text": "ما العلاقة بين مقامي العاملين المضروبين وبين مقام الناتج؟",
+   "parent": "s2"
+  },
+  {
+   "id": "t3",
+   "type": "text",
+   "number": null,
+   "text": "مما سبق يمكنك التوصل إلى القاعدة الآتية لضرب الأعداد النسبية:",
+   "parent": "s1"
+  },
+  {
+   "id": "b2",
+   "type": "box",
+   "number": null,
+   "text": "مفهوم أساسي: ضرب الأعداد النسبية",
+   "parent": "s1"
+  },
+  {
+   "id": "b2a",
+   "type": "text",
+   "number": null,
+   "text": "التعبير اللفظي: عند ضرب الأعداد النسبية، اضرب البسوط بعضها في بعض، واضرب المقامات بعضها في بعض.",
+   "parent": "b2"
+  },
+  {
+   "id": "b2b",
+   "type": "text",
+   "number": null,
+   "text": "الأمثلة: أعداد: ٢/٣ × ٤/٥ = ٨/١٥ جبر: أ/ب × جـ/د = أجـ/ب د، حيث ب، د ≠ ٠",
+   "parent": "b2"
+  },
+  {
+   "id": "t4",
+   "type": "text",
+   "number": null,
+   "text": "تستعمل قواعد ضرب الأعداد الصحيحة لتحديد إشارة ناتج الضرب لأي عددين نسبيين.",
+   "parent": "s1"
+  },
+  {
+   "id": "ft1",
+   "type": "footer",
+   "number": null,
+   "text": "الدرس ١-٣: ضرب الأعداد النسبية",
+   "parent": null
+  },
+  {
+   "id": "ft2",
+   "type": "footer",
+   "number": null,
+   "text": "٢٣",
+   "parent": null
+  }
+ ]
+}

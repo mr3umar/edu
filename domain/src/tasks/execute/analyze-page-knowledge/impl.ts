@@ -120,8 +120,12 @@ export const createService = (
 
                         await depends.updateKnowledgeTopic({
                             uid: existing!.uid,
-                            pageIndexes: [...new Set([...(existing?.pageIndexes ?? []), pageIndex])],
+                            // pageIndexes: [...new Set([...(existing?.pageIndexes ?? []), pageIndex])],
                         }, scope)
+
+                        newKnowledge.knowledgeItems.forEach(c => {
+                            c.topicId = existing!.uid.split("/")[1]
+                        })
                     }
                     else {
                         await depends.createKnowledgeTopic({
@@ -129,8 +133,8 @@ export const createService = (
                             subjectKey: topic.subjectKey,
                             id: topic.id,
                             name: topic.name,
-                            description: topic.description,
-                            pageIndexes: [pageIndex],
+                            summary: topic.summary,
+                            sectionIndexes: [],
                         }, scope)
                     }
                 }
@@ -146,20 +150,20 @@ export const createService = (
 
                         await depends.updateKnowledgeItem({
                             uid: existing!.uid,
-                            pageIndexes: [...new Set([...(existing?.pageIndexes ?? []), pageIndex])],
+                            pageReferences: [...new Set([...(existing?.pageReferences ?? []).map(r => r.pageIndex), pageIndex])].map(i => ({pageIndex: i})),
                         }, scope)
                     }
                     else {
                         await depends.createKnowledgeItem({
                             knowledgeUid: knowledge.uid,
-                            subjectKey: term.subjectKey,
+                            // subjectKey: term.subjectKey,
                             topicId: term.topicId,
                             type: term.type,
                             id: term.id,
                             name: term.name,
-                            description: term.description,
+                            // description: term.description,
                             importance: term.importance,
-                            pageIndexes: [pageIndex],
+                            pageReferences: [{pageIndex}],
                         }, scope)
                     }
                 }

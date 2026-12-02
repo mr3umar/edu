@@ -7,6 +7,16 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The open panel's width before Panel has measured it (collapsed since the page opened): what a sheet docked to it, or
+   the deck's short panel, takes as wide (h/Sheet, deckOverSheet). As .panel's own below: 500, never past the screen
+   less 16; on a phone's width, the screen's. */
+:root {
+  --panel-open-width: min(500px, calc(100vw - 16px));
+}
+@media (max-width: 600px) {
+  :root { --panel-open-width: 100vw; }
+}
+
 .panel {
   /* Never wider than the screen, whatever it holds. */
   max-width: calc(100vw - 16px);
@@ -27,8 +37,14 @@
      switching between them doesn't jump: 360px (about 470px with the tools,
      compact over the page on a desktop), less on a shorter screen, so the
      whole panel is never taller than 60% of the window; never under 160px,
-     to stay usable. */
-  --expanded-height: max(160px, min(360px, calc(60dvh - var(--tools-height))));
+     to stay usable. Plus the Previous / Play / Next row under the board
+     (--playback-row: its 40px and the 10px gap above it, 2026-10-31), so
+     the board keeps the room it had with the buttons over it, every tab
+     growing with it (none over the board: 0, see lib/playbackLayout). */
+  /* (0 since 2026-11-09: Previous / Play / Next are in the bar, not a row
+     under the board; the panel's that much shorter.) */
+  --playback-row: 0px;
+  --expanded-height: max(160px, min(calc(360px + var(--playback-row)), calc(60dvh - var(--tools-height) + var(--playback-row))));
   /* The conversation's header above the tab: its one 32px row (back, and
      the tabs) in the middle of 48px, 8px above and below, keeping the
      divider under it (see lib/convDividers) off the tabs. As the list's
@@ -81,13 +97,13 @@
   padding: 0 10px 10px;
 }
 
-.panel .tools-bar > .controls-right {
+.panel .tools-bar > .bar-row > .controls-right {
   grid-column: 1;
   grid-row: 1;
   justify-self: start;
 }
 
-.panel .tools-bar > .control-group {
+.panel .tools-bar > .bar-row > .control-group {
   grid-column: 2;
   grid-row: 1;
   justify-self: end;
@@ -235,8 +251,12 @@
 
   border: 0;
   border-radius: 999px;
-  background: #ffffff26;
-  color: #fff;
+  /* + and the mic in the field, defined once for every theme (Sailor too):
+     plain icons in the muted text colour, no fill (the phone's, look H's
+     mock; the user, 2026-11-20); a light tint only under a pointer's hover;
+     the mic on, the live tint (.input-mic-btn.on). */
+  background: transparent;
+  color: var(--color-text-muted);
   cursor: pointer;
 
   transition: background 0.15s ease, transform 0.15s ease;
@@ -247,9 +267,15 @@
   height: 16px;
 }
 
-.input-attach-btn:hover:not(:disabled),
+@media (hover: hover) {
+  .input-attach-btn:hover:not(:disabled) {
+    background: var(--color-surface-2);
+    color: var(--color-text);
+  }
+}
+
 .input-attach-btn[data-state='open'] {
-  background: #ffffff40;
+  color: var(--color-text);
 }
 
 .input-attach-btn:active:not(:disabled) {
@@ -474,7 +500,9 @@ type AIStatus =
   /* The panel's 20px less the 8px inset round it (see "Board inset"), so
      the gap between them is even all the way round. */
   border-radius: 12px;
-  height: 264px;
+  /* Fixed box heights here and below are for 250-tall boards, less the
+     difference to core's board size (--board-cut, set by main.tsx). */
+  height: calc(264px - var(--board-cut, 0px));
 
   box-sizing: border-box;
   display: flex;
@@ -507,14 +535,14 @@ type AIStatus =
      board with their bottom edges lined up. */
   align-items: flex-end;
 
-  height: 290px;
+  height: calc(290px - var(--board-cut, 0px));
   overflow: hidden;
 }
 
 
 /* Room for the playback controls under the whiteboard */
 .panel.has-playback .panel-content {
-  height: 340px;
+  height: calc(340px - var(--board-cut, 0px));
 }
 
 /* No whiteboard showing (just the caption and/or options): the height
@@ -527,10 +555,10 @@ type AIStatus =
    Previous/Next row), growing past that to fit a long caption. */
 .panel.panel-content-2:not(.minimized) .panel-content {
   height: auto;
-  min-height: 290px;
+  min-height: calc(290px - var(--board-cut, 0px));
 }
 .panel.panel-content-2.has-playback:not(.minimized) .panel-content {
-  min-height: 340px;
+  min-height: calc(340px - var(--board-cut, 0px));
 }
 
 /* On its own, the main area sits at the start side, under the AI icon (right
@@ -594,18 +622,6 @@ type AIStatus =
 .panel-content-whiteboard-content {
   flex: none;
   transition: opacity 0.3s ease;
-}
-
-/* The step heard (or shown) has no board of its own: the one up is an
-   earlier step's, kept, at 30% strength. The card as a whole, its white
-   too (a narrow board's white is its content's), not only what's drawn on
-   it; the card itself isn't faded with opacity, which would fade the
-   playback buttons over it as well. */
-.panel-content-whiteboard[data-earlier]:not([data-fit-narrow]) {
-  background-color: rgb(255 255 255 / 30%);
-}
-.panel-content-whiteboard[data-earlier] .panel-content-whiteboard-content {
-  opacity: 0.3;
 }
 
 /* A tall board, shrunk to fit, is narrower than the board area (see
@@ -1217,6 +1233,10 @@ type AIStatus =
   width: auto;
   height: 100%;
   opacity: 1;
+  /* (its clip out to the panel's edges, over the area's 4px, its content kept in place: the conversations' rows run
+     edge to edge (the user, 2026-11-30); it cut them 4px short) */
+  margin-inline: -4px;
+  padding-inline: 4px;
 }
 
 .conv-history {
@@ -1396,8 +1416,10 @@ type AIStatus =
   color: #ffffffc7;
 
   font: inherit;
+  /* The design system's Label (13/500, the text font): the one open told by
+     its raised fill, not heavier text (2026-11-20). */
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   /* Switches at once: fading one tab out while the next fades in reads as a
@@ -1609,27 +1631,16 @@ type AIStatus =
 
   border: 0;
   border-radius: 14px;
-  background: #ffffff14;
-  color: #fff;
+  background: transparent;
 
   font: inherit;
   text-align: start;
   cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.conv-list-item:hover {
-  background: #ffffff26;
+  transition: background 0.15s ease, transform 100ms ease;
 }
 
 .conv-list-item:focus-visible {
   outline: none;
-}
-
-/* The one being continued now. */
-.conv-list-item.current {
-  background: #fff;
-  color: #1a1a1a;
 }
 
 .conv-list-item-icon {
@@ -1637,11 +1648,6 @@ type AIStatus =
   width: 18px;
   height: 18px;
   opacity: 0.7;
-}
-
-.conv-list-item.current .conv-list-item-icon {
-  color: var(--color-accent-600, #2563eb);
-  opacity: 1;
 }
 
 .conv-list-item-body {
@@ -1676,6 +1682,18 @@ type AIStatus =
   font-weight: 600;
 }
 
+/* A list showing whose refresh failed (core's refreshError): a line over it, why and Try again (2026-12-01). */
+.conv-list-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 10px 8px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .conv-list-more {
   align-self: center;
   flex: none;
@@ -1692,6 +1710,11 @@ type AIStatus =
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* The browser doesn't move it by itself as content changes: the chat's
+     own follow does (ConversationHistory, core's chatFollow). */
+  overflow-anchor: none;
+  /* Its messages' offsets measured from it (the follow's end). */
+  position: relative;
 
   display: flex;
   flex-direction: column;
@@ -1857,10 +1880,29 @@ type AIStatus =
    the conversation's last question's are buttons; earlier ones are faded. */
 .conv-history-options {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  /* In a row, wrapping, each as wide as its text (the user, 2026-11-20: as
+     Sailor's), not one under another across the bubble. */
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 6px;
   padding: 8px 12px 10px;
+  /* Wrapping within the width the bubble's text (and board) gives it, not
+     widening the bubble: counted as one line, a few options pushed it out
+     to its 92% (the user, 2026-11-26: some bubbles came out large). At
+     least 240 wide (with its padding), so a short question's options don't
+     stand in a thin column. */
+  contain: inline-size;
+  min-width: 264px;
+}
+
+/* Smaller than the panel's options: the chat's text size, less padding. */
+.panel .conv-history .pannel-message-option.conv-history-option {
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .conv-history .pannel-message-option.conv-history-option {
@@ -1933,14 +1975,23 @@ type AIStatus =
 
 /* The step's board in the shape of the panel's whiteboard (400 x 250, 16:10),
    fitted the same way; a hairline sets it off from the white bubble. Just a
-   picture: taps go through to the step. */
+   picture: taps go through to the step. 70% of the bubble's width on wide
+   screens, 90% on phones (the user's, 2026-11-20; its height follows the
+   board, see ConversationHistory). Wide screens: at the end, the text beside
+   it on the leading side and on under it; phones: above the text, centred. */
 .conv-history-step-board {
-  float: right;
-  float: inline-end;
-  width: 50%;
-  margin-block: 2px 8px;
-  margin-inline-start: 12px;
-  aspect-ratio: 8 / 5;
+  /* (a fifth smaller than it was, everywhere: the user, 2026-11-26) */
+  --chat-board-scale: 0.8;
+  width: calc(70% * var(--chat-board-scale));
+  /* Its height fixed in the boards' shape at this width; its width hugs the
+     board fitted in that height (ConversationHistory, shrinkToBoard), never
+     under half the room it's in (2026-11-26, the user's call). */
+  min-width: 50%;
+  margin: 2px auto 8px;
+  /* The boards' own shape (core's board size, set by main.tsx) until it's
+     fitted: most keep it, so the step doesn't change height as the board
+     shows and the chat doesn't jump. */
+  aspect-ratio: var(--board-aspect, 8 / 5);
   padding: 2px;
   box-sizing: border-box;
 
@@ -1955,12 +2006,22 @@ type AIStatus =
   pointer-events: none;
 }
 
-/* Where `float: inline-end` isn't supported, the end side in Arabic. */
-@supports not (float: inline-end) {
-  html[dir='rtl'] .conv-history-step-board {
-    float: left;
+@media (min-width: 601px) {
+  .conv-history-step-board {
+    float: right;
+    float: inline-end;
+    margin-block: 2px 8px;
+    margin-inline: 12px 0;
+  }
+
+  /* Where `float: inline-end` isn't supported, the end side in Arabic. */
+  @supports not (float: inline-end) {
+    html[dir='rtl'] .conv-history-step-board {
+      float: left;
+    }
   }
 }
+
 
 .conv-history-state {
   flex: 1;
@@ -2218,15 +2279,15 @@ type AIStatus =
 
   /* The whiteboard, alone, a little taller (and the content area with it). */
   .panel-content-whiteboard {
-    height: 314px;
+    height: calc(314px - var(--board-cut, 0px));
   }
 
   .panel-content {
-    height: 340px;
+    height: calc(340px - var(--board-cut, 0px));
   }
 
   .panel.has-playback .panel-content {
-    height: 390px;
+    height: calc(390px - var(--board-cut, 0px));
   }
 
   /* Header, tabs and list. */
@@ -2244,7 +2305,7 @@ type AIStatus =
   }
 
   .conv-tab {
-    font-size: 14px;
+    font-size: 13px;
     gap: 5px;
     padding: 0 20px;
   }
@@ -2268,13 +2329,11 @@ type AIStatus =
   }
 
   /* A step's board beside its text would be too small to read here: it
-     goes above the text, centred, at 60% of the bubble's width (its height
-     follows, 16:10). A board narrower than that (shrunk to its frame, see
-     useBoardFit) is centred too. */
+     goes above the text, centred, at 90% of the bubble's width (the user's,
+     2026-11-20; its height follows the board). */
   .conv-history-step.has-board .conv-history-step-board,
   html[dir] .conv-history-step.has-board .conv-history-step-board {
-    float: none;
-    width: 60%;
+    width: calc(90% * var(--chat-board-scale));
     margin: 0 auto 8px;
   }
 }
@@ -2423,16 +2482,6 @@ type AIStatus =
     color: rgb(var(--ink) / 30%);
   }
 
-  .input-attach-btn {
-    background: rgb(var(--ink) / 7%);
-    color: rgb(var(--ink));
-  }
-
-  .input-attach-btn:hover:not(:disabled),
-  .input-attach-btn[data-state='open'] {
-    background: rgb(var(--ink) / 13%);
-  }
-
   .input-attach-progress {
     background: conic-gradient(var(--color-accent-600) calc(var(--progress, 0) * 360deg), rgb(var(--ink) / 12%) 0);
   }
@@ -2550,20 +2599,6 @@ type AIStatus =
   .conv-header-new:hover,
   .conv-history-retry:hover {
     background: rgb(var(--ink) / 85%);
-  }
-
-  .conv-list-item {
-    background: rgb(var(--ink) / 4.5%);
-    color: rgb(var(--ink));
-  }
-
-  .conv-list-item:hover {
-    background: rgb(var(--ink) / 8%);
-  }
-
-  .conv-list-item.current {
-    background: var(--color-accent-50);
-    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-accent-600) 30%, transparent);
   }
 
   .conv-history-user {
@@ -2698,8 +2733,7 @@ type AIStatus =
     filter: drop-shadow(0 0 0.5px rgb(var(--ink) / 18%)) drop-shadow(0 1px 2px rgb(var(--ink) / 8%));
   }
 
-  .conv-history-answer,
-  .conv-list-item.current {
+  .conv-history-answer {
     background: #fff;
     box-shadow: 0 0 0 1px rgb(var(--ink) / 7%), 0 1px 3px rgb(var(--ink) / 8%);
   }
@@ -2742,9 +2776,12 @@ type AIStatus =
      up/down), so a different one here slid the panel between them on every
      collapse and open (the bar came down from above, the morph landed off).
      The padding lets taps through to the page (only the icon takes them). */
-  /* Then 30% of its 64px (19px) lower than that, nearer the edge (asked
-     for; the bar's opening and morph measure where it really is). */
-  padding: 0 0 calc(var(--tools-height) - 61px - 19px);
+  /* As far from the window's bottom as from its side where it's narrow
+     (16, the user's call, 2026-11-14; the phone's too), and clear of a
+     phone's home bar (the bar's opening and morph measure where it really
+     is). */
+  --corner-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  padding: 0 0 var(--corner-bottom);
   pointer-events: none;
   width: auto;
   min-height: 0;
@@ -2764,7 +2801,7 @@ type AIStatus =
 .panel.collapsed > :not(.tools-bar),
 .panel.collapsed .tools-input,
 .panel.collapsed .control-group,
-.panel.collapsed .controls-right > :not(.ai-control) {
+.panel.collapsed .controls-right > :not(.ai-control):not(.companion-bubble) {
   display: none;
 }
 
@@ -2984,21 +3021,6 @@ type AIStatus =
     color: #fff;
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 25%);
   }
-
-  .conv-list .conv-list-item.current {
-    background: color-mix(in oklch, var(--color-accent-600) 30%, transparent);
-    color: #fff;
-    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-accent-600) 50%, transparent);
-  }
-
-  .conv-list .conv-list-item.current .conv-list-item-icon {
-    color: var(--color-accent-700);
-  }
-
-  .conv-list .conv-list-item.current .conv-list-item-badge {
-    background: color-mix(in oklch, var(--color-accent-600) 40%, transparent);
-    color: #fff;
-  }
 }
 
 
@@ -3126,22 +3148,13 @@ type AIStatus =
   background: var(--section);
 }
 
-/* Light: on the grey, the tutor's answers and the list's rows are white
-   cards with a hairline, like the home page's book cards. */
-:root[data-theme='light'][data-conv-dividers='tint'] .conv-history-answer,
-:root[data-theme='light'][data-conv-dividers='tint'] .conv-list-item {
+/* Light: on the grey, the tutor's answers are white cards with a hairline,
+   like the home page's book cards. */
+:root[data-theme='light'][data-conv-dividers='tint'] .conv-history-answer {
   background: #fff;
   box-shadow: 0 0 0 1px rgb(var(--ink) / 7%), 0 1px 2px rgb(var(--ink) / 6%);
 }
 
-:root[data-theme='light'][data-conv-dividers='tint'] .conv-list-item:hover {
-  background: oklch(98.5% 0.003 264);
-}
-
-:root[data-theme='light'][data-conv-dividers='tint'] .conv-list-item.current {
-  background: var(--color-accent-50);
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-accent-600) 30%, transparent);
-}
 
 
 /* =================================
@@ -3236,64 +3249,43 @@ type AIStatus =
   height: 32px;
 }
 
-@media (max-width: 600px) {
-  .panel-conv-head .conv-tab {
-    font-size: 13.5px;
-  }
-}
+/* (13 on phones too: the design system's Label, 2026-11-20; it was 13.5.) */
 
 
 /* =================================
    Conversation list: stacked rows
    ================================= */
 
-/* Not bubbles: plain rows, one under another, a hairline between them (the
-   history's divider colour), in every theme and section style. The current
-   one shows in its icon's and title's accent colour and its label; a row
-   lights up softly under the pointer. More specific than the themes' and
-   trials' row styles above. */
+/* Plain rows, one under another, in every theme and section style. The
+   current one shows in its icon's and title's accent colour and its label;
+   a row lights up softly under a real pointer (touch screens keep :hover
+   after a tap) and scales a touch when pressed. No ring, no fill. */
 .conv-list {
   gap: 0;
 }
 
 :root[data-theme] .panel .conv-list .conv-list-item {
   min-height: 52px;
-  padding: 8px 4px;
-  border-radius: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 14px;
   background: transparent;
   box-shadow: none;
-  border-bottom: 1px solid var(--divider);
   color: inherit;
 }
 
-/* The last row (not the "Load more" button after it): no line under it. */
-:root[data-theme] .panel .conv-list .conv-list-item:not(:has(~ .conv-list-item)) {
-  border-bottom-color: transparent;
-}
+@media (hover: hover) {
+  :root[data-theme] .panel .conv-list .conv-list-item:hover {
+    background: rgb(255 255 255 / 5%);
+  }
 
-:root[data-theme] .panel .conv-list .conv-list-item:hover {
-  background: rgb(255 255 255 / 5%);
-}
-
-:root[data-theme='light'] .panel .conv-list .conv-list-item:hover {
-  background: rgb(var(--ink) / 3.5%);
+  :root[data-theme='light'] .panel .conv-list .conv-list-item:hover {
+    background: rgb(var(--ink) / 3.5%);
+  }
 }
 
 :root[data-theme] .panel .conv-list .conv-list-item:focus-visible {
   outline: none;
-}
-
-:root[data-theme] .panel .conv-list .conv-list-item.current {
-  background: transparent;
-  box-shadow: none;
-}
-
-:root[data-theme] .panel .conv-list .conv-list-item.current:hover {
-  background: rgb(255 255 255 / 5%);
-}
-
-:root[data-theme='light'] .panel .conv-list .conv-list-item.current:hover {
-  background: rgb(var(--ink) / 3.5%);
 }
 
 :root[data-theme] .panel .conv-list .conv-list-item.current .conv-list-item-title,
@@ -3308,6 +3300,48 @@ type AIStatus =
 :root[data-theme] .panel .conv-list .conv-list-item.current .conv-list-item-badge {
   background: var(--color-accent-100);
   color: var(--color-accent-700);
+}
+
+/* H (2026-11-25, the user's call): rows without lines. Cards flat, hairlines
+   only on round buttons and pills (design-system.md), so the day titles and
+   a little room part the rows; rounded rows, the hover in surface-2; pressed,
+   a row tints (surface-2, a step more under a pointer that hovers: surface-3),
+   the platform's standard for a row (2026-11-26, the user's call: the 0.97
+   shrink moved the text as the conversation came). The line under the title row only while the list is scrolled under it
+   (below); the one over the tools only
+   while more of the list is below. */
+:root:not([data-style='sailor']) .panel .conv-list-day-items {
+  gap: 2px;
+}
+
+:root:not([data-style='sailor']) .panel .conv-list-day-title {
+  padding-inline: 10px;
+}
+
+@media (hover: hover) {
+  :root:not([data-style='sailor'])[data-theme] .panel .conv-list .conv-list-item:hover {
+    background: var(--color-surface-2);
+  }
+}
+
+:root:not([data-style='sailor'])[data-theme] .panel .conv-list .conv-list-item:active {
+  background: var(--color-surface-2);
+}
+
+@media (hover: hover) {
+  :root:not([data-style='sailor'])[data-theme] .panel .conv-list .conv-list-item:active {
+    background: var(--color-surface-3);
+  }
+}
+
+/* The line under the header, in the list and in a conversation alike: only
+   while something is scrolled under it (2026-11-26, the user's call: the
+   platforms' own, iOS's scroll edge, Material's raised bar; the list had
+   none and the conversation always one; Sailor too since 2026-12-01). A conversation opens at its end,
+   so with older messages above it shows; at the list's top it doesn't. */
+:root .panel.history-open .panel-content:not([data-scrolled])::before,
+:root .panel.history-open:not(.conv-open) .panel-content:not([data-more-below])::after {
+  opacity: 0;
 }
 
 
@@ -3348,7 +3382,7 @@ type AIStatus =
    only darkens the chip (with a real pointer: touch screens keep :hover
    after a tap), pressing scales it a touch. Its own hairline stays as it is. */
 @media (hover: hover) {
-  .conv-history-step-board:hover .conv-history-board-open {
+  .conv-history-step-board:hover .conv-history-board-max {
     background: rgb(20 22 30 / 80%);
   }
 }
@@ -3357,10 +3391,18 @@ type AIStatus =
   transform: scale(0.99);
 }
 
-.conv-history-board-open {
+/* Its buttons in its bottom corner, side by side: play (in place), then
+   maximize at the corner. */
+.conv-history-board-buttons {
   position: absolute;
   bottom: 6px;
   inset-inline-end: 6px;
+  display: flex;
+  gap: 10px;
+}
+
+.conv-history-board-open {
+  position: relative;
   width: 30px;
   height: 30px;
   display: flex;
@@ -3377,28 +3419,29 @@ type AIStatus =
   transition: background 0.15s ease, transform 0.15s ease;
 }
 
-/* The tap area, 40px, beyond the chip itself. */
+/* The tap area, 40px, beyond the chip itself (5px each side: the 10px gap
+   between the two shared, not overlapping). */
 .conv-history-board-open::before {
   content: '';
   position: absolute;
-  inset: -6px;
+  inset: -5px;
 }
 
 .conv-history-board-open svg {
   width: 13px;
   height: 13px;
-  /* The triangle's weight sits left of its box: nudged to look centred. */
-  margin-inline-start: 2px;
 }
 
-/* Play points right in both languages (it's media, not reading order). */
-.conv-history-board-open svg:dir(rtl) {
-  margin-inline-start: 0;
-  margin-inline-end: 2px;
+/* Play: the triangle's weight sits left of its box, nudged to look centred
+   (it points right in both languages: media, not reading order). */
+.conv-history-board-play[aria-pressed='false'] svg {
+  margin-left: 2px;
 }
 
-.conv-history-board-open:hover {
-  background: rgb(20 22 30 / 80%);
+@media (hover: hover) {
+  .conv-history-board-open:hover {
+    background: rgb(20 22 30 / 80%);
+  }
 }
 
 .conv-history-board-open:active {
@@ -3558,7 +3601,9 @@ type AIStatus =
 }
 
 :root[data-theme] .panel .panel-slot-options .pannel-message-option {
-  width: 100%;
+  /* As wide as what it says, up to the whole width (a long one wraps). */
+  width: fit-content;
+  max-width: 100%;
   max-height: none;
   margin: 8px 0 0;
   padding: 9px 12px;
@@ -3588,6 +3633,39 @@ type AIStatus =
   :root[data-theme] .panel .panel-slot-options .panel-message {
     font-size: 16px;
   }
+}
+
+/* Over a board that's up (Panel's optionsOverBoard): no box of their own,
+   the board showing through; at its bottom, so what's on it stays in view
+   above them. Each option a frosted white chip with a soft shadow, to read
+   over whatever is drawn under it. Taps between them go through to the
+   board. */
+.panel-content-whiteboard[data-options-over] .panel-slot-options {
+  justify-content: safe flex-end;
+  pointer-events: none;
+}
+
+:root[data-theme] .panel .panel-content-whiteboard[data-options-over] .panel-slot-options .panel-message {
+  pointer-events: auto;
+  width: fit-content;
+  max-width: 100%;
+}
+
+:root[data-theme] .panel .panel-content-whiteboard[data-options-over] .panel-slot-options .pannel-message-option {
+  background: rgb(255 255 255 / 82%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 0 0 1px rgb(20 22 30 / 10%), 0 2px 8px -2px rgb(20 22 30 / 18%);
+}
+
+@media (hover: hover) {
+  :root[data-theme] .panel .panel-content-whiteboard[data-options-over] .panel-slot-options .pannel-message-option:hover {
+    background: rgb(244 245 248 / 92%);
+  }
+}
+
+:root[data-theme] .panel .panel-content-whiteboard[data-options-over] .panel-slot-options .pannel-message-option:active {
+  background: rgb(236 238 242 / 94%);
 }
 
 
@@ -3666,13 +3744,13 @@ type AIStatus =
    mic, mute and speed right beside it; CC, minimize and the conversation at
    the leading side, the conversation at its edge. Where the collapsed icon
    sits too, so it opens into its place. */
-.panel .tools-bar > .controls-right {
+.panel .tools-bar > .bar-row > .controls-right {
   grid-column: 2;
   justify-self: end;
   flex-direction: row-reverse;
 }
 
-.panel .tools-bar > .control-group {
+.panel .tools-bar > .bar-row > .control-group {
   grid-column: 1;
   justify-self: start;
   flex-direction: row-reverse;
@@ -3800,8 +3878,17 @@ type AIStatus =
   visibility: hidden;
 }
 
+/* Faded in once ready (the user, 2026-11-20: not appearing at once), a
+   touch slower than the text, rising from a hair smaller. */
 .conv-history-step-board:has(iframe.html-board[data-ready]) {
-  animation: page-image-in 200ms ease both;
+  animation: chat-board-in 480ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes chat-board-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3824,10 +3911,15 @@ type AIStatus =
    see lib/playbackLayout.ts)
    ================================= */
 
+/* No row under the board: the tabs keep their height without it. */
+html[data-playback-layout='overlay'] .panel {
+  --playback-row: 0px;
+}
+
 /* The row under the board is gone: the board takes its room (its 40px and
    the 10px gap above it), the panel keeping its height. */
 .panel.playback-overlay:not(.step-open) .panel-content-whiteboard.visible {
-  height: 314px;
+  height: calc(314px - var(--board-cut, 0px));
 }
 
 .panel.playback-overlay .panel-content-main {
@@ -3836,19 +3928,19 @@ type AIStatus =
 
 @media (max-width: 600px) {
   .panel.playback-overlay:not(.step-open) .panel-content-whiteboard.visible {
-    height: 364px;
+    height: calc(364px - var(--board-cut, 0px));
   }
 }
 
 /* Options in the board's place keep the row under them (there's no board
    for the buttons to go over): the slot back to its height with the row. */
 .panel.playback-overlay:not(.step-open) .panel-content-whiteboard.visible.has-options {
-  height: 264px;
+  height: calc(264px - var(--board-cut, 0px));
 }
 
 @media (max-width: 600px) {
   .panel.playback-overlay:not(.step-open) .panel-content-whiteboard.visible.has-options {
-    height: 314px;
+    height: calc(314px - var(--board-cut, 0px));
   }
 }
 
@@ -3988,6 +4080,30 @@ type AIStatus =
   animation: board-icon-draw 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* And tinted while it draws (the user, 2026-11-20: the board at work shows
+   from the chat, which no longer switches to it): the line in the accent,
+   the board's face washing in the accent with each cycle, in step with it. */
+.board-tab-icon[data-drawing] .board-icon-line {
+  stroke: var(--color-accent-500);
+}
+
+.board-tab-icon[data-drawing] .board-icon-face {
+  fill: var(--color-accent-500);
+  animation: board-icon-tint 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes board-icon-tint {
+  0%, 100% { fill-opacity: 0; }
+  60%, 85% { fill-opacity: 0.22; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-tab-icon[data-drawing] .board-icon-face {
+    animation: none;
+    fill-opacity: 0.18;
+  }
+}
+
 @keyframes board-icon-draw {
   0% {
     stroke-dashoffset: 1;
@@ -4018,7 +4134,9 @@ type AIStatus =
   --tabs-on-bg: #fff;
   --tabs-on-fg: #111;
   display: flex;
-  gap: 2px;
+  /* Room between the tabs (the knowledge tab's count badge sits out past
+     its gem). */
+  gap: 8px;
   padding: 3px;
   border-radius: 15px;
   background: var(--tabs-track);
@@ -4105,6 +4223,13 @@ type AIStatus =
   transition-delay: 0.15s;
 }
 
+/* Left alone while paused (see idleControls in Panel): the buttons and the
+   step's place fade away slowly, rather than the quick fade of playing. */
+.board-playback[data-idle],
+.board-step-position[data-idle] {
+  transition-duration: 0.6s;
+}
+
 /* =================================
    Actions above the panel
    ================================= */
@@ -4149,7 +4274,8 @@ type AIStatus =
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 40px;
+  /* The touch target (design-system.md: at least 44). */
+  height: 44px;
   padding-inline: 14px 16px;
 
   border: 0;
@@ -4176,7 +4302,8 @@ type AIStatus =
   flex: none;
   width: 18px;
   height: 18px;
-  color: var(--color-accent-600);
+  /* Look H's accent (not the old scale's). */
+  color: var(--color-accent);
 }
 
 .panel-action:active {
@@ -4351,6 +4478,52 @@ type AIStatus =
   grid-area: 1 / 1;
 }
 
+/* How many items: a small pill on the ring's top end corner, in the
+   accent, ringed in the tabs' background so it reads apart from the ring. */
+.knowledge-tab-icon > .knowledge-tab-count {
+  position: absolute;
+  top: -10px;
+  inset-inline-end: -12px;
+  min-width: 16px;
+  height: 16px;
+  padding-inline: 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* The gem shines (the items' progress went up a step): a quick pop and a
+   violet glow, once. Reduced motion: the glow only. */
+.knowledge-tab-gem-shine {
+  animation: gem-shine 900ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes gem-shine {
+  0% { scale: 1; filter: none; }
+  30% { scale: 1.3; filter: drop-shadow(0 0 4px #8b6cff); }
+  60% { scale: 0.95; filter: drop-shadow(0 0 3px #8b6cff); }
+  100% { scale: 1; filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-tab-gem-shine {
+    animation-name: gem-shine-still;
+  }
+
+  @keyframes gem-shine-still {
+    0%, 100% { filter: none; }
+    40% { filter: drop-shadow(0 0 4px #8b6cff); }
+  }
+}
+
 .panel-tab .knowledge-tab-icon svg.knowledge-ring {
   width: 24px;
   height: 24px;
@@ -4480,12 +4653,12 @@ type AIStatus =
   border-top: 1px solid color-mix(in oklch, var(--color-text) 8%, transparent);
 }
 
-/* Terms: a grid of tiles, 3 across (2 on a phone), each its level and
+/* Terms: a grid of tiles, 2 across, each its level and
    name, its definition, and Explain at the bottom, at its end; the tiles
    of a row as tall as the tallest. */
 .knowledge-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding-block: 6px 4px;
 }
@@ -4529,7 +4702,8 @@ type AIStatus =
 .knowledge-item-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  /* Explain at the end (the level is the gem's, by the name). */
+  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -4693,4 +4867,2996 @@ type AIStatus =
 .knowledge-grid .knowledge-item[data-type] .knowledge-item-type {
   background: color-mix(in oklch, var(--knowledge-type, var(--color-text)) 18%, transparent);
   color: var(--color-text);
+}
+
+
+/* =================================
+   Look H (decided 2026-10-30; docs/design-system.md, Rollout): the panel is
+   a bottom sheet docked to the screen's bottom edge (data-panel-position
+   'sheet', fixed), solid (data-panel-style 'solid', fixed), at most 560 wide
+   (tokens' companionSheetMax, 2026-10-31; it was Material 3's 640) and
+   centred (the phone's tablet panel), its top corners the sheet radius
+   (28), H's surface and sheet shadow (a hairline and a soft upward shadow;
+   in dark a lit top edge); idle, it folds to the corner icon
+   (data-panel-collapse 'on', fixed). One column at every width, as the
+   phone's and tablet's: the board on top, the captions (muted) under it,
+   each across the panel (the narrow screens' stacking, below, for all).
+   ================================= */
+.panel:not(.collapsed) {
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  background: var(--color-surface);
+  backdrop-filter: none;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--shadow-sheet);
+}
+:root[data-theme='light'][data-panel-position='sheet'] .panel:not(.collapsed),
+:root[data-theme='dark'][data-panel-position='sheet'] .panel:not(.collapsed),
+:root[data-theme='dark'][data-panel-position='sheet'][data-panel-style='solid'] .panel:not(.collapsed) {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+}
+:root[data-panel-position='sheet'] .panel:not(.collapsed) {
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+}
+:root[data-panel-position='sheet'] .panel.up:not(.collapsed) {
+  border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
+}
+
+/* H's tabs (the phone's bar): one track on the surface's second tone, the
+   chosen one in ink. */
+.panel .panel-tabs,
+:root[data-theme='light'] .panel .panel-tabs,
+:root[data-theme='dark'] .panel .panel-tabs {
+  --tabs-track: var(--color-surface-2);
+  --tabs-fg: var(--color-text);
+  --tabs-hover: var(--color-surface-3);
+  --tabs-on-bg: var(--color-primary);
+  --tabs-on-fg: var(--color-primary-foreground);
+}
+
+/* H's field (the phone's: 48 tall on the page's colour, the field's
+   corners; typing, its edge a step stronger, never the accent). */
+.panel .tools-bar .input-wrapper,
+:root[data-theme='light'] .panel .tools-bar .input-wrapper,
+:root[data-theme='dark'] .panel .tools-bar .input-wrapper {
+  height: 48px;
+  border-radius: var(--radius-field);
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text);
+}
+.panel .tools-bar .input-wrapper:focus-within,
+:root[data-theme='light'] .panel .tools-bar .input-wrapper:focus-within,
+:root[data-theme='dark'] .panel .tools-bar .input-wrapper:focus-within {
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+/* The tools under the content, with the 48 field: 8 more. */
+.panel {
+  --tools-height: 118px;
+}
+
+/* One column at every width (the user's call, 2026-10-30, as the phone):
+   the board on top, the captions under it, each across the 560 panel less
+   its padding (the board 2 x 8, captions alone 2 x 15); usePanelLayout
+   measures these, so it animates as before. */
+.panel.panel-content-2:not(.collapsed),
+.panel.panel-content-2.minimized:not(.collapsed) {
+  width: min(560px, 100vw);
+}
+.panel-content-1 .panel-content-main.visible {
+  width: min(530px, calc(100vw - 30px));
+  flex: 0 0 auto;
+}
+.panel-content-whiteboard.visible {
+  width: min(544px, calc(100vw - 16px));
+  flex: 0 0 auto;
+}
+.panel-content-2 .panel-content {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.panel.panel-content-2:not(.minimized) .panel-content,
+.panel.panel-content-2.has-playback:not(.minimized) .panel-content {
+  height: auto;
+  min-height: 0;
+}
+.panel-content-2 .panel-content-main.visible {
+  width: auto;
+  flex: none;
+  margin-inline: 7px;
+  max-height: 35vh;
+  overflow-y: auto;
+}
+.panel.panel-content-2.has-playback .panel-content-main {
+  margin-bottom: 0;
+}
+
+/* =================================
+   Look H: the bar's buttons, the chat, the options and the conversation
+   list (the phone's CompanionPanel, ChatArea, ConversationList), in both
+   themes; the old ones' trial variants above are overridden here.
+   ================================= */
+
+/* Round buttons (mute, speed, page tools): 44, on the surface's second
+   tone; hover a step darker where there's a pointer; on (muted, a changed
+   speed, the page tools open): ink. Press: a slight scale, no ring. */
+.panel .control-btn,
+:root[data-theme='light'] .panel .control-btn,
+:root[data-theme='dark'] .panel .control-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  transition: transform 100ms var(--ease-enter), background-color 150ms;
+}
+.panel .control-btn:active { transform: scale(0.97); }
+@media (hover: hover) {
+  .panel .control-btn:hover:not(:disabled),
+  :root[data-theme='light'] .panel .control-btn:hover:not(:disabled),
+  :root[data-theme='dark'] .panel .control-btn:hover:not(:disabled) {
+    background: var(--color-surface-3);
+    color: var(--color-text);
+  }
+}
+.panel .control-btn:is(.active, .on, .changed, [aria-pressed='true']),
+:root[data-theme='light'] .panel .control-btn:is(.active, .on, .changed, [aria-pressed='true']),
+:root[data-theme='dark'] .panel .control-btn:is(.active, .on, .changed, [aria-pressed='true']) {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+/* The mic: the same round; on (listening), the live tint and ink. */
+.panel .mic-btn.on,
+:root[data-theme='light'] .panel .mic-btn.on,
+:root[data-theme='dark'] .panel .mic-btn.on,
+.panel .mic-btn.on:hover:not(:disabled) {
+  background: var(--color-live-tint);
+  color: var(--color-live-ink);
+}
+
+/* The user's message: ink, its corner on the user's side small. */
+.panel .conv-history-user,
+:root[data-theme='light'] .panel .conv-history-user,
+:root[data-theme='dark'] .panel .conv-history-user {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-size: 14.5px;
+  line-height: 22px;
+}
+
+/* The companion's answer, captions and messages: the surface's second
+   tone, the text's colour (one bubble per answer, its steps as sections
+   with a hairline between them). */
+.panel .conv-history-answer,
+.panel .panel-caption,
+.panel .panel-message,
+:root[data-theme='light'] .panel :is(.conv-history-answer, .panel-caption, .panel-message),
+:root[data-theme='dark'] .panel :is(.conv-history-answer, .panel-caption, .panel-message) {
+  --answer-bg: var(--color-surface-2);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  filter: none;
+  box-shadow: none;
+}
+.panel .panel-caption::after,
+.panel .panel-message::after {
+  background: var(--color-surface-2);
+}
+.panel .conv-history-step + .conv-history-step {
+  border-top-color: var(--color-surface-3);
+}
+/* The answer's text a little taller (1.7, the Body line; it was 1.55:
+   2026-11-25, the user's call). Sailor keeps its own 26 on 16. */
+.panel .conv-history-step {
+  line-height: 1.7;
+}
+
+/* An option to answer with: the surface, a stronger hairline edge, 16
+   corners; pressed, a tint (no ring). */
+.panel .pannel-message-option,
+:root[data-theme='light'] .panel .pannel-message-option,
+:root[data-theme='dark'] .panel .pannel-message-option {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: none;
+  transition: transform 100ms var(--ease-enter), background-color 150ms;
+}
+.panel .pannel-message-option:active {
+  transform: scale(0.98);
+  background: var(--color-surface-3);
+}
+
+.panel .conv-list-item-date { color: var(--color-text-muted); }
+/* The list by day (core's conversationDays: today, yesterday, earlier; the
+   user's call, 2026-11-16, both themes): each day's name over its rows. */
+.conv-list-day { display: flex; flex-direction: column; flex: none; }
+/* A later day's title in the middle of the room between the days: 4 above it, 4 below (2026-11-26, the user's calls:
+   it sat low, 18 above and 4 below; centred at 11, then 7, then less still); the phone's alike. The first keeps a little above it. */
+.conv-list-day + .conv-list-day { margin-top: 4px; }
+.conv-list-day-title { margin: 0; padding: 0 4px 4px; font-size: 13px; font-weight: 600; color: var(--color-text-muted); }
+.conv-list-day:first-child .conv-list-day-title { padding-top: 6px; }
+.conv-list-day-items { display: flex; flex-direction: column; }
+/* A new conversation: a few ways to start (stand-ins, docs/waiting.md). */
+.conv-starters-state { flex-direction: column; gap: 14px; text-align: center; }
+.conv-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.conv-starter { height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--color-surface-2); color: var(--color-text); font: inherit; font-size: 14px; font-weight: 500; transition: transform 100ms; }
+.conv-starter:active { transform: scale(0.97); }
+@media (hover: hover) { .conv-starter:hover { background: var(--color-surface-3); } }
+/* None yet: what to do, and Add an image (the + menu's Image). */
+.conv-files-empty { flex-direction: column; gap: 12px; text-align: center; }
+.conv-files-empty-art { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 18px; background: var(--color-surface-2); color: var(--color-text-muted); }
+.conv-files-empty-art svg { width: 26px; height: 26px; }
+.conv-files-add { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--color-surface-2); color: var(--color-text); font: inherit; font-size: 15px; font-weight: 600; transition: transform 100ms; }
+.conv-files-add:active { transform: scale(0.97); }
+.conv-files-add:disabled { opacity: 0.45; }
+.conv-files-add svg { width: 16px; height: 16px; }
+.panel .conv-header-new {
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+/* The tabs' labels in the title font (font roles: tabs are title). */
+.panel .panel-tab {
+  font-family: var(--font-title);
+}
+
+
+/* =================================
+   The companion's bubble
+   ================================= */
+
+/* An answer's options, right over the AI icon (CompanionBubble; on trial,
+   lib/optionsPlace; the user's design, 2026-10-31): the companion speaking,
+   so the AI's own treatment, the aurora (design-system.md, "Reserved for
+   the AI": teal 28% and violet 30%, half that in dark), rising from its
+   bottom corner by the icon over the surface; a hairline and the floating
+   shadow, as floating layers. Sized to its options, at most 340 wide. Its
+   tail's tip over the icon's middle (CompanionBubble places it: its square
+   corner 3px past the middle, towards the panel's middle). The options
+   stay flat, as the panel's (surface, a stronger hairline, 16 corners).
+   Collapsed: a 40 chip, the same aurora and tail. */
+.controls-right {
+  position: relative;
+}
+
+.companion-bubble {
+  --bubble-teal: rgb(96 225 210 / 28%);
+  --bubble-violet: rgb(168 150 255 / 30%);
+  --bubble-edge: var(--color-card-ring);
+  /* The bubble's colour at its tail's corner: the teal at its strongest,
+     flat round there. */
+  --bubble-tail: color-mix(in srgb, rgb(96 225 210) 28%, var(--color-surface));
+  --bubble-from: left 0 bottom 0;
+
+  position: absolute;
+  z-index: 6;
+  /* The tip 3px above the icon's face (the button's 6px round it). */
+  bottom: calc(100% + 4px);
+  width: max-content;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+/* Its place and its tail's shift follow its size as it changes (registered, so the shift can change smoothly). */
+@property --tail-shift {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+.companion-bubble[data-toward='centre'] {
+  transition: left 260ms cubic-bezier(0.2, 0, 0, 1), --tail-shift 260ms cubic-bezier(0.2, 0, 0, 1);
+  /* (Its pop, folding or unfolding: from its arrow's tip.) */
+  transform-origin: calc(50% + var(--tail-shift, 0px)) calc(100% + 7px);
+}
+
+/* Folding or unfolding (both alike, the phone's, 2026-12-01): the size changes smoothly, then the whole bubble pops a
+   little past its size and settles. Two names, so each fold runs it again (CompanionBubble's data-pop). */
+@keyframes companion-bubble-pop-a {
+  0%, 34% { scale: 1; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+  57% { scale: 1.05; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  100% { scale: 1; }
+}
+@keyframes companion-bubble-pop-b {
+  0%, 34% { scale: 1; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+  57% { scale: 1.05; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  100% { scale: 1; }
+}
+.companion-bubble[data-pop='a']:not([data-gone]) { animation: companion-bubble-pop-a 470ms linear; }
+.companion-bubble[data-pop='b']:not([data-gone]) { animation: companion-bubble-pop-b 470ms linear; }
+
+.companion-bubble[data-toward='left'] {
+  --bubble-from: right 0 bottom 0;
+  align-items: flex-end;
+}
+
+:root[data-theme='dark'] .companion-bubble {
+  --bubble-teal: rgb(96 225 210 / 14%);
+  --bubble-violet: rgb(168 150 255 / 15%);
+  --bubble-edge: rgb(255 255 255 / 10%);
+  --bubble-tail: color-mix(in srgb, rgb(96 225 210) 14%, var(--color-surface));
+}
+
+.companion-bubble-box {
+  position: relative;
+  isolation: isolate;
+  color: var(--color-text);
+  background:
+    radial-gradient(240px 120px at var(--bubble-from), var(--bubble-teal) 0, var(--bubble-teal) 12%, transparent 70%),
+    radial-gradient(80% 85% at var(--bubble-violet-x, 50%) 125%, var(--bubble-violet), transparent 70%),
+    var(--color-surface);
+  box-shadow: 0 0 0 1px var(--bubble-edge), var(--shadow-floating);
+  pointer-events: auto;
+  transform-origin: -3px calc(100% + 6px);
+  /* Its size: the open content's, or the tab's folded (CompanionBubble's --bubble-w/-h), changing between them as one
+     bubble (the user, 2026-12-01). Its coming and going: see below (the phone's motion, 2026-12-01). */
+  width: var(--bubble-w);
+  height: var(--bubble-h);
+  transition: transform 0s, opacity 0s, visibility 0s, width 260ms cubic-bezier(0.2, 0, 0, 1), height 260ms cubic-bezier(0.2, 0, 0, 1), border-radius 260ms cubic-bezier(0.2, 0, 0, 1), box-shadow 0s;
+}
+
+/* Coming in (every look, the phone's): from half its size at its arrow's tip, Back Out (once past, then settling),
+   the fade quick. */
+@keyframes companion-bubble-grow {
+  from { scale: 0.5; }
+}
+@keyframes companion-bubble-show {
+  from { opacity: 0; }
+}
+.companion-bubble:not([data-gone]) .companion-bubble-box {
+  animation: companion-bubble-grow 360ms cubic-bezier(0.34, 1.56, 0.64, 1), companion-bubble-show 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.companion-bubble[data-toward='left'] .companion-bubble-box,
+.companion-bubble[data-toward='left'] .companion-bubble-tab {
+  transform-origin: calc(100% + 3px) calc(100% + 6px);
+}
+
+/* The open content and the tab's, each its own size (measured: the bubble's), at the bubble's foot, in its middle;
+   one fading out as the other fades in (the open content first out, last in). */
+.companion-bubble-content {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 48px));
+  padding: 10px 12px 12px;
+  /* (Its fades the phone's: on the fold's curve, out over its first quarter, in over its last; 2026-12-01.) */
+  transition: opacity 260ms linear(0, 0, 0, 0, 0, 0, 0, 0, 0, 0.113, 0.268, 0.4, 0.511, 0.606, 0.687, 0.756, 0.814, 0.862, 0.902, 0.934, 0.959, 0.978, 0.99, 0.998, 1), visibility 0s;
+}
+
+.companion-bubble[data-collapsed] .companion-bubble-content {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 260ms linear(0, 0.075, 0.398, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1), visibility 0s 260ms;
+}
+
+.companion-bubble-box {
+  border-radius: 18px;
+  /* Square where the tail comes out (by the icon, whatever the language). */
+  border-bottom-left-radius: 0;
+}
+
+.companion-bubble[data-toward='left'] .companion-bubble-box {
+  border-bottom-left-radius: 18px;
+  border-bottom-right-radius: 0;
+}
+
+.companion-bubble-label {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Captions: 15px, two lines at most (the one being said kept in view,
+   moving up a line as it goes), about half the panel wide alone; as the
+   options' question, as wide as they let it. */
+.companion-bubble-caption {
+  position: relative;
+  max-height: calc(2 * 1.65em);
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.65;
+  scroll-behavior: smooth;
+}
+
+.companion-bubble-caption:not(:last-child) {
+  margin-bottom: 8px;
+}
+
+.companion-bubble[data-caption-only] .companion-bubble-content {
+  /* Never a sliver for a short line (a lone sign or word, 2026-12-01): a proper bubble. */
+  min-width: min(160px, calc(100vw - 80px));
+  max-width: min(250px, calc(100vw - 80px));
+  padding: 9px 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion-bubble-caption {
+    scroll-behavior: auto;
+  }
+}
+
+.companion-bubble-options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.companion-bubble-option {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 17px;
+  line-height: 25px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: transform 100ms cubic-bezier(0.2, 0, 0, 1), background-color 100ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.companion-bubble-option math {
+  display: inline math;
+  font-size: 0.95em;
+  color: inherit;
+}
+
+.companion-bubble-option svg {
+  display: inline-block;
+  max-height: 20px;
+  width: auto;
+  vertical-align: middle;
+}
+
+@media (hover: hover) {
+  .companion-bubble-option:hover {
+    background: var(--color-surface-2);
+  }
+}
+
+.companion-bubble-option:active {
+  background: var(--color-surface-2);
+  transform: scale(0.97);
+}
+
+.companion-bubble-option:focus-visible,
+.companion-bubble-tab:focus-visible {
+  outline: none;
+  filter: brightness(0.94);
+}
+
+.companion-bubble-tab {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  height: 40px;
+  padding-inline: 12px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--color-text);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 260ms linear(0, 0.047, 0.249, 0.639, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1), visibility 0s 260ms, transform 100ms cubic-bezier(0.2, 0, 0, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.companion-bubble[data-toward='left'] .companion-bubble-tab {
+  border-bottom-left-radius: 999px;
+  border-bottom-right-radius: 0;
+}
+
+.companion-bubble-tab > svg:not(.companion-bubble-tail) {
+  width: 18px;
+  height: 18px;
+  color: var(--color-accent);
+}
+
+.companion-bubble-count {
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background: var(--color-accent-tint);
+  color: var(--color-accent);
+  font-family: var(--font-title);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+}
+
+.companion-bubble-tab:active {
+  transform: scale(0.97);
+}
+
+/* The tail: under the square corner (physical left going right, mirrored
+   going left), its outer edge over the bubble's hairline. */
+.companion-bubble-tail {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: -4px;
+  width: 11.2px;
+  height: 7px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.companion-bubble[data-toward='left'] .companion-bubble-tail {
+  left: auto;
+  right: -4px;
+  transform: scaleX(-1);
+}
+
+.companion-bubble-tail-fill {
+  fill: var(--bubble-tail);
+}
+
+/* Centred over the deck's companion (the icon in the panel's middle): the
+   bubble's middle over it, all its corners round, its tail in its middle,
+   the aurora rising from its bottom middle (CompanionBubble's 'centre'). */
+.companion-bubble[data-toward='centre'] {
+  /* The aurora rises from over the tail (shifted with it towards the icon), and the tail is the box's colour there:
+     the teal at its full strength over the violet (58% of it at the box's foot) over the surface (2026-12-01). */
+  --bubble-from: calc(50% + var(--tail-shift, 0px)) 100%;
+  --bubble-violet-x: calc(50% + var(--tail-shift, 0px));
+  --bubble-tail: color-mix(in srgb, rgb(96 225 210) 28%, color-mix(in srgb, rgb(168 150 255) 17.4%, var(--color-surface)));
+  align-items: center;
+}
+:root[data-theme='dark'] .companion-bubble[data-toward='centre'] {
+  --bubble-tail: color-mix(in srgb, rgb(96 225 210) 14%, color-mix(in srgb, rgb(168 150 255) 8.7%, var(--color-surface)));
+}
+.companion-bubble[data-toward='centre'] .companion-bubble-box {
+  border-radius: 18px;
+  /* Grows from its tail's tip, wherever the tail is (CompanionBubble's --tail-shift). */
+  transform-origin: calc(50% + var(--tail-shift, 0px)) calc(100% + 7px);
+}
+
+/* Folded: the tab's size and its round ends; the tab's content in over the last part, after the open one's out over
+   the first (the phone's). */
+.companion-bubble[data-collapsed] .companion-bubble-box {
+  border-radius: 20px;
+}
+.companion-bubble[data-collapsed] .companion-bubble-tab {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 260ms linear(0, 0, 0, 0, 0, 0, 0.018, 0.19, 0.33, 0.445, 0.543, 0.625, 0.695, 0.754, 0.805, 0.848, 0.884, 0.914, 0.939, 0.959, 0.974, 0.986, 0.994, 0.999, 1), visibility 0s, transform 100ms cubic-bezier(0.2, 0, 0, 1);
+}
+.companion-bubble[data-toward='centre'] .companion-bubble-tail {
+  /* Shifted towards the icon when the bubble is pushed in from the panel's edge (CompanionBubble). */
+  left: calc(50% - 5.6px + var(--tail-shift, 0px));
+  right: auto;
+  transform: none;
+}
+
+.companion-bubble-tail-edge {
+  fill: none;
+  stroke: var(--bubble-edge);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Gone (answered; the phone's, 2026-12-01): the whole of it shrinks into its arrow's tip, to nothing; its content
+   fades over the first half, its shadow goes first, and it fades only at the very end. */
+.companion-bubble[data-gone] .companion-bubble-box {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0);
+  box-shadow: 0 0 0 1px var(--bubble-edge);
+  pointer-events: none;
+  /* (The phone's: its shadow gone by 40% of the shrink, the bubble faded only over its last 30%.) */
+  transition: transform 260ms cubic-bezier(0.3, 0, 1, 1), opacity 260ms linear(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.068, 0.248, 0.431, 0.617, 0.806, 1), visibility 0s 260ms, width 0s, height 0s, border-radius 0s, box-shadow 260ms linear(0, 0.014, 0.05, 0.102, 0.166, 0.239, 0.321, 0.41, 0.505, 0.605, 0.709, 0.818, 0.93, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+}
+@keyframes companion-bubble-content-out {
+  to { opacity: 0; }
+}
+.companion-bubble[data-gone] .companion-bubble-tab,
+.companion-bubble[data-gone] .companion-bubble-content {
+  pointer-events: none;
+  /* (Over the first half of the shrink, on its curve: the phone's.) */
+  animation: companion-bubble-content-out 260ms linear(0, 0.011, 0.04, 0.081, 0.132, 0.191, 0.257, 0.328, 0.404, 0.484, 0.567, 0.654, 0.744, 0.837, 0.932, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion-bubble-box,
+  .companion-bubble-tab,
+  .companion-bubble-option {
+    transform: none !important;
+  }
+  .companion-bubble,
+  .companion-bubble .companion-bubble-box {
+    scale: none !important;
+    animation-name: none !important;
+  }
+  .companion-bubble:not([data-gone]) .companion-bubble-box {
+    animation: companion-bubble-show 160ms ease !important;
+  }
+}
+
+/* A topic's summary under its name (the knowledge tab): reading text. */
+.knowledge-section-summary {
+  margin: 2px 0 10px;
+  max-width: 60ch;
+  font: inherit;
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: var(--color-text);
+}
+
+/* A tile opens its item's view: press feedback, a tint on hover. */
+.knowledge-grid .knowledge-item[data-opens] {
+  cursor: pointer;
+  outline: none;
+  transition: transform 100ms, background-color 120ms;
+}
+
+.knowledge-grid .knowledge-item[data-opens]:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .knowledge-grid .knowledge-item[data-opens]:hover {
+    background: color-mix(in oklch, var(--color-text) 8%, transparent);
+  }
+}
+
+/* The knowledge tab's header (the conversation's band): its title, then
+   the detailed / brief toggle at the end. */
+.knowledge-head,
+.conv-head.knowledge-head:has(> .conv-header-back) {
+  justify-content: space-between;
+  /* The other heads' row height (their 32px buttons), so a head of a name
+     alone (search, notes) has it in the middle, not high (2026-11-14). */
+  min-height: 32px;
+  /* Not the conversation's room for centring its tabs: the toggle sits at
+     the row's end, at the panel's 15px. */
+  padding-inline-end: 0;
+}
+
+.knowledge-head-title {
+  /* It takes the row's room: next to Back when an item is open (not pushed
+     to the far end), the toggle at the end otherwise. */
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Detailed: each item open, as a card, one after another. */
+.knowledge-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block: 6px 4px;
+}
+
+/* Detailed cards: as the chat's answer bubbles (the surface's second
+   tone, their corners, their text: 14px, 14.5px on a phone, the same
+   spacing). The presentation's spacing is its own (PresentationView, flat
+   on a card: the same as the topic page's); only what's the panel's is
+   here. */
+.knowledge-card {
+  border-radius: 16px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  /* Text for reading, not chatting (the panel mockup's B, 2026-11-08): 16
+     on a 1.8 line, lines kept to about 60 letters, its parts further apart
+     than its lines. The chat keeps 14 / 1.55. */
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+.knowledge-card .presentation-root {
+  gap: 16px;
+}
+
+.knowledge-card :is(p, li, dd) {
+  max-width: 60ch;
+}
+
+/* Chips and pills (a formula's symbols, examples) a shade off the card:
+   on the card's own tone (the surface's second) they'd vanish. */
+.knowledge-card .presentation-root [class*='bg-surface-2'] {
+  background: var(--color-surface-3);
+}
+
+/* The reading text (not labels or badges) at the card's size. A formula's
+   symbols and meanings keep their own (as on every other card). */
+.knowledge-card :is([class*='text-[13.5px]'], [class*='text-[14px]'], [class*='text-[14.5px]'], [class*='text-[15px]'], [class*='text-[15.5px]'], [class*='text-base']):not(.presentation-vars *) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+
+
+/* A topic's pages under its summary (the knowledge tab): small pills in a
+   wrapping row; the open page solid in ink, saying "this page"; the others
+   a tint, turning the reader there. */
+.knowledge-topic-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.knowledge-topic-page {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform 100ms, background-color 120ms;
+}
+
+button.knowledge-topic-page:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  button.knowledge-topic-page:hover {
+    background: var(--color-surface-3);
+  }
+}
+
+.knowledge-topic-page[data-here] {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  cursor: default;
+}
+
+/* The mic in the text box, before +: +'s round (input-attach-btn); on
+   (listening), the live tint and ink, as the mic was in the bar. */
+.panel .input-mic-btn.on,
+.panel .input-mic-btn.on:hover:not(:disabled) {
+  background: var(--color-live-tint);
+  color: var(--color-live-ink);
+}
+
+/* The panel over the page (not the side column, which has its own): lifted
+   (the panel mockup's depth 2, 2026-11-08): a hairline ring and a long soft
+   shadow rising above it, so it reads as a layer over the page; in dark,
+   where a shadow barely shows, the ring's top a touch lit. One line at its
+   edge (2026-11-14, the phone's too): a tight shadow above the ring, and in
+   dark a lit line inside it, read as a double line. Styling only. */
+.panel:not(.collapsed):not(.side),
+:root[data-theme='light'] .panel:not(.collapsed):not(.side),
+:root[data-theme='light'][data-panel-position='sheet'] .panel:not(.collapsed):not(.side) {
+  box-shadow: 0 0 0 1px var(--color-border), 0 -24px 50px -16px rgba(18, 20, 28, 0.42);
+}
+:root[data-theme='dark'] .panel:not(.collapsed):not(.side),
+:root[data-theme='dark'][data-panel-position='sheet'] .panel:not(.collapsed):not(.side),
+:root[data-theme='dark'][data-panel-position='sheet'][data-panel-style='solid'] .panel:not(.collapsed):not(.side) {
+  box-shadow: 0 -1px 0 0 color-mix(in oklch, var(--color-border-strong), white 10%), 0 0 0 1px var(--color-border-strong), 0 -24px 50px -16px rgba(0, 0, 0, 0.75);
+}
+
+/* =================================
+   Knowledge above the panel (trial: lib/knowledgePlace 'above')
+   ================================= */
+
+/* Over the panel: the knowledge card (when open), then the buttons row
+   (the knowledge toggle, the step's page) between it and the panel. As
+   wide as the panel, 8px apart. */
+.panel-above {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.panel-above > * {
+  pointer-events: auto;
+}
+
+.panel-above-actions {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+}
+
+/* The toggle: a round button with the tab's gem and count. */
+.panel-action.panel-action-knowledge {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+
+.panel-action.panel-action-knowledge.on {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+/* The card: the panel's surface and corners, lifted as the panel is; its
+   header the knowledge tab's, its list scrolling under it. */
+.knowledge-above {
+  display: flex;
+  flex-direction: column;
+  height: min(52dvh, 520px);
+  border-radius: 24px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border), 0 -2px 6px rgba(18, 20, 28, 0.08), 0 -20px 44px -16px rgba(18, 20, 28, 0.38);
+  overflow: hidden;
+  animation: panel-actions-in 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+:root[data-theme='dark'] .knowledge-above {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px var(--color-border-strong), 0 -20px 44px -16px rgba(0, 0, 0, 0.75);
+}
+
+.knowledge-above-head {
+  flex: none;
+}
+
+.knowledge-above-body {
+  flex: 1 1 0;
+  min-height: 0;
+  background: var(--section, transparent);
+}
+
+/* In the side column (landscape): no longer over the panel but its upper
+   half, the panel's parts the lower; the buttons row between them. */
+.panel.side > .panel-above {
+  position: static;
+  order: -1;
+  padding: 8px 8px 0;
+}
+
+.panel.side > .panel-above.open {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.panel.side > .panel-above.open .knowledge-above {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+/* The panel collapsed to the AI icon: the buttons beside the icon, at its
+   leading side (the knowledge nearest it), centred on it; an open card
+   above the icon, from its trailing edge, a panel's width. */
+.panel.collapsed > .panel-above {
+  display: contents;
+}
+
+.panel.collapsed .panel-above-actions {
+  position: absolute;
+  /* 10px from the companion's tile (its 58px face sits 3px inside the
+     icon's 64px box). */
+  inset-inline-end: calc(100% + 7px);
+  gap: 10px;
+  align-items: center;
+  /* Not held to the collapsed panel's width (the icon's): they'd shrink. */
+  max-width: none;
+  /* The icon's 64px box sits on the panel's bottom padding (see
+     .panel.collapsed): its middle, less half a 40px button. */
+  bottom: calc(var(--corner-bottom) + 12px);
+  flex-direction: row-reverse;
+  pointer-events: auto;
+}
+
+/* The two beside the collapsed icon (the icons mockup's B, 2026-11-08): the
+   companion's soft squircle, 30% smaller than its 58px face (40), each its
+   own colour (search teal, knowledge violet: the face's two), a white
+   symbol, a soft shadow; the knowledge's count on its corner. Pressed: a
+   slight scale. */
+.panel.collapsed .panel-action.panel-action-knowledge {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 38%;
+  color: #fff;
+  box-shadow: 0 6px 14px -6px rgb(18 20 28 / 45%);
+}
+
+.panel.collapsed .panel-action.panel-action-s {
+  background: linear-gradient(145deg, #2CC7B4, #0F8F82);
+}
+
+.panel.collapsed .panel-action.panel-action-n {
+  background: linear-gradient(145deg, #F7B955, #E0881C);
+}
+
+.panel.collapsed .panel-action.panel-action-k {
+  background: linear-gradient(145deg, #9B84FF, #6A43E8);
+}
+
+.panel.collapsed .panel-action.panel-action-knowledge:active {
+  transform: scale(0.94);
+}
+
+.panel.collapsed .panel-action.panel-action-knowledge svg {
+  width: 20px;
+  height: 20px;
+  color: #fff;
+}
+
+.panel-action .collapsed-count {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -6px;
+  overflow: visible;
+  min-width: 15px;
+  height: 15px;
+  padding-inline: 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  box-shadow: 0 0 0 2px var(--color-bg);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel.collapsed .knowledge-above {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  inset-inline-end: 0;
+  width: min(560px, calc(100vw - 32px));
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-above {
+    animation: none;
+  }
+}
+
+/* The search tab's icon, the tabs' size. */
+.panel-tab .panel-tab-search {
+  width: 20px;
+  height: 20px;
+}
+
+/* --- The trial's bar: the companion and search side by side -------------------
+   Search beside the companion's icon, the same soft squircle; the one in use
+   30% larger (52, the other 40), switching with a short ease. Searching,
+   only the text box and the two stay: the tabs, the voice controls, the
+   content and what's above the panel step aside. */
+.search-control {
+  flex: none;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 38%;
+  background: linear-gradient(145deg, #2CC7B4, #0F8F82);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 6px 14px -6px rgb(18 20 28 / 45%);
+  transition: width 180ms var(--ease-enter, ease), height 180ms var(--ease-enter, ease), transform 100ms ease;
+}
+
+.search-control svg {
+  width: 18px;
+  height: 18px;
+}
+
+.search-control:active {
+  transform: scale(0.94);
+}
+
+.search-control.active {
+  width: 52px;
+  height: 52px;
+}
+
+.search-control.active svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Above the panel, at its top edge on the trailing side, 8px over it: the
+   companion's icon at the edge, search beside it towards the start, their
+   bottoms lined up. What's above the panel otherwise (the knowledge card,
+   the step's page) sits over them. */
+.panel-icons {
+  position: absolute;
+  /* On the panel's top edge, their bottoms just into it (1), their shadows
+     below on it, lined up there; the larger one's extra height goes up. */
+  bottom: calc(100% - 1px);
+  /* In from the panel's trailing edge, well past its rounded corner. */
+  inset-inline-end: 20px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-direction: row-reverse;
+  z-index: 2;
+}
+
+.panel.bar-pair > .panel-above {
+  bottom: calc(100% - 1px + 52px + 8px);
+}
+
+/* Both resting on the edge whatever their size (search's own centring and
+   the icon's margins don't apply here). */
+.panel-icons > .ai-control,
+.panel-icons > .search-control {
+  align-self: flex-end;
+  margin: 0;
+}
+
+/* Notes, after search: the same soft squircle at search's resting size, amber. */
+.notes-control {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 38%;
+  background: linear-gradient(145deg, #F7B955, #E0881C);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: width 180ms var(--ease-enter, ease), height 180ms var(--ease-enter, ease), transform 100ms ease;
+}
+
+.notes-control svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* In use (its tab open): the larger, as search's. */
+.notes-control.active {
+  width: 52px;
+  height: 52px;
+}
+
+.notes-control.active svg {
+  width: 24px;
+  height: 24px;
+}
+
+.notes-control:active {
+  transform: scale(0.94);
+}
+
+.panel-icons > .notes-control {
+  position: relative;
+  align-self: flex-end;
+  margin: 0;
+}
+
+.panel-icons .notes-control::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-inline: 14%;
+  bottom: -3px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(18 20 28 / 32%);
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+:root[data-theme='dark'] .panel-icons .notes-control::after {
+  background: rgb(0 0 0 / 65%);
+}
+
+/* Its tab: coming soon, centred in the area. */
+.notes-soon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.notes-soon-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 38%;
+  background: linear-gradient(145deg, #F7B955, #E0881C);
+  color: #fff;
+}
+
+.notes-soon-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.notes-soon strong {
+  font-family: var(--font-title);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.notes-soon p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* A firm contact shadow under each, only below it: a flat oval just under
+   its bottom edge, a little narrower than it, barely blurred (nothing at
+   its sides or behind it), as resting on the panel. */
+.panel-icons .search-control {
+  position: relative;
+  box-shadow: none;
+}
+
+.panel-icons .search-control::after,
+.panel-icons .ai-control::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-inline: 14%;
+  bottom: -3px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(18 20 28 / 32%);
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+:root[data-theme='dark'] .panel-icons .search-control::after,
+:root[data-theme='dark'] .panel-icons .ai-control::after {
+  background: rgb(0 0 0 / 65%);
+}
+
+/* In the side column: two separate cards, the knowledge above and the
+   panel below (its lower half, from 34 past the middle), the two buttons on
+   the panel's top edge in the gap between them (52 tall, 8 to spare). */
+/* (Over the side column's own placement in styles.css, whatever trial
+   attributes are on the root.) */
+.panel.side.bar-pair,
+:root .panel.side.bar-pair:not(.collapsed),
+:root[data-panel-position] .panel.side.bar-pair:not(.collapsed),
+:root[data-panel-position] .panel.side.bar-pair.panel-content-2:not(.collapsed),
+:root[data-panel-position] .panel.side.bar-pair.panel-content-2.minimized:not(.collapsed) {
+  top: calc(50dvh + 34px);
+  --expanded-height: calc(50dvh - 46px - var(--tools-height) - var(--conv-head-height));
+}
+
+.panel.side.bar-pair > .panel-above {
+  position: fixed;
+  order: 0;
+  top: 12px;
+  bottom: calc(50dvh + 34px);
+  inset-inline-start: auto;
+  inset-inline-end: 12px;
+  width: 420px;
+  padding: 0;
+}
+
+.panel.side.bar-pair > .panel-above .knowledge-above {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  border-radius: 24px;
+  box-shadow: 0 0 0 1px var(--color-border), 0 16px 40px -12px rgba(18, 20, 28, 0.25);
+}
+
+.panel.side.bar-pair > .panel-icons {
+  position: absolute;
+  bottom: 100%;
+  padding: 0;
+}
+
+/* The companion's icon the smaller while searching (40 of its 52). */
+.panel.bar-pair .ai-control {
+  transition: width 180ms var(--ease-enter, ease), height 180ms var(--ease-enter, ease);
+}
+
+/* Above the panel, the companion's face fills its button, as search's tile
+   does: 52 in use, 40 while searching (search's sizes). */
+.panel-icons .ai-control,
+.panel-icons .ai-control .ai-core,
+.panel-icons .ai-control .ai-meter {
+  width: 52px;
+  height: 52px;
+}
+
+.panel.search-mode .panel-icons .ai-control,
+.panel.search-mode .panel-icons .ai-control .ai-core,
+.panel.search-mode .panel-icons .ai-control .ai-meter,
+.panel.notes-mode .panel-icons .ai-control,
+.panel.notes-mode .panel-icons .ai-control .ai-core,
+.panel.notes-mode .panel-icons .ai-control .ai-meter {
+  width: 40px;
+  height: 40px;
+}
+
+.panel-icons .ai-control .ai-core,
+.panel-icons .ai-control .ai-meter {
+  transition: width 180ms var(--ease-enter, ease), height 180ms var(--ease-enter, ease);
+}
+
+/* Searching, the bar is only the field: the tabs and voice controls step
+   aside (the panel's area shows the search, as the conversations' list),
+   their room kept so the panel doesn't change height as it switches
+   (hidden, not removed). */
+.panel.search-mode .tools-bar .control-group,
+.panel.search-mode .controls-right > :not(.ai-control):not(.search-control) {
+  visibility: hidden;
+}
+.panel.search-mode:not(.side) > .panel-above {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-control,
+  .panel.bar-pair .ai-control,
+  .panel-icons .ai-control .ai-core,
+  .panel-icons .ai-control .ai-meter {
+    transition: none;
+  }
+}
+
+/* The trial's knowledge in the shared sheet (over the page): the tab's
+   header and list, outside the panel (so in the page's colours: its icons
+   in ink, not the panel's white). */
+/* Its title row: the title, the detailed / brief toggle at its end. */
+/* The docked sheet's head (its title row, an item's Back): stuck at the top of its scrolling content, on the sheet's
+   own colour, the list going under it. (Its colour set here, not carried down through the scroll box: painted, the
+   box's square corners showed past the sheet's rounded ones, 2026-11-26.) */
+.knowledge-sheet-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--color-surface);
+}
+/* The line under it, only while the list is scrolled under it (Panel.tsx: data-scrolled). */
+.knowledge-sheet-top::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--color-surface-3);
+  opacity: 0;
+  transition: opacity 150ms;
+}
+.knowledge-sheet-top[data-scrolled]::after {
+  opacity: 1;
+}
+/* Its scroll box clipped round at its top (it starts just under the grabber, inside the sheet's rounded corners), so
+   the head's square corners don't show past the sheet's (2026-11-26). */
+.h-sheet-docked > .h-sheet-body {
+  border-start-start-radius: calc(var(--radius-sheet) / 2);
+  border-start-end-radius: calc(var(--radius-sheet) / 2);
+}
+
+.knowledge-sheet-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Close under the grab strip (12 above read as a wide gap). */
+  padding-block: 2px 4px;
+  padding-inline: 18px 12px;
+}
+
+.knowledge-sheet-title-row .conv-header-back {
+  color: var(--color-text);
+}
+
+/* Its title (its × is outside, above its corner). */
+.knowledge-sheet-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.knowledge-sheet-head {
+  height: auto;
+  padding-block: 0;
+  padding-inline: 18px;
+}
+
+/* Tight under the title: the header row and the first topic close up. */
+.knowledge-sheet-head .conv-head {
+  min-height: 0;
+}
+
+.knowledge-sheet-head .conv-header-back {
+  color: var(--color-text);
+}
+
+@media (hover: hover) {
+  .knowledge-sheet-head .conv-header-back:hover {
+    background: var(--color-surface-2);
+  }
+}
+
+.knowledge-sheet-body {
+  padding: 0 14px 20px;
+}
+
+.knowledge-sheet-body .knowledge-body > .knowledge-section:first-child .knowledge-section-title {
+  margin-top: 0;
+}
+
+/* Searching: where to look, chips over the field across the bar (in the
+   tabs' row, which steps aside), scrolling sideways if they don't fit. */
+.panel .tools-bar > .search-options {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 2px 4px;
+}
+
+.panel .tools-bar > .search-options::-webkit-scrollbar {
+  display: none;
+}
+
+.search-option {
+  flex: none;
+  height: 32px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms, transform 100ms;
+}
+
+.search-option:active {
+  transform: scale(0.97);
+}
+
+.search-option.on {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+@media (hover: hover) {
+  .search-option:not(.on):hover {
+    background: var(--color-surface-3);
+  }
+}
+
+
+/* "Go to the page" (the trial, panel open): as before, a floating pill at
+   the panel's leading side, level with the companion's and search's row
+   at its trailing side (its middle with theirs, the larger 52). */
+.panel.bar-pair > .panel-actions {
+  /* Its middle level with the larger 52 beside the companion: 4 + 44 / 2,
+     less the 1 they sit into the panel. */
+  bottom: calc(100% + 3px);
+  inset-inline-start: 0;
+}
+
+/* The side column's lower card (the trial) is about half the column: the
+   board keeps the column's own sizing (styles.css: its width, fitted), only
+   a shorter box, so it and its Previous / Next fit the card (its 320 didn't:
+   the board squeezed to nothing). */
+:root .panel.side.bar-pair .panel-content .panel-content-whiteboard.visible {
+  height: calc(min(240px, 28dvh) - var(--board-cut, 0px));
+}
+
+/* A step's Previous / Play / Next in the bar's first row, in its middle
+   (between the tabs and the voice controls), over them in the grid. */
+.panel .tools-bar > .bar-row > .bar-step-controls {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: center;
+  align-self: center;
+  z-index: 1;
+}
+
+.panel .tools-bar > .bar-row > .bar-step-controls .playback-controls {
+  height: 40px;
+}
+
+.panel.collapsed .tools-bar > .bar-row > .bar-step-controls,
+.panel.search-mode .tools-bar > .bar-row > .bar-step-controls {
+  display: none;
+}
+
+/* The docked sheet open over the panel: the panel's lifted shadow lighter
+   (cast onto the sheet behind it, the full one read heavy): a short, faint
+   one, in both themes. */
+.panel.sheet-docked:not(.collapsed):not(.side),
+:root[data-theme] .panel.sheet-docked:not(.collapsed):not(.side),
+:root[data-theme][data-panel-position] .panel.sheet-docked:not(.collapsed):not(.side),
+:root[data-theme][data-panel-position][data-panel-style] .panel.sheet-docked:not(.collapsed):not(.side) {
+  box-shadow: 0 0 0 1px var(--color-border), 0 -10px 22px -12px rgba(18, 20, 28, 0.18);
+}
+:root[data-theme='dark'] .panel.sheet-docked:not(.collapsed):not(.side),
+:root[data-theme='dark'][data-panel-position] .panel.sheet-docked:not(.collapsed):not(.side),
+:root[data-theme='dark'][data-panel-position][data-panel-style] .panel.sheet-docked:not(.collapsed):not(.side) {
+  box-shadow: 0 -1px 0 0 color-mix(in oklch, var(--color-border-strong), white 10%), 0 0 0 1px var(--color-border-strong), 0 -10px 22px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* Collapse to the icon: a small round arrow beside the companion's icon, at
+   its trailing side, resting on the panel's edge with it (its bottom lined
+   up), quiet (the surface, a hairline, a soft shadow). */
+.panel-collapse-btn {
+  flex: none;
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  /* A hairline, no shadow (the user's call, 2026-11-14: it sits on the panel). */
+  box-shadow: 0 0 0 1px var(--color-border);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 100ms, color 120ms;
+}
+
+.panel-collapse-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.panel-collapse-btn:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) {
+  .panel-collapse-btn:hover {
+    color: var(--color-text);
+  }
+}
+
+/* The collapse arrow out of the icons' row: at the panel's trailing edge
+   (flush with it), 8 above it; the companion and search moved in to leave it
+   room (12 between). */
+.panel-icons > .panel-collapse-btn {
+  position: absolute;
+  /* (The row sits 38 in from the panel's edge and 1 into it.) */
+  inset-inline-end: -38px;
+  bottom: 9px;
+}
+
+.panel.bar-pair:not(.side) > .panel-icons {
+  inset-inline-end: 38px;
+}
+
+/* The bar's round buttons (mute, speed, page tools): smaller circles (36),
+   their icons the same size; the tap area kept at 44 (an invisible ring
+   round each), as the touch target asks. */
+.panel .tools-bar .control-btn,
+:root[data-theme='light'] .panel .tools-bar .control-btn,
+:root[data-theme='dark'] .panel .tools-bar .control-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+}
+
+.panel .tools-bar .control-btn::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+}
+
+/* --- Search results (SearchResults) ------------------------------------------
+   As the conversations' list: a row a passage, on the surface, its text (the
+   words searched for marked in the accent's tint), then its kind, page and
+   book, small and quiet; a tap opens the book at its page. */
+.search-note {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--color-text-muted);
+}
+
+.search-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity 180ms ease;
+}
+
+.search-loading.leaving {
+  opacity: 0;
+}
+
+.search-loading svg {
+  width: 18px;
+  height: 18px;
+  animation: panel-task-spin 1s linear infinite;
+}
+
+.search-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  margin-top: 10px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search-retry svg {
+  width: 16px;
+  height: 16px;
+}
+
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 4px 12px;
+  list-style: none;
+  transition: opacity 150ms ease;
+}
+
+.search-results[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.search-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 100ms, background-color 120ms;
+}
+
+.search-hit:active {
+  transform: scale(0.99);
+}
+
+@media (hover: hover) {
+  .search-hit:hover {
+    background: var(--color-surface-3);
+  }
+}
+
+.search-hit-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.search-hit-text mark {
+  border-radius: 4px;
+  padding-inline: 2px;
+  background: var(--color-accent-tint);
+  color: inherit;
+}
+
+.search-hit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.search-hit-kind {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.search-hit-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.search-hit-page svg {
+  width: 13px;
+  height: 13px;
+}
+
+.search-hit-book {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Its score (Design lab, "Search scores"): at the row's end, small, mono. */
+.search-hit-score {
+  margin-inline-start: auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--color-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+
+/* =================================
+   The companion's deck (lib/companionDeck; the corner, the Design lab's other value)
+   ================================= */
+
+/* Collapsed: the companion's icon at the bottom centre, on a pill: notes at
+   its start side, search at its end (no words). Open: the same pill, in the
+   same place, is the panel's bottom row (no box there) (the panel rises round it, Panel.tsx);
+   the icons never move sideways. 16 from the bottom collapsed, clear of a home bar. */
+:root[data-companion-deck]:not([data-companion-deck='off']) {
+  /* Collapsed, 16 from the bottom, clear of a home bar (open, lower: the drop). */
+  --deck-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  /* The companion's 64px face inside it, 3 above and below. */
+  --deck-pad: 3px;
+  /* Open, the row this much lower (the room under it trimmed), eased there
+     as the panel opens and back as it closes (Panel.tsx). */
+  --deck-drop: 10px;
+  /* Open, notes and search this much nearer the companion (eased there as
+     the panel opens and back as it closes, Panel.tsx). */
+  --deck-pull: 12px;
+  --deck-height: calc(64px + 2 * var(--deck-pad));
+  /* (Notes and search about 22 from the companion.) */
+  --deck-width: 218px;
+}
+
+/* Collapsed: the icon centred (placed by `left`, as the panel's slides use a transform). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.collapsed {
+  inset-inline: auto;
+  left: calc(50% - 32px);
+  /* (The icon inside the pill, its padding above the pill's bottom.) */
+  padding-bottom: calc(var(--deck-bottom) + var(--deck-pad));
+}
+
+/* It doesn't pop in as the panel closes: it was there all along. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.collapsed .ai-control {
+  z-index: 2;
+  /* Once the panel has closed into the deck, the face grows from its open
+     size (52 of 64, below) to its own, in place. */
+  animation: deck-ai-grow 260ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* The pill: the buttons' row stretched round the icon (64 wide, centred
+   in it), notes and search at its two ends. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.collapsed .panel-above-actions {
+  z-index: 1;
+  inset-inline-end: auto;
+  inset-inline-start: calc(32px - var(--deck-width) / 2);
+  bottom: var(--deck-bottom);
+  width: var(--deck-width);
+  height: var(--deck-height);
+  /* The tiles as far from its ends as from its top and bottom. */
+  padding-inline: calc((var(--deck-height) - 40px) / 2);
+  gap: 0;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 999px;
+  /* Its look by the switch's value (the variables, at the section's end). */
+  background: var(--deck-bg);
+  box-shadow: var(--deck-lift);
+}
+
+/* (Trial, lib/deckOverSheet 'bar') The short panel and the docked sheet on it: one width, both centred on the screen
+   (the sheet otherwise follows the open panel's measured width and middle, which needn't be the collapsed deck's). */
+:root[data-deck-over-sheet='bar'] {
+  --deck-bar-width: var(--panel-width, var(--panel-open-width));
+}
+/* (Trial, lib/deckOverSheet 'bar') The docked sheet open over it: the deck's box the open panel, short — as wide as
+   the panel (its measured width, else the open panel's 560 at most), from the screen's bottom up to the room the sheet
+   keeps for it (styles.css: the deck's place, its height and 12), the panel's surface, top corners and lift over a
+   docked sheet, no pill ring. The icons stay where the deck has them, centred (the room each side padded). H only. */
+:root[data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar'] .panel.collapsed.sheet-docked .panel-above-actions {
+  --bar-width: var(--deck-bar-width);
+  inset-inline-start: calc(32px - var(--bar-width) / 2);
+  width: var(--bar-width);
+  bottom: 0;
+  height: calc(var(--deck-bottom) + var(--deck-height) + 12px);
+  padding-top: 12px;
+  padding-bottom: var(--deck-bottom);
+  padding-inline: calc((var(--bar-width) - var(--deck-width)) / 2 + (var(--deck-height) - 40px) / 2);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border), 0 -10px 22px -12px rgba(18, 20, 28, 0.18);
+}
+:root:not([data-style='sailor'])[data-theme='dark'][data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar'] .panel.collapsed.sheet-docked .panel-above-actions {
+  box-shadow: 0 -1px 0 0 color-mix(in oklch, var(--color-border-strong), white 10%), 0 0 0 1px var(--color-border-strong), 0 -10px 22px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* (Trial, lib/deckOverSheet 'bar') The panel open over any other sheet (a phone's width, the sheet rising from the
+   bottom): its lift as over the docked sheet — lighter, cast onto the sheet behind it. */
+@media (max-width: 639.98px) {
+  :root:not([data-style='sailor'])[data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar']:has(.h-sheet[data-state='open']:not(.h-sheet-docked)) .panel:not(.collapsed):not(.side) {
+    box-shadow: 0 0 0 1px var(--color-border), 0 -10px 22px -12px rgba(18, 20, 28, 0.18);
+  }
+  :root:not([data-style='sailor'])[data-theme='dark'][data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar']:has(.h-sheet[data-state='open']:not(.h-sheet-docked)) .panel:not(.collapsed):not(.side) {
+    box-shadow: 0 -1px 0 0 color-mix(in oklch, var(--color-border-strong), white 10%), 0 0 0 1px var(--color-border-strong), 0 -10px 22px -12px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* (Trial, lib/deckOverSheet 'bar') The same under any other sheet open over the collapsed deck — on a phone's width,
+   where sheets rise from the bottom and keep room for the deck (styles.css): the short panel as wide as the sheet
+   (the screen's), both centred; the sheet's room its height. */
+@media (max-width: 639.98px) {
+  :root[data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar']:has(.h-sheet[data-state='open']:not(.h-sheet-docked)) .panel.collapsed .panel-above-actions {
+    --bar-width: 100vw;
+    inset-inline-start: calc(32px - var(--bar-width) / 2);
+    width: var(--bar-width);
+    bottom: 0;
+    height: calc(var(--deck-bottom) + var(--deck-height) + 12px);
+    padding-top: 12px;
+    padding-bottom: var(--deck-bottom);
+    padding-inline: calc((var(--bar-width) - var(--deck-width)) / 2 + (var(--deck-height) - 40px) / 2);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1px var(--color-border), 0 -10px 22px -12px rgba(18, 20, 28, 0.18);
+  }
+  :root:not([data-style='sailor'])[data-theme='dark'][data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar']:has(.h-sheet[data-state='open']:not(.h-sheet-docked)) .panel.collapsed .panel-above-actions {
+    box-shadow: 0 -1px 0 0 color-mix(in oklch, var(--color-border-strong), white 10%), 0 0 0 1px var(--color-border-strong), 0 -10px 22px -12px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Notes at the start, search at the end; their own shadows off (the pill lifts them). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.collapsed .panel-action-n { order: 0; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.collapsed .panel-action-s { order: 2; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.collapsed .panel-action.panel-action-knowledge {
+  box-shadow: var(--deck-tile-lift);
+}
+
+/* Open: room under the bar for the deck's row, up to the pill's top; the
+   bar's field 8 above it (the bar's own 10 under the field cut to 8). The
+   room below is where the collapsed deck sits (nothing moves as the panel
+   opens). */
+:root[data-companion-deck]:not([data-companion-deck='off'])[data-panel-position='sheet'] .panel:not(.collapsed):not(.side) {
+  /* Up to the face at its open size (its 64 box's middle, 32 up from its
+     bottom, plus 26: the face 52 tall). */
+  padding-bottom: calc(var(--deck-bottom) - var(--deck-drop) + var(--deck-pad) + 58px);
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.collapsed):not(.side) .tools-bar {
+  padding-bottom: 8px;
+}
+
+/* The row: the same pill in the same place (the panel is centred on the
+   screen, as the collapsed icon), a quiet step inside the panel. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.collapsed):not(.side) > .panel-icons,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.bar-pair:not(.side) > .panel-icons {
+  top: auto;
+  inset-inline-end: auto;
+  inset-inline-start: calc(50% - var(--deck-width) / 2);
+  bottom: calc(var(--deck-bottom) - var(--deck-drop));
+  width: var(--deck-width);
+  height: var(--deck-height);
+  /* The tiles as far from its ends as from its top and bottom. */
+  padding-inline: calc((var(--deck-height) - 40px) / 2);
+  gap: 0;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 999px;
+  /* Open, no box: the panel itself is its surface (the user's call). */
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Notes, the companion, search; each in its place, sized as collapsed. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons > .notes-control { order: 0; align-self: center; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons > .ai-control { order: 1; align-self: center; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons > .search-control { order: 2; align-self: center; }
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .ai-control,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.search-mode:not(.side) > .panel-icons .ai-control,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.notes-mode:not(.side) > .panel-icons .ai-control {
+  width: 64px;
+  height: 64px;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .ai-control .ai-core,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .ai-control .ai-meter,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.search-mode:not(.side) > .panel-icons .ai-control .ai-core,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.search-mode:not(.side) > .panel-icons .ai-control .ai-meter,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.notes-mode:not(.side) > .panel-icons .ai-control .ai-core,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.notes-mode:not(.side) > .panel-icons .ai-control .ai-meter {
+  width: 58px;
+  height: 58px;
+}
+
+/* Sized as collapsed; the one in use a little larger in place (scaled
+   about its centre: the row doesn't move; no ring, CLAUDE.md). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .search-control,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .search-control.active,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .notes-control,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .notes-control.active {
+  width: 40px;
+  height: 40px;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .search-control svg,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .notes-control svg {
+  /* (The collapsed tiles' glyph size.) */
+  width: 20px;
+  height: 20px;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .search-control.active,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .notes-control.active {
+  transform: scale(1.2);
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .search-control.active:active,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .notes-control.active:active {
+  transform: scale(1.14);
+}
+
+/* No contact shadows (they rest in the pill, not on the panel's edge). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .search-control::after,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .notes-control::after,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .ai-control::after {
+  display: none;
+}
+
+/* The collapse arrow just beyond the pill's end. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons > .panel-collapse-btn {
+  inset-inline-end: -40px;
+  bottom: auto;
+  top: calc(50% - 13px);
+}
+
+/* What sat above the icons (the step's page, the card) comes down onto the panel's top edge. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.bar-pair:not(.side) > .panel-above {
+  bottom: calc(100% + 8px);
+}
+
+
+/* Open, the face 52 (of its 58: the tile in use, 48, never larger), in place; it grows back
+   once collapsed (deck-ai-grow), and shrinks to this as the panel opens
+   (Panel.tsx). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.collapsed):not(.side) > .panel-icons > .ai-control {
+  transform: scale(0.8966);
+}
+
+/* Search or notes in use: the companion a step back from that, in place
+   (after it, so it wins). The easing between the two is Panel.tsx's
+   (deckScales). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.search-mode:not(.collapsed):not(.side) > .panel-icons > .ai-control,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.notes-mode:not(.collapsed):not(.side) > .panel-icons > .ai-control {
+  /* (Its 58px face to the tiles' 40.) */
+  transform: scale(0.69);
+}
+
+@keyframes deck-ai-grow {
+  from {
+    transform: scale(0.8966);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-companion-deck]:not([data-companion-deck='off']) .panel.collapsed .ai-control {
+    animation: none;
+  }
+}
+
+/* The companion's face keeps the collapsed one's drop shadow open too (it
+   came and went at the switch). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.side) > .panel-icons .ai-core.character {
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 28%)) drop-shadow(0 1px 3px rgb(0 0 0 / 20%));
+}
+
+/* Collapsed, the pill's lift fades in as the panel's has gone (it came on at
+   once as the panel landed in it). */
+:root[data-companion-deck='on'] .panel.collapsed .panel-above-actions {
+  animation: deck-lift-in 220ms ease-out both;
+}
+
+@keyframes deck-lift-in {
+  from {
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-companion-deck]:not([data-companion-deck='off']) .panel.collapsed .panel-above-actions {
+    animation: none;
+  }
+}
+
+
+/* The deck's box collapsed: a solid pill, its fill and lift (open, no box:
+   the panel is its surface). Light, then dark. */
+:root[data-companion-deck] {
+  --deck-bg: var(--color-surface);
+  --deck-lift: 0 0 0 1px var(--color-border), 0 1px 2px rgb(18 20 28 / 6%), 0 12px 32px -10px rgb(18 20 28 / 32%);
+  --deck-tile-lift: none;
+}
+
+:root[data-theme='dark'][data-companion-deck] {
+  --deck-bg: var(--color-surface-2);
+  --deck-lift: inset 0 1px 0 rgb(255 255 255 / 7%), 0 0 0 1px var(--color-border-strong), 0 14px 34px -10px rgb(0 0 0 / 80%);
+}
+
+
+/* Open, notes and search drawn in nearer the companion (--deck-pull). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.collapsed):not(.side) > .panel-icons > .notes-control {
+  translate: var(--deck-pull) 0;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel:not(.collapsed):not(.side) > .panel-icons > .search-control {
+  translate: calc(-1 * var(--deck-pull)) 0;
+}
+
+:root[dir='rtl'][data-companion-deck]:not([data-companion-deck='off']) .panel:not(.collapsed):not(.side) > .panel-icons > .notes-control {
+  translate: calc(-1 * var(--deck-pull)) 0;
+}
+
+:root[dir='rtl'][data-companion-deck]:not([data-companion-deck='off']) .panel:not(.collapsed):not(.side) > .panel-icons > .search-control {
+  translate: var(--deck-pull) 0;
+}
+
+/* The reader's side column (landscape) with the deck: its icons the deck's
+   row under the field, inside the panel at its bottom (the bottom panel's,
+   the user's call, 2026-11-14), centred, no box or contact shadows; the
+   tiles 40, the one in use a little larger in place; the companion 52, 40
+   while search or notes is in use (as before). The two cards 12 apart (the
+   gap no longer holds the icons). */
+/* (Doubled classes: over the side column's own placement in styles.css and
+   above, whatever trial attributes are on the root.) */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.panel.side.side.bar-pair.bar-pair:not(.collapsed) {
+  top: calc(50dvh + 6px);
+  padding-bottom: 64px;
+  --expanded-height: calc(50dvh - 18px - var(--tools-height) - var(--conv-head-height) - 64px);
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side.bar-pair > .panel-above {
+  bottom: calc(50dvh + 6px);
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side.bar-pair > .panel-icons {
+  top: auto;
+  bottom: 6px;
+  inset-inline: 0;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons > .notes-control { order: 0; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons > .ai-control { order: 1; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons > .search-control { order: 2; }
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .search-control::after,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .notes-control::after,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .ai-control::after {
+  display: none;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .search-control,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .search-control.active,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .notes-control,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .notes-control.active {
+  width: 40px;
+  height: 40px;
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .search-control svg,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .notes-control svg {
+  width: 20px;
+  height: 20px;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .search-control.active,
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .notes-control.active {
+  transform: scale(1.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .search-control,
+  :root[data-companion-deck]:not([data-companion-deck='off']) .panel.side > .panel-icons .notes-control {
+    transition: none;
+  }
+}
+
+/* =================================
+   The kids' theme «البحّار» / Sailor (docs/kids-theme.md; <html data-style='sailor'>)
+   ================================= */
+
+/* Notes coral and search the sea, round, their white glyphs as H's (the
+   collapsed deck's buttons and the open row's); on the collapsed deck their
+   names under them (aria-label, the words' own), the pill taller by a line
+   so the names sit inside it; open, no names (the user's call). */
+:root[data-style='sailor'] .notes-control,
+:root[data-style='sailor'] .panel.collapsed .panel-action.panel-action-n {
+  border-radius: 999px;
+  background: var(--sailor-deck-notes);
+}
+:root[data-style='sailor'] .search-control,
+:root[data-style='sailor'] .panel.collapsed .panel-action.panel-action-s {
+  border-radius: 999px;
+  background: var(--sailor-deck-search);
+}
+/* The deck as tall and wide as H's, no names under its buttons (the user, 2026-11-19). */
+:root[data-style='sailor'][data-companion-deck]:not([data-companion-deck='off']) {
+  /* The boards' pill: white, a thin line of the shallow water round it, the float shadow. */
+  --deck-bg: var(--color-surface);
+  --deck-lift: 0 0 0 1.5px var(--sailor-waterHi), var(--sailor-shadow-float);
+}
+:root[data-style='sailor'][data-theme='dark'][data-companion-deck]:not([data-companion-deck='off']) {
+  --deck-lift: 0 0 0 1.5px var(--color-surface-2), var(--sailor-shadow-float);
+}
+/* Open, no names: the row and its buttons as H's (its width, height and
+   places; the user's call), only their colours and round shape Sailor's. */
+:root[data-style='sailor'][data-companion-deck]:not([data-companion-deck='off']) .panel:not(.collapsed):not(.side),
+:root[data-style='sailor'][data-companion-deck]:not([data-companion-deck='off']) .panel.bar-pair:not(.side) {
+  --deck-height: calc(64px + 2 * var(--deck-pad));
+  --deck-width: 218px;
+}
+
+/* The kids' theme's conversation history (the canvas's SailorPanelHistory):
+   rows on hairlines, not pills; each a small tile with its icon (the sea's
+   tint on the current one), the title 15, the date 13; «الحالية» on the
+   sea's tint; the head's title 17, New conversation and Show more as soft
+   round buttons. */
+:root[data-style='sailor'] .panel .conv-header-title {
+  color: var(--color-text);
+  font-size: 17px;
+  line-height: 40px;
+}
+:root[data-style='sailor'] .panel .conv-header-new,
+:root[data-style='sailor'] .panel .conv-history .conv-list-more {
+  height: 36px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+}
+/* New conversation on sand (the boards); Show more white with the hairline. */
+:root[data-style='sailor'] .panel .conv-header-new {
+  background: var(--sailor-sand-tint);
+  color: var(--sailor-sand-ink);
+}
+:root[data-style='sailor'] .panel .conv-history .conv-list-more {
+  align-self: center;
+  margin-top: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 0 0 1px var(--color-card-ring);
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item {
+  min-height: 60px;
+  gap: 12px;
+  padding: 10px 4px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item {
+  position: relative;
+}
+/* The line between rows: drawn inset (not the row's border, which would bend
+   round its corners), hidden beside a hovered or the current row. */
+:root[data-style='sailor'] .panel .conv-list .conv-list-item + .conv-list-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 12px;
+  height: 1px;
+  background: var(--color-surface-3);
+  pointer-events: none;
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item.current::before,
+:root[data-style='sailor'] .panel .conv-list .conv-list-item.current + .conv-list-item::before {
+  display: none;
+}
+@media (hover: hover) {
+  :root[data-style='sailor'] .panel .conv-list .conv-list-item:hover::before,
+  :root[data-style='sailor'] .panel .conv-list .conv-list-item:hover + .conv-list-item::before {
+    display: none;
+  }
+}
+/* One hairline between rows (not the H look's bottom line and shadow too);
+   rows rounded as the day's card inside, so the hover and the current one's
+   tint fill them evenly; no line beside the current one. */
+:root[data-style='sailor'] .panel .conv-list .conv-list-item,
+:root[data-style='sailor'][data-theme] .panel .conv-list .conv-list-item {
+  border-bottom: 0;
+  box-shadow: none;
+  border-radius: 18px;
+  padding: 8px 10px;
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item.current {
+  background: var(--sailor-sea-tint);
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item.current .conv-list-item-icon {
+  background: var(--color-surface);
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item.current .conv-list-item-badge {
+  background: var(--color-surface);
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item,
+:root[data-style='sailor'][data-theme] .panel .conv-list .conv-list-item + .conv-list-item {
+  border-top: 0;
+}
+/* The current one's title in the text's colour (not H's accent); its tag a white pill. */
+:root[data-style='sailor'] .panel .conv-list .conv-list-item.current .conv-list-item-title {
+  color: var(--color-text);
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item.current .conv-list-item-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--sailor-sea-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item .conv-list-item-icon {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 9px;
+  border-radius: 12px;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item.current .conv-list-item-icon,
+:root[data-style='sailor'] .panel .conv-list .conv-list-item.current .conv-list-item-badge {
+  background: var(--sailor-sea-tint);
+  color: var(--sailor-sea-ink);
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item .conv-list-item-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item .conv-list-item-date {
+  font-size: 13px;
+  color: var(--color-text-faint);
+}
+:root[data-style='sailor'] .panel .conv-list .conv-list-item .conv-list-item-badge {
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  :root[data-style='sailor'] .panel .conv-list .conv-list-item:not(.current):hover { background: var(--color-surface-2); }
+}
+
+/* ---------------------------------------------------------------------------
+   The kids' theme «البحّار» / Sailor's panel (docs/kids-theme.md; the canvas's
+   "Sailor · companion panel suggestions" and "Sailor · docked sheet"): the
+   same panel, its look only.
+   - The panel rises from the sea: a sea tint at its top fading to the surface,
+     a long soft shadow over its hairline (no tight shadow at the edge).
+   - Tabs, the conversation's tabs and search's place: one pill, the chosen a
+     raised white pill (never a ring). Speed, mute: white rounds with the hairline.
+   - The field white with the hairline; + on sand; the mic a coral round, on
+     (hands-free: a tap on, a tap off), lit with soft rings and the field on
+     the sea's tint.
+   - The learner's messages on the sea's tint; the companion's white with the
+     hairline, steps apart by a thin line (no tint); the word said in the sun's
+     gold (the moon's silver by night).
+   - Options as big tiles in the sea / sand / violet tints, in turn.
+   - Attachments as tilted white-edged stickers. The docked sheet on the sea's tint.
+   --------------------------------------------------------------------------- */
+:root[data-style='sailor'] .panel:not(.collapsed):not(.up) {
+  background-image: linear-gradient(180deg, var(--sailor-sea-tint) 0, transparent 64px);
+}
+:root[data-style='sailor'] .panel:not(.collapsed):not(.side) {
+  box-shadow: 0 0 0 1px var(--sailor-waterHi), 0 -24px 50px -16px rgba(18, 20, 28, 0.42);
+}
+:root[data-style='sailor'][data-theme='dark'] .panel:not(.collapsed):not(.side) {
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--sailor-waterHi) 30%, var(--color-surface)), 0 -24px 50px -16px rgba(0, 0, 0, 0.75);
+}
+/* (Its hairline the sea's light blue, waterHi, the deck pill's ring; by night 30% of it into the surface, full it read thick: 2026-12-01, the user. Over the
+   docked sheet H's lighter shadow, its hairline kept — H's rule there is stronger.) */
+:root[data-style='sailor'][data-theme][data-panel-position][data-panel-style] .panel.sheet-docked:not(.collapsed):not(.side),
+:root[data-style='sailor'][data-theme] .panel.sheet-docked:not(.collapsed):not(.side) {
+  box-shadow: 0 0 0 1px var(--sailor-waterHi), 0 -10px 22px -12px rgba(18, 20, 28, 0.18);
+}
+:root[data-style='sailor'][data-theme='dark'][data-panel-position][data-panel-style] .panel.sheet-docked:not(.collapsed):not(.side),
+:root[data-style='sailor'][data-theme='dark'] .panel.sheet-docked:not(.collapsed):not(.side) {
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--sailor-waterHi) 30%, var(--color-surface)), 0 -10px 22px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* Tabs: one pill, the chosen raised. */
+:root[data-style='sailor'] .panel .panel-tabs,
+:root[data-style='sailor'][data-theme='dark'] .panel .panel-tabs,
+:root[data-style='sailor'] .panel .conv-tabs {
+  background: var(--color-surface-3);
+  border-radius: 999px;
+  padding: 3px;
+  box-shadow: none;
+}
+:root[data-style='sailor'] .panel .panel-tab,
+:root[data-style='sailor'] .panel .conv-tab {
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  box-shadow: none;
+}
+:root[data-style='sailor'] .panel .panel-tab.on,
+:root[data-style='sailor'] .panel .conv-tab.selected {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--sailor-shadow-sticker);
+}
+/* The conversation's Chat / Board / Files: no track, the chosen alone a raised white pill — the conversation tabs' own
+   rule (2026-12-01, the user's call: the surface-3 track sat heavy; tried: the chosen on the sea's tint, a sea-tint
+   track, a surface-2 track). */
+:root[data-style='sailor'] .panel .conv-tabs {
+  background: transparent;
+  /* (the track only outlined, Sailor's hairline, no fill — 2026-12-01, the user; none by night, card-ring) */
+  box-shadow: 0 0 0 1px var(--color-card-ring);
+  /* (2 shorter, 2 in round the tabs: the room goes under it, over the header's bottom edge; 2026-12-01, the user) */
+  padding: 2px;
+}
+/* (by night too, in the border colour: card-ring is off by night and the track vanished; 2026-12-01, the user) */
+:root[data-style='sailor'][data-theme='dark'] .panel .conv-tabs {
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+/* (the chosen raised by the float's first, softest layer, not the sticker: the sticker read heavy, the hairline a
+   different feel; 2026-12-01, the user) */
+:root[data-style='sailor'] .panel .conv-tab.selected {
+  box-shadow: 0 1px 3px rgba(20, 60, 90, 0.08);
+}
+
+/* Back: a white round with the hairline. (Speed, mute and the page tools
+   as the standard theme's, the user, 2026-11-20; they were white rounds too.) */
+:root[data-style='sailor'] .panel .conv-header-back {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-card-ring);
+}
+
+/* The field, + and the mic. */
+:root[data-style='sailor'] .panel .tools-bar .input-wrapper,
+:root[data-style='sailor'][data-theme='dark'] .panel .tools-bar .input-wrapper {
+  background: var(--color-surface);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+:root[data-style='sailor'] .panel .tools-bar .input-wrapper:focus-within,
+:root[data-style='sailor'][data-theme='dark'] .panel .tools-bar .input-wrapper:focus-within {
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+}
+:root[data-style='sailor'] .panel.mic-on .tools-bar .input-wrapper,
+:root[data-style='sailor'][data-theme='dark'] .panel.mic-on .tools-bar .input-wrapper {
+  background: var(--sailor-sea-tint);
+  box-shadow: none;
+}
+:root[data-style='sailor'] .panel.mic-on .tools-bar .input-wrapper input::placeholder {
+  color: var(--sailor-sea-ink);
+}
+/* (+ and the mic as the standard theme's, the user, 2026-11-20: they were
+   on sand and the notes' coral, the deck tiles' colours.) */
+
+/* Messages. */
+:root[data-style='sailor'] .panel .conv-history-user,
+:root[data-style='sailor'][data-theme='light'] .panel .conv-history-user,
+:root[data-style='sailor'][data-theme='dark'] .panel .conv-history-user {
+  background: var(--sailor-sea-tint);
+  color: var(--sailor-sea-ink);
+  font-size: 16px;
+  line-height: 26px;
+}
+:root[data-style='sailor'] .panel .conv-history-answer,
+:root[data-style='sailor'][data-theme='light'] .panel :is(.conv-history-answer, .panel-caption, .panel-message),
+:root[data-style='sailor'][data-theme='dark'] .panel :is(.conv-history-answer, .panel-caption, .panel-message) {
+  /* On the soft grey, no hairline (2026-12-01, the user's pick C2: the white bubble's hairline and the steps' lines made
+     too many lines; the mock "خطوط المحادثة في البحّار"). Boards inside stay white. */
+  --answer-bg: var(--color-surface-2);
+  background: var(--color-surface-2);
+  box-shadow: none;
+  border-radius: 20px;
+}
+/* Its steps parted by a line edge to edge, the grey a step darker (10% of the text): the logic between steps shows. */
+:root[data-style='sailor'] .panel .conv-history-step + .conv-history-step,
+:root[data-style='sailor'] .panel .conv-history-step + .conv-history-options {
+  border-top-color: color-mix(in oklch, var(--color-surface-2), var(--color-text) 10%);
+}
+:root[data-style='sailor'] .panel .conv-history-step {
+  font-size: 16px;
+  line-height: 26px;
+}
+:root[data-style='sailor'] .panel .conv-history-step.playing,
+:root[data-style='sailor'] .panel .conv-history-step.selected {
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-style='sailor'] .caption-word.active,
+:root[data-style='sailor'][data-accent] .caption-word.active {
+  color: inherit;
+  background: rgba(255, 201, 61, 0.38);
+  border-radius: 6px;
+}
+:root[data-style='sailor'][data-theme='dark'] .caption-word.active,
+:root[data-style='sailor'][data-theme='dark'][data-accent] .caption-word.active {
+  background: rgba(201, 211, 234, 0.28);
+}
+
+/* Options: big tiles in the sea / sand / violet tints, in turn. */
+:root[data-style='sailor'] .panel .pannel-message-option,
+:root[data-style='sailor'][data-theme='light'] .panel .pannel-message-option,
+:root[data-style='sailor'][data-theme='dark'] .panel .pannel-message-option {
+  min-height: 48px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--sailor-sea-tint);
+  color: var(--sailor-sea-ink);
+  font-weight: 600;
+}
+:root[data-style='sailor'] .panel .pannel-message-option:nth-child(3n + 2) {
+  background: var(--sailor-sand-tint);
+  color: var(--sailor-sand-ink);
+}
+:root[data-style='sailor'] .panel .pannel-message-option:nth-child(3n) {
+  background: var(--sailor-violet-tint);
+  color: var(--sailor-violet-ink);
+}
+:root[data-style='sailor'] .panel .pannel-message-option.past {
+  opacity: 0.7;
+}
+
+/* Attachments: tilted white-edged stickers. */
+:root[data-style='sailor'] .panel .conv-file {
+  border: 3px solid var(--color-surface);
+  border-radius: 18px;
+  box-shadow: var(--sailor-shadow-sticker);
+}
+:root[data-style='sailor'] .panel .conv-file:nth-child(6n + 1) { transform: rotate(-2deg); }
+:root[data-style='sailor'] .panel .conv-file:nth-child(6n + 2) { transform: rotate(1.5deg); }
+:root[data-style='sailor'] .panel .conv-file:nth-child(6n + 3) { transform: rotate(-1deg); }
+:root[data-style='sailor'] .panel .conv-file:nth-child(6n + 4) { transform: rotate(2deg); }
+:root[data-style='sailor'] .panel .conv-file:nth-child(6n + 5) { transform: rotate(-1.5deg); }
+:root[data-style='sailor'] .panel .conv-file:nth-child(6n) { transform: rotate(1deg); }
+:root[data-style='sailor'] .panel .conv-files-empty-art {
+  background: var(--sailor-sand-tint);
+  color: var(--sailor-sand-ink);
+  transform: rotate(-6deg);
+  box-shadow: var(--sailor-shadow-sticker);
+}
+:root[data-style='sailor'] .panel .conv-files-add {
+  background: var(--sailor-sand-tint);
+  color: var(--sailor-sand-ink);
+}
+
+/* A new conversation's starters: white with the hairline, raised. */
+:root[data-style='sailor'] .panel .conv-starter {
+  height: 44px;
+  padding: 0 16px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-card-ring), var(--sailor-shadow-sticker);
+  font-size: 15px;
+}
+
+/* Conversations by day: the rows straight on the panel, parted only by the line between them (the user, 2026-11-30:
+   each day's white card with its ring, on the white panel, read as borders everywhere). */
+:root[data-style='sailor'] .panel .conv-list-day-items {
+  padding: 0;
+  gap: 4px;
+}
+/* No line between the rows either (the user, 2026-11-30): a little room parts them, a row's tint shows its shape. */
+:root[data-style='sailor'] .panel .conv-list .conv-list-item + .conv-list-item::before {
+  display: none;
+}
+/* (the day's title lined up with its rows' text; the days a little apart, no cards to part them) */
+:root[data-style='sailor'] .panel .conv-list-day-title {
+  padding-inline: 10px;
+}
+:root[data-style='sailor'] .panel .conv-list-day + .conv-list-day {
+  margin-top: 10px;
+}
+
+/* Search: results as cards, the kind on sand, the page on the sea's tint, the words in gold. */
+:root[data-style='sailor'] .panel .search-hit {
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+:root[data-style='sailor'] .panel .search-hit-kind {
+  background: var(--sailor-sand-tint);
+  color: var(--sailor-sand-ink);
+  border-radius: 999px;
+}
+:root[data-style='sailor'] .panel .search-hit-page {
+  background: var(--sailor-sea-tint);
+  color: var(--sailor-sea-ink);
+  border-radius: 999px;
+}
+:root[data-style='sailor'] .panel .search-hit-text mark {
+  background: rgba(255, 201, 61, 0.38);
+  color: inherit;
+  border-radius: 4px;
+}
+:root[data-style='sailor'][data-theme='dark'] .panel .search-hit-text mark {
+  background: rgba(201, 211, 234, 0.28);
+}
+
+/* Notes, coming soon: the deck's coral. */
+:root[data-style='sailor'] .panel .notes-soon-icon {
+  background: var(--sailor-deck-notes);
+  color: #ffffff;
+  transform: rotate(-6deg);
+}
+
+/* Sailor's bubble over the companion: plain white with the hairline and the
+   floating shadow (no teal-violet aura: the companion has its own glow,
+   docs/kids-theme.md); options as big tiles in the sea / sand / violet tints, in turn. */
+:root[data-style='sailor'] .companion-bubble {
+  --bubble-teal: transparent;
+  --bubble-violet: transparent;
+  --bubble-tail: var(--color-surface);
+}
+:root[data-style='sailor'] .companion-bubble-box {
+  border-radius: 24px;
+}
+:root[data-style='sailor'] .companion-bubble[data-collapsed] .companion-bubble-box {
+  border-radius: 20px;
+}
+:root[data-style='sailor'] .companion-bubble:not([data-caption-only]) .companion-bubble-content {
+  padding: 12px 14px 14px;
+}
+:root[data-style='sailor'] .companion-bubble-options {
+  align-items: stretch;
+  gap: 8px;
+}
+:root[data-style='sailor'] .companion-bubble-option {
+  width: auto;
+  min-height: 48px;
+  border-radius: 18px;
+  box-shadow: none;
+  background: var(--sailor-sea-tint);
+  color: var(--sailor-sea-ink);
+  font-weight: 600;
+}
+:root[data-style='sailor'] .companion-bubble-option:nth-child(3n + 2) {
+  background: var(--sailor-sand-tint);
+  color: var(--sailor-sand-ink);
+}
+:root[data-style='sailor'] .companion-bubble-option:nth-child(3n) {
+  background: var(--sailor-violet-tint);
+  color: var(--sailor-violet-ink);
+}
+
+/* Search's place (This book / All books): chips (the user's call,
+   2026-11-16, not a switch): white with the hairline; the chosen on the
+   sea's tint (never a ring). */
+:root[data-style='sailor'] .panel .search-option {
+  height: 36px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 0 0 1px var(--color-border);
+  font-size: 14px;
+}
+:root[data-style='sailor'] .panel .search-option.on {
+  background: var(--sailor-sea-tint);
+  color: var(--sailor-sea-ink);
+  box-shadow: none;
+}
+
+/* Sailor: the options left in the chat (the question it ended on) as small
+   chips, wrapping in a row: on the sea's tint while they can still answer,
+   quiet (the surface's second tone, muted) once answered; the big tinted
+   tiles are the bubble's over the companion only. */
+:root[data-style='sailor'] .panel .conv-history-options {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+:root[data-style='sailor'] .panel .conv-history .pannel-message-option.conv-history-option {
+  width: fit-content;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sailor-sea-tint);
+  color: var(--sailor-sea-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+:root[data-style='sailor'] .panel .conv-history .pannel-message-option.conv-history-option.past {
+  opacity: 1;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+}
+
+
+/* Sailor's header band: as short as H's (48px: the window has little room
+   to spare, the user's call), its 36px controls (back, the tabs, New
+   conversation) with 6px above and below, clear of the line under it. The
+   tabs as wide as they are, centred (the user's call: not full width). */
+:root[data-style='sailor'] .panel {
+  --conv-head-height: 48px;
+}
+:root[data-style='sailor'] .panel .conv-header {
+  min-height: 36px;
+}
+:root[data-style='sailor'] .panel.history-open .conv-history > .conv-header {
+  margin-bottom: 6px;
+}
+:root[data-style='sailor'] .panel .panel-conv-head {
+  padding-block: 6px;
+}
+:root[data-style='sailor'] .panel .conv-header-back.icon-only,
+:root[data-style='sailor'] .panel .panel-conv-head .conv-header-back.icon-only {
+  width: 36px;
+  height: 36px;
+}
+:root[data-style='sailor'] .panel .conv-tab,
+:root[data-style='sailor'] .panel .panel-conv-head .conv-tab {
+  height: 30px;
+  font-size: 14px;
+}
+/* The list's line under its header band (H's fixed 48px): at Sailor's band. */
+:root[data-style='sailor'] .panel.history-open:not(.conv-open):not(.knowledge-open) .panel-content::before {
+  top: var(--conv-head-height);
+}
+/* (The list: 6px above its title row, 6px under it: its 48px band.) */
+:root[data-style='sailor'] .panel.history-open:not(.conv-open):not(.knowledge-open) .panel-content {
+  padding-top: 6px;
+}
+
+
+/* =================================
+   Trial: the compact panel (lib/panelLayout; `.compact-layout`: with the
+   deck, not the side column)
+   ================================= */
+
+/* The bar's first row (the tabs, a step's Previous / Play / Next, the voice
+   controls) as the bar's own grid items, unless compact. */
+.panel .tools-bar > .bar-row {
+  display: contents;
+}
+
+/* No first row: the panel that much shorter (the area's cap with it).
+   The deck with the companion first from the trailing side: its face (64,
+   3 in from the pill's end), then notes and search towards the start, 12
+   apart, the last 15 from the start; the same pill collapsed and open, so
+   nothing is drawn in as it opens. The face 3 from notes' box: it shows
+   smaller than its 64 (58 collapsed, 52 open), so it reads 6 from notes
+   collapsed, 9 open (the user: no room between them). */
+.panel.compact-layout {
+  --tools-height: 50px;
+  --deck-width: calc(3px + 64px + 3px + 40px + 12px + 40px + 15px);
+  --deck-pull: 0px;
+}
+
+/* Open: under the field, one row as tall as the deck, level with it: the
+   controls at its leading side, the deck (absolute, as before) over its
+   trailing column. The room under the deck's row is the panel's padding. */
+:root[data-companion-deck]:not([data-companion-deck='off'])[data-panel-position='sheet'] .panel.compact-layout:not(.collapsed):not(.side) {
+  padding-bottom: calc(var(--deck-bottom) - var(--deck-drop));
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout:not(.collapsed):not(.side) .tools-bar {
+  /* (The trailing column: the deck's pill and the collapse arrow before it,
+     in the middle of the 36 between the two.) */
+  grid-template-columns: minmax(0, 1fr) calc(var(--deck-width) + 36px);
+  grid-template-rows: auto auto var(--deck-height);
+  row-gap: 2px;
+  padding-top: 8px;
+  padding-bottom: 0;
+}
+
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row {
+  grid-column: 1;
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  /* Too narrow for all of them (a step's controls on a phone): scrolls
+     sideways rather than running under the deck. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Room for the buttons' pressed scale and their tap areas. */
+  padding-block: 4px;
+}
+
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row::-webkit-scrollbar {
+  display: none;
+}
+
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row > * {
+  flex: none;
+}
+
+/* The conversations' tab, the voice controls, then a step's controls. */
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row > .control-group {
+  order: 0;
+}
+
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row > .controls-right {
+  order: 1;
+  flex-direction: row;
+}
+
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row > .bar-step-controls {
+  order: 2;
+  z-index: auto;
+}
+
+/* The deck's row at the trailing side (it slides there from the collapsed
+   deck at the centre as the panel opens, Panel.tsx deckShift). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout:not(.collapsed):not(.side) > .panel-icons {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+/* The collapse arrow before the pill, in the middle between the controls'
+   room and the pill's first tile (15 into the pill): 12 clear of each. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout:not(.side) > .panel-icons > .panel-collapse-btn {
+  inset-inline-end: auto;
+  inset-inline-start: calc((15px - 36px) / 2 - 13px);
+}
+
+/* The board view under the conversation's header (its Board tab): the
+   header's height off the area, so every tab keeps one height. */
+:root .panel.compact-layout.step-open:not(.minimized) .panel-content {
+  height: calc(var(--expanded-height) - var(--conv-head-height));
+}
+
+/* Three tabs in the header (Chat, Board, Files): each a little narrower. */
+.conv-tabs:has(> :nth-child(3)) .conv-tab {
+  padding: 0 14px;
+}
+
+/* The deck, the companion first from the trailing side (collapsed and
+   open): from the start, search, notes, the face. Collapsed, the pill
+   centred on the screen: the face 3 in from its end. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout.collapsed {
+  left: calc(50% + var(--deck-width) / 2 - 3px - 64px);
+}
+
+:root[dir='rtl'][data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout.collapsed {
+  left: calc(50% - var(--deck-width) / 2 + 3px);
+}
+
+/* (The pill round the face: to 3 past it; search and notes before it.) */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout.collapsed .panel-above-actions {
+  inset-inline-start: auto;
+  inset-inline-end: -3px;
+  padding-inline: 15px calc(3px + 64px + 3px);
+  gap: 12px;
+  justify-content: flex-start;
+}
+
+/* (Trial, lib/deckOverSheet 'bar', the compact layout's deck: search, notes, then the face at its end, the pill centred
+   on the screen) The short panel grown out from the pill evenly on both sides, so it stays centred where the pill is,
+   its icons where the pill has them. */
+:root[data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar'] .panel.compact-layout.collapsed.sheet-docked .panel-above-actions {
+  --bar-grow: calc((var(--bar-width) - var(--deck-width)) / 2);
+  inset-inline-start: auto;
+  inset-inline-end: calc(-3px - var(--bar-grow));
+  padding-inline: calc(15px + var(--bar-grow)) calc(3px + 64px + 3px + var(--bar-grow));
+}
+@media (max-width: 639.98px) {
+  :root[data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar']:has(.h-sheet[data-state='open']:not(.h-sheet-docked)) .panel.compact-layout.collapsed .panel-above-actions {
+    --bar-grow: calc((var(--bar-width) - var(--deck-width)) / 2);
+    inset-inline-start: auto;
+    inset-inline-end: calc(-3px - var(--bar-grow));
+    padding-inline: calc(15px + var(--bar-grow)) calc(3px + 64px + 3px + var(--bar-grow));
+  }
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout.collapsed .panel-action-s { order: 0; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout.collapsed .panel-action-n { order: 1; }
+
+/* Open: the same pill: search, notes, the face at the end. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout:not(.collapsed):not(.side) > .panel-icons {
+  padding-inline: 15px 3px;
+  gap: 12px;
+  justify-content: flex-start;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout:not(.side) > .panel-icons > .search-control { order: 0; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout:not(.side) > .panel-icons > .notes-control { order: 1; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout:not(.side) > .panel-icons > .ai-control { order: 2; margin-inline-start: -9px; }
+
+/* Searching: where to look (This book / All books) in the controls' row,
+   at its leading side; the other controls step aside. */
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row > .search-options {
+  display: flex;
+  gap: 6px;
+}
+
+.panel.compact-layout.search-mode:not(.collapsed) .tools-bar > .bar-row > :not(.search-options) {
+  display: none;
+}
+
+/* No drop shadow under the companion's face in the deck (the user,
+   2026-11-20), collapsed or open. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout .ai-core.character {
+  filter: none;
+}
+
+/* Sailor's open deck width (H's 218) not in the compact layout: its own
+   narrower pill, the face at its trailing end. */
+:root[data-style='sailor'][data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout:not(.collapsed):not(.side),
+:root[data-style='sailor'][data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout.bar-pair:not(.side) {
+  --deck-width: calc(3px + 64px + 3px + 40px + 12px + 40px + 15px);
+}
+
+/* The swipe down to collapse (Panel.tsx): vertical moves on the header, the
+   field's row and the deck's are the panel's, not the page's (sideways ones
+   still scroll the chips and controls). */
+.panel.compact-layout:not(.collapsed) > [data-panel-head],
+.panel.compact-layout:not(.collapsed) > .tools-bar,
+.panel.compact-layout:not(.collapsed) > .panel-icons {
+  touch-action: pan-x;
+}
+
+/* Compact, the voice controls from the leading side: mute, then speed (the
+   user, 2026-11-20, both apps), then the page tools. */
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row > .controls-right > .mute-btn { order: 1; }
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row > .controls-right > .rate-btn { order: 2; }
+.panel.compact-layout:not(.collapsed) .tools-bar > .bar-row > .controls-right > .parts-btn { order: 3; }
+
+/* The deck's search and notes tiles in the companion's face's shape (its
+   soft squircle, core's characterShape: the user, 2026-11-20; they were
+   rounded squares, 38%), collapsed and open; Sailor's too (the user,
+   2026-11-20; they were round). No shadows of their own there for the clip
+   to cut. */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel > .panel-icons > :is(.search-control, .notes-control),
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.collapsed .panel-action.panel-action-knowledge {
+  border-radius: 0;
+  clip-path: var(--tile-shape);
+}
+
+/* The side column (beside the page, always open) arranged as the bottom
+   panel (the user, 2026-11-20): under the field, one row as tall as the
+   deck's, the controls at its leading side (or where to look, searching),
+   the deck at its trailing end: search, notes, the companion's face (52),
+   12 apart. No collapse arrow (it never collapses). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.panel.side.side.bar-pair.bar-pair.compact-layout:not(.collapsed) {
+  padding-bottom: 6px;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side.compact-layout .tools-bar {
+  grid-template-columns: minmax(0, 1fr) calc(40px + 12px + 40px + 12px + 52px + 12px);
+  grid-template-rows: auto auto 58px;
+  row-gap: 2px;
+  padding-top: 8px;
+  padding-bottom: 0;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side.bar-pair.compact-layout > .panel-icons {
+  inset-inline-start: auto;
+  inset-inline-end: 12px;
+  bottom: 6px;
+  height: 58px;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side.compact-layout > .panel-icons > .search-control { order: 0; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side.compact-layout > .panel-icons > .notes-control { order: 1; }
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.side.compact-layout > .panel-icons > .ai-control { order: 2; }
+
+/* Its board under the conversation's head, Previous / Play / Next under
+   it: the board takes what's left (its fixed box didn't fit them). */
+:root .panel.side.bar-pair.compact-layout.step-open .panel-content .panel-content-whiteboard.visible {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 80px;
+}
+
+/* Collapsed, the companion's face as large as the tiles beside it (40 of
+   its 58: the user, 2026-11-20; it grew to its full size before), eased
+   there from its open 52 as the panel lands (deck-ai-grow). */
+:root[data-companion-deck]:not([data-companion-deck='off']) .panel.compact-layout.collapsed .ai-control {
+  transform: scale(0.6897);
+}
+
+
+/* =================================
+   Chat boards: beside or above (Design lab "Chat boards", lib/chatBoardPlace)
+   ================================= */
+
+/* The board's band: no box of its own by default (the board floats in the
+   step as before). */
+.conv-history-step-band {
+  display: contents;
+}
+
+/* 'above': the board above its text on wide screens too, at the same 70%
+   (phones keep their 90%), and sticky at every width: it stays at the
+   chat's top while its step's text scrolls under it, and leaves with the
+   step's end. The band, in the bubble's colour across the step (its top
+   and side padding taken in), hides the text going under it. The bubble
+   clips its corners without being a scroll box (clip, not hidden), or the
+   board would stick to the bubble rather than the chat. */
+:root[data-chat-board='above'] .conv-history-answer {
+  overflow: clip;
+}
+
+:root[data-chat-board='above'] .conv-history-step-band {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -8px -12px 0;
+  padding: 8px 12px 0;
+  background: var(--answer-bg, #fff);
+}
+
+/* (More specific than the float's and the phones' rules.) */
+:root[data-chat-board='above'] .conv-history-step.has-board .conv-history-step-board {
+  float: none;
+  margin: 0 auto 8px;
+}
+
+/* 'above' on wide screens (2026-11-26, the user's call): the bubble no longer
+   spans the chat (that was room for the board beside its text); it sits at the
+   answers' side as any answer, as wide as the board, the board filling it at
+   the size boards are drawn (core's board size, 350: shown 1:1), the text
+   wrapping under it at that width; never wider than an answer (92%). Phones
+   keep the bubble across the chat, the board at 90% of it. Since 2026-11-26
+   every chat board a fifth smaller (280 here, centred in the bubble). */
+@media (min-width: 601px) {
+  :root[data-chat-board='above'] .conv-history-answer.has-board {
+    align-self: flex-end;
+    /* As wide as it was with the board at its drawn size (350 + its
+       padding), every one the same (the user, 2026-11-26: narrowed with the
+       board a fifth smaller it read cramped; growing with its text, some came
+       out large); the board centred in it. Never past an answer's 92%. */
+    width: min(calc(var(--board-draw-width, 350px) + 24px), 92%);
+    max-width: 92%;
+  }
+
+  :root[data-chat-board='above'] .conv-history-step.has-board .conv-history-step-board {
+    width: min(calc(var(--board-draw-width, 350px) * var(--chat-board-scale)), 100%);
+  }
+}
+
+/* The page dimmed while both the docked sheet and the panel are open (Panel.tsx): faded in and out, never in the way
+   while closed. */
+.docked-dim {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-standard, 250ms) var(--ease-exit, ease);
+}
+.docked-dim[data-state='open'] {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--duration-emphasized, 400ms) var(--ease-enter, ease);
+}
+
+/* (Trial, lib/deckOverSheet 'bar', Sailor: 2026-11-26, the user's call) The short panel as Sailor's own panel, short: it
+   rises from the sea (the sea's tint at its top fading to the surface) with Sailor's hairline and H's shadow (2026-12-01). Its shape and place are H's rules above (shared). */
+:root[data-style='sailor'][data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar'] .panel.collapsed.sheet-docked .panel-above-actions {
+  background: linear-gradient(180deg, var(--sailor-sea-tint) 0, var(--color-surface) 64px);
+  box-shadow: 0 0 0 1px var(--sailor-waterHi), 0 -10px 22px -12px rgba(18, 20, 28, 0.18);
+}
+:root[data-style='sailor'][data-theme='dark'][data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar'] .panel.collapsed.sheet-docked .panel-above-actions {
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--sailor-waterHi) 30%, var(--color-surface)), 0 -10px 22px -12px rgba(0, 0, 0, 0.45);
+}
+@media (max-width: 639.98px) {
+  :root[data-style='sailor'][data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar']:has(.h-sheet[data-state='open']:not(.h-sheet-docked)) .panel.collapsed .panel-above-actions {
+    background: linear-gradient(180deg, var(--sailor-sea-tint) 0, var(--color-surface) 64px);
+    box-shadow: 0 0 0 1px var(--sailor-waterHi), 0 -10px 22px -12px rgba(18, 20, 28, 0.18);
+  }
+  :root[data-style='sailor'][data-theme='dark'][data-companion-deck]:not([data-companion-deck='off'])[data-deck-over-sheet='bar']:has(.h-sheet[data-state='open']:not(.h-sheet-docked)) .panel.collapsed .panel-above-actions {
+    box-shadow: 0 0 0 1px color-mix(in oklch, var(--sailor-waterHi) 30%, var(--color-surface)), 0 -10px 22px -12px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Conversations' rows edge to edge, every look (the user, 2026-11-30: the day cards are gone, the day titles stay; as
+   rows in a card, design-system.md, Rows in lists): the row's press and hover, and Sailor's current one's tint, fill the
+   panel's width, square; their content stays where it was (lined up with the day's title).
+   The list itself runs out over the panel area's 4px on each side a real scrollbar doesn't take (the phone's alike), its
+   padding grown by as much; each row runs out over the list's padding — but where a real scrollbar takes a side, it
+   stops 5px short of it and the list keeps its 4px (nothing touches the scrollbar, and it stays a few px in: CLAUDE.md).
+   (min(4px, bar) and min(5px, bar): the 6px bar's full room, none with a floating one.) */
+.panel .conv-history .conv-history-list.conv-list {
+  --list-out-start: calc(4px - min(4px, var(--scrollbar-start, 0px)));
+  --list-out-end: calc(4px - min(4px, var(--scrollbar-end, 6px)));
+  margin-inline-start: calc(-1 * var(--list-out-start));
+  margin-inline-end: calc(-1 * var(--list-out-end));
+  padding-inline-start: calc(max(5px, calc(11px - var(--scrollbar-start, 0px))) + var(--list-out-start));
+  padding-inline-end: calc(max(5px, calc(11px - var(--scrollbar-end, 6px))) + var(--list-out-end));
+}
+:root[data-theme] .panel .conv-history .conv-list .conv-list-item {
+  --row-out-start: calc(max(5px, calc(11px - var(--scrollbar-start, 0px))) + var(--list-out-start, 0px) - min(5px, var(--scrollbar-start, 0px)));
+  --row-out-end: calc(max(5px, calc(11px - var(--scrollbar-end, 6px))) + var(--list-out-end, 0px) - min(5px, var(--scrollbar-end, 6px)));
+  width: auto;
+  margin-inline-start: calc(-1 * var(--row-out-start));
+  margin-inline-end: calc(-1 * var(--row-out-end));
+  padding-inline-start: calc(10px + var(--row-out-start));
+  padding-inline-end: calc(10px + var(--row-out-end));
+  border-radius: 0;
 }

@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './ui/text';
 import { errorMessage } from '@edu-ai/core/api/rest/apiError';
 import type { UserBalance } from '@edu-ai/core/api/balance';
 import type { AppLang } from '@edu-ai/core/lang';

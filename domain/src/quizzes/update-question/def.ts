@@ -9,6 +9,7 @@ export type Def = {
         hintUsed?: QuizQuestionE["data"]["hintUsed"]
         skipped?: QuizQuestionE["data"]["skipped"]
         answeredAt?: QuizQuestionE["data"]["answeredAt"]
+        result?: QuizQuestionE["data"]["result"]
     };
     Data: {
         success: boolean

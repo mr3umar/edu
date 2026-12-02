@@ -1,4 +1,6 @@
+import { READER_WORDS } from '@edu-ai/core/lib/readerWords';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SIDE_ROOM, useCompanionSide } from '../lib/useCompanionSide';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useLoadingPlaceholder } from '@edu-ai/core/lib/useLoadingPlaceholder';
@@ -11,10 +13,20 @@ import SectionSelector from '../components/SectionSelector';
 import TutorialPlayer from '../components/TutorialPlayer';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { BOOK_STATUS_LABELS, bookProcessingInfo } from '@edu-ai/core/lib/bookStatus';
-import { bookDirection } from '@edu-ai/core/lib/bookDirection';
+import { bookDirection, bookUi } from '@edu-ai/core/lib/bookDirection';
 import { messageForCode } from '@edu-ai/core/api/rest/apiError';
-import { Button } from '../components/ui/button';
-import { useDocumentLang } from '../lib/useDocumentLang';
+import { Button } from '../components/h/Button';
+import { DocumentLangScope, useDocumentLang } from '../lib/useDocumentLang';
+import { getAppLang } from '../lib/appLanguage';
+import { toggleKnowledgeCard, useKnowledgeCardOpen } from '@edu-ai/core/lib/knowledgeCard';
+import { cn } from '../lib/utils';
+import { goBack, historyIndex } from '../lib/goBack';
+import { useTopicOpening, useTopicStart } from '@edu-ai/core/hooks/useTopicOpening';
+import { knowledgeGemFill, useSectionKnowledge } from '@edu-ai/core/api/bookDetails';
+import { KnowledgeTabIcon } from '../components/PageKnowledge';
+import { GemIcon } from '../components/h/GemIcon';
+import { useAppStyle } from '../lib/appStyle';
+import { useBulbDemoProgress } from '../lib/bulbDemo';
 
 export default function BookReaderView() {
 
@@ -25,8 +37,40 @@ export default function BookReaderView() {
   const [search] = useSearchParams();
   const at = search.get('at');
   const startAt = at !== null && /^\d+$/.test(at) ? Number(at) : undefined;
+  // `?topic=` (a topic's link, on trial: lib/topicLink): opens at the first
+  // page one of its items is on, the panel on its knowledge tab. Kept once
+  // seen (the URL drops it as the page is written back).
+  // Each time it shows up (a topic picked from the reader's own contents
+  // too, the same screen): run again.
+  const topicParam = search.get('topic');
+  const [topicSeen, setTopicSeen] = useState<string | null>(null);
+  const [topicStart, setTopicStart] = useState<{ uid: string; n: number }>();
+  if (topicParam !== topicSeen) {
+    setTopicSeen(topicParam);
+    if (topicParam) setTopicStart(was => ({ uid: topicParam, n: (was?.n ?? 0) + 1 }));
+  }
+  // Opened at a topic: the book opens right at its first page (startAt),
+  // once the learner's items are in (the reader waits for them, up to
+  // TOPIC_WAIT_MS), rather than turning there after it has opened (its own
+  // first scroll would undo that).
+  // (Core's useTopicOpening, the phone's too.)
+  const [openedAtTopic] = useState(() => search.get('topic') ?? undefined);
+  const { waiting: waitingForTopic, startAt: topicAt } = useTopicOpening(bookId, openedAtTopic);
 
   const navigate = useNavigate();
+  // Back where the reader was opened from (the book page, a topic, home…);
+  // opened straight from its address, the book's page. Page turns replace the
+  // URL, so they're no steps to go back through.
+  // The history entry the reader was entered at (it stays mounted through
+  // its own entries: a topic picked from its contents, a step's page), so
+  // Back leaves the reader, not steps back through those (each an earlier
+  // page, which the reader then wrote over again: the address flickering).
+  // (Another book opened from in here, a step's: entered again there, so
+  // Back from it returns to the first book.)
+  const [entered, setEntered] = useState(() => ({ bookId, at: historyIndex() }));
+  if (entered.bookId !== bookId) setEntered({ bookId, at: historyIndex() });
+  const enteredAt = entered.at;
+  const back = () => goBack(navigate, bookId ? `/books/${encodeURIComponent(bookId)}` : '/', enteredAt);
 
 
 
@@ -34,18 +78,22 @@ export default function BookReaderView() {
 
   const [currentTutorialStep, setCurrentTutorialStep] = useState(1);
 
-  const openTutorial = (id: string) => {
+  const openTutorial = (_id: string) => {
     setTutorialsOpen(true)
   }
-  const changeTutrialStep = (id: string, stepNumber: number) => {
+  const changeTutrialStep = (_id: string, stepNumber: number) => {
     setCurrentTutorialStep(stepNumber)
 
   }
 
   const header = useAutoHideHeader();
+  const side = useCompanionSide();
+
+  if (waitingForTopic) return <div aria-busy="true" className="h-dvh w-dvw bg-bg" />;
 
   return (
-    <BookProvider bookId={bookId} pageIndex={page} startAt={startAt} openTutorial={openTutorial} changeTutrialStep={changeTutrialStep}>
+    // (Its route always has the book's id.)
+    <BookProvider bookId={bookId!} pageIndex={page} startAt={startAt ?? topicAt} openTutorial={openTutorial} changeTutrialStep={changeTutrialStep}>
 
     {/* The page's own background (as the body behind it), not the card
         colour: on a phone the body shows at the bottom (behind the
@@ -53,21 +101,29 @@ export default function BookReaderView() {
         greys round the pages. The header keeps the card colour, as a bar. */}
     <div className="relative h-dvh w-dvw overflow-hidden bg-bg">
       <PageUrlSync bookId={bookId} page={page} />
+      {topicStart && bookId && <TopicStart key={topicStart.n} bookUid={bookId} topicUid={topicStart.uid} turn={topicStart.n > 1 || !openedAtTopic} />}
       <BlockBrowserZoom />
 
-      {/* The pages take the whole screen; the header lies over their top
-          and hides itself (see useAutoHideHeader). */}
-      <div
-        className="absolute inset-0"
-        onPointerDown={header.onAreaPointerDown}
-        onPointerUp={header.onAreaPointerUp}
-        onPointerMove={header.onAreaPointerMove}
-      >
-        <ReaderOrError onBack={() => navigate('/')} />
-        <BookOpening />
-      </div>
+      {/* The page and its header, in the room the companion leaves: the
+          whole screen, or beside its column (useCompanionSide, from 1024). */}
+      <div className="absolute inset-y-0 start-0" style={{ insetInlineEnd: side ? SIDE_ROOM : 0 }}>
+        <BookScope>
+        {/* The pages take the whole screen; the header lies over their top
+            and hides itself (see useAutoHideHeader). */}
+        <div
+          // Fixed header (the trial): the pages start under it, not behind it.
+          className={cn('absolute inset-0', header.fixed && 'top-16')}
+          onPointerDown={header.onAreaPointerDown}
+          onPointerUp={header.onAreaPointerUp}
+          onPointerMove={header.onAreaPointerMove}
+        >
+          <ReaderOrError onBack={back} />
+          <BookOpening />
+        </div>
 
-      <TopBar onBack={() => navigate('/')} headerRef={header.ref} shown={header.shown} onUse={header.keep} />
+        <TopBar onBack={back} headerRef={header.ref} shown={header.shown} onUse={header.keep} />
+        </BookScope>
+      </div>
 
       {tutorialsOpen && (
         <PopupModal isOpen={tutorialsOpen} onClose={() => setTutorialsOpen(false)}>
@@ -76,6 +132,21 @@ export default function BookReaderView() {
         )}
     </div>
     </BookProvider>
+  );
+}
+
+// The reader's own area (its pages, header, page slider, zoom; not the
+// companion's column, which keeps the app's language and its side) in the
+// book's language and page direction, else the session's (core's bookUi, as
+// the book's other screens): its words through useDocumentLang's scope, its
+// layout and icons through `dir` (rtl:/ltr: follow it, styles.css).
+function BookScope({ children }: { children: React.ReactNode }) {
+  const { book } = useBook();
+  const ui = bookUi(book, getAppLang());
+  return (
+    <DocumentLangScope value={ui.lang}>
+      <div dir={ui.dir} lang={ui.lang} className="absolute inset-0">{children}</div>
+    </DocumentLangScope>
   );
 }
 
@@ -114,13 +185,23 @@ function ReaderOrError({ onBack }: { onBack: () => void }) {
       <AlertCircle className="h-10 w-10 text-text-faint" strokeWidth={1.75} aria-hidden="true" />
       <p className="max-w-sm text-[15px] text-text-muted" role="alert">{message}</p>
       <Button onClick={onBack}>
-        {lang === 'en' ? 'Back to library' : 'العودة إلى المكتبة'}
+        {lang === 'en' ? 'Back' : 'رجوع'}
       </Button>
     </div>
   );
 }
 
 // Keeps the current page in the URL so a refresh reopens the same page.
+// Opened at a topic: once the book and the learner's items are in, to the
+// first page one of the topic's items is on, and the knowledge's docked
+// sheet opened (once; core's useTopicStart).
+// `turn` false: it opened there already (startAt); only the panel then.
+function TopicStart({ bookUid, topicUid, turn }: { bookUid: string; topicUid: string; turn: boolean }) {
+  const { book, setCurrentPageIndex } = useBook();
+  useTopicStart({ bookUid, topicUid, bookReady: !!book, turn, goTo: setCurrentPageIndex });
+  return null;
+}
+
 function PageUrlSync({ bookId, page }: { bookId?: string; page?: string }) {
   const { book, currentPageIndex } = useBook();
   const navigate = useNavigate();
@@ -135,8 +216,8 @@ function PageUrlSync({ bookId, page }: { bookId?: string; page?: string }) {
   return null;
 }
 
-// The page's chrome is in the user's session language; the book's own
-// language only sets the page slider's direction.
+// The page's chrome is in the book's language and direction (BookScope),
+// else the session's; the book's language also sets the page slider's direction.
 // The reader's header hides itself: shown when the reader opens, it slides
 // away after HEADER_HIDE_MS, and a tap on the pages (not a drag between
 // them), or a mouse at the top edge, brings it back for as long again; a
@@ -152,6 +233,9 @@ const HEADER_REVEAL_EDGE_PX = 72;
 function useAutoHideHeader() {
   const ref = useRef<HTMLElement>(null);
   const [shown, setShown] = useState(true);
+  // The header fixed, always shown (2026-11-09, with the knowledge's gem in
+  // it: kept in reach); the auto-hide below is kept, unused, for now.
+  const fixed = true;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const down = useRef<{ x: number; y: number; at: number } | undefined>(undefined);
 
@@ -180,7 +264,8 @@ function useAutoHideHeader() {
 
   return {
     ref,
-    shown,
+    shown: fixed || shown,
+    fixed,
     keep,
     onAreaPointerDown: (event: React.PointerEvent) => {
       down.current = event.isPrimary ? { x: event.clientX, y: event.clientY, at: performance.now() } : undefined;
@@ -191,6 +276,7 @@ function useAutoHideHeader() {
       if (!start || !event.isPrimary) return;
       const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
       if (moved > TAP_SLOP_PX || performance.now() - start.at > TAP_MS) return;
+      if (fixed) return;
       // A tap shows it, or, showing, hides it.
       if (shown) {
         clearTimeout(timer.current);
@@ -227,14 +313,14 @@ function TopBar({ onBack, headerRef, shown, onUse }: {
       data-shown={shown ? '' : undefined}
       onPointerDown={onUse}
       onKeyDown={onUse}
-      className="reader-header absolute inset-x-0 top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-3 shadow-e1 sm:gap-4 sm:px-5"
+      className="reader-header absolute inset-x-0 top-0 z-20 flex h-16 items-center gap-2 bg-bg/[0.96] px-3 backdrop-blur-sm sm:gap-3 sm:px-5"
     >
       <button
         onClick={onBack}
-        aria-label={isEnglish ? 'Back to library' : 'العودة إلى المكتبة'}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-2 hover:text-text rtl:-scale-x-100"
+        aria-label={isEnglish ? 'Back' : 'رجوع'}
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-text shadow-[0_0_0_1px_var(--color-card-ring)] transition-transform duration-100 active:scale-97"
       >
-        <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
+        <ArrowLeft className="size-5 rtl:-scale-x-100" strokeWidth={2} />
       </button>
 
       <div className="flex min-w-0 flex-1">
@@ -248,6 +334,7 @@ function TopBar({ onBack, headerRef, shown, onUse }: {
 
       {total > 0 && <PageScrubber total={total} isEnglish={isEnglish} dir={bookDirection(book)} />}
 
+      {book && <KnowledgeCardButton isEnglish={isEnglish} />}
       <ThemeToggle isEnglish={isEnglish} />
       {book && <ZoomButton isEnglish={isEnglish} />}
     </header>
@@ -257,9 +344,7 @@ function TopBar({ onBack, headerRef, shown, onUse }: {
 // Switches the pages between their normal size and zoomed in.
 function ZoomButton({ isEnglish }: { isEnglish: boolean }) {
   const { zoomed, setZoomed } = useBook();
-  const label = zoomed
-    ? (isEnglish ? 'Zoom out' : 'تصغير')
-    : (isEnglish ? 'Zoom in' : 'تكبير');
+  const label = zoomed ? READER_WORDS[isEnglish ? 'en' : 'ar'].zoomOut : READER_WORDS[isEnglish ? 'en' : 'ar'].zoomIn;
   const Icon = zoomed ? ZoomOut : ZoomIn;
 
   return (
@@ -268,13 +353,73 @@ function ZoomButton({ isEnglish }: { isEnglish: boolean }) {
       aria-pressed={zoomed}
       aria-label={label}
       title={label}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
-        zoomed
-          ? 'bg-accent-100 text-accent-700 hover:bg-accent-200'
-          : 'text-text-muted hover:bg-surface-2 hover:text-text'
+      className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-100 active:scale-97 ${
+        zoomed ? 'bg-primary text-primary-foreground' : 'bg-surface text-text shadow-[0_0_0_1px_var(--color-card-ring)]'
       }`}
     >
-      <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+      <Icon className="size-5" strokeWidth={2} />
+    </button>
+  );
+}
+
+// The knowledge's gem in the reader's bar (its fill the section's progress,
+// shining as it rises, its count on its corner), toggling the docked sheet
+// over the panel. Not with the panel a column beside the page (the knowledge
+// is always its upper half then).
+function KnowledgeCardButton({ isEnglish }: { isEnglish: boolean }) {
+  const on = true;
+  const side = useCompanionSide();
+  const open = useKnowledgeCardOpen();
+  // How many items the open page's section has (the panel's knowledge, the
+  // same load): a badge on its corner.
+  const { book, currentPageIndex } = useBook();
+  const knowledge = useSectionKnowledge(on && !side ? book?.uid : undefined, currentPageIndex);
+  const count = knowledge?.total ?? 0;
+  // The gem's fill: the section's items as every gem shows them (learned:
+  // medium or high; core's gemFill), shining as it rises (KnowledgeTabIcon).
+  const learnedFill = knowledgeGemFill(knowledge?.items);
+  // Development only (Design lab, "Bulb demo"): the gem stepping up every 10s.
+  const demo = useBulbDemoProgress();
+  const fill = demo !== undefined ? (demo >= 1 ? 'full' : demo > 0 ? 'half' : 'empty') : learnedFill;
+  const sailor = useAppStyle() === 'sailor';
+  if (!on || side) return null;
+  const label = isEnglish ? 'Knowledge' : 'المعلومات';
+  if (sailor) {
+    // The kids' theme (the canvas's "Sailor · docked sheet"): a violet sticker, its ring the section's progress
+    // (learned of all: medium or high), its gem on white (violet's tint while the sheet is open), the count on its corner.
+    const learned = (knowledge?.items ?? []).filter(item => item.level === 'medium' || item.level === 'high').length;
+    const part = count ? learned / count : 0;
+    return (
+      <button
+        onClick={toggleKnowledgeCard}
+        aria-pressed={open}
+        aria-label={count > 0 ? `${label} (${count})` : label}
+        title={label}
+        className='relative flex size-11 shrink-0 items-center justify-center rounded-full shadow-[var(--sailor-shadow-sticker)] transition-transform duration-100 active:scale-97'
+        style={{ background: `conic-gradient(var(--color-done) 0 ${Math.round(part * 360)}deg, var(--color-surface-3) 0)` }}
+      >
+        <span className={`flex size-9 items-center justify-center rounded-full ${open ? 'bg-[var(--sailor-violet-tint)]' : 'bg-surface'}`}>
+          <GemIcon size={20} fill={fill} />
+        </span>
+        {count > 0 && (
+          <span aria-hidden='true' className='absolute -end-2 -top-1.5 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-surface bg-[var(--sailor-violet-tint)] px-1.5 text-[12px] font-bold tabular-nums text-[var(--sailor-violet-ink)]'>
+            {count.toLocaleString(isEnglish ? 'en' : 'ar-EG')}
+          </span>
+        )}
+      </button>
+    );
+  }
+  return (
+    <button
+      onClick={toggleKnowledgeCard}
+      aria-pressed={open}
+      aria-label={count > 0 ? `${label} (${count})` : label}
+      title={label}
+      className={`relative flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-100 active:scale-97 ${
+        open ? 'bg-primary text-primary-foreground' : 'bg-surface text-text shadow-[0_0_0_1px_var(--color-card-ring)]'
+      }`}
+    >
+      <KnowledgeTabIcon fill={fill} pageKey={demo !== undefined ? 'bulb-demo' : `${book?.uid}:${currentPageIndex}`} count={count} lang={isEnglish ? 'en' : 'ar'} />
     </button>
   );
 }
@@ -321,8 +466,8 @@ function ProcessingStatus() {
   const label = BOOK_STATUS_LABELS[useDocumentLang()][status!];
 
   return (
-    <div className="flex h-9 max-w-[220px] shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium text-text-muted sm:max-w-[280px]">
-      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent-600" strokeWidth={2.25} />
+    <div className="flex h-10 max-w-[220px] shrink-0 items-center gap-2 rounded-full bg-surface px-3.5 text-[13px] font-medium text-text-muted shadow-[0_0_0_1px_var(--color-card-ring)] sm:max-w-[280px]">
+      <Loader2 className="size-4 shrink-0 animate-spin text-accent" strokeWidth={2.25} />
       <span className="truncate">{label}</span>
       <div
         role="progressbar"
@@ -330,10 +475,10 @@ function ProcessingStatus() {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-surface-2"
+        className="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-surface-3"
       >
         <div
-          className="h-full rounded-full bg-accent-600 transition-[width] duration-500 ease-out"
+          className="h-full rounded-full bg-accent-fill transition-[width] duration-500 ease-out"
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -421,11 +566,11 @@ function PageScrubber({ total, isEnglish, dir }: { total: number; isEnglish: boo
         role="slider"
         dir={dir}
         tabIndex={0}
-        aria-label={isEnglish ? 'Go to page' : 'الانتقال إلى صفحة'}
+        aria-label={READER_WORDS[isEnglish ? 'en' : 'ar'].goToPage}
         aria-valuemin={1}
         aria-valuemax={total}
         aria-valuenow={current}
-        aria-valuetext={isEnglish ? `Page ${current} of ${total}` : `الصفحة ${current} من ${total}`}
+        aria-valuetext={READER_WORDS[isEnglish ? 'en' : 'ar'].pageOf(current, total)}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -435,13 +580,13 @@ function PageScrubber({ total, isEnglish, dir }: { total: number; isEnglish: boo
         // room); wider where there's space.
         className="group flex h-6 w-16 cursor-pointer touch-none items-center rounded-full outline-none sm:w-28"
       >
-        <div ref={trackRef} className="relative h-1.5 w-full rounded-full bg-surface-2">
+        <div ref={trackRef} className="relative h-1.5 w-full rounded-full bg-surface-3">
           <div
-            className={`h-full rounded-full bg-accent-600 ${dragging ? '' : 'transition-[width] duration-300 ease-out'}`}
+            className={`h-full rounded-full bg-accent-fill ${dragging ? '' : 'transition-[width] duration-300 ease-out'}`}
             style={{ width: `${fraction * 100}%` }}
           />
           <div
-            className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 border-accent-600 bg-surface shadow-sm transition-transform group-hover:scale-110 ${dragging ? 'scale-110' : ''}`}
+            className={`absolute top-1/2 size-4 -translate-y-1/2 rounded-full border-2 border-accent-fill bg-surface shadow-sm transition-transform group-hover:scale-110 ${dragging ? 'scale-110' : ''}`}
             style={{
               insetInlineStart: `calc(${fraction * 100}% - ${fraction * 16}px)`,
             }}

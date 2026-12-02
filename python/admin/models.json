@@ -1,0 +1,239 @@
+{
+  "Qwen/Qwen3-4B-Instruct-2507-FP8": {
+    "kind": "llm",
+    "name": "Qwen3 4B Instruct 2507 (FP8)",
+    "recommended": true,
+    "facts": [
+      "4B params",
+      "FP8",
+      "~5 GB GPU",
+      "256k context",
+      "Apache 2.0"
+    ],
+    "description": "Text model for the structure steps (eval/run_structure.py). Best of the models tried there.",
+    "pros": [
+      "Our test: best in our structure eval: 67% page type, ~28 s for 12 pages",
+      "No thinking mode: follows JSON schemas reliably (no --reasoning-parser needed)",
+      "Fits beside paddle-vl-server (GPU share ~0.4)"
+    ],
+    "cons": [
+      "Our test: its page_number answer is unreliable: use printed_page from the OCR",
+      "Bigger than the 1.7B: fewer requests at once on 12 GB"
+    ]
+  },
+  "Qwen/Qwen3-1.7B-FP8": {
+    "kind": "llm",
+    "name": "Qwen3 1.7B (FP8)",
+    "facts": [
+      "1.7B params",
+      "FP8",
+      "~3 GB GPU",
+      "Apache 2.0"
+    ],
+    "description": "Small, fast text model; the llm service's default.",
+    "pros": [
+      "Fast, small (GPU share 0.3)"
+    ],
+    "cons": [
+      "Our test: 0% page type in the structure eval: too weak for it",
+      "Hybrid thinking model: thinking must be turned off per request (enable_thinking: false)"
+    ]
+  },
+  "Qwen/Qwen3-8B-FP8": {
+    "kind": "llm",
+    "name": "Qwen3 8B (FP8)",
+    "facts": [
+      "8B params",
+      "FP8",
+      "~10 GB GPU",
+      "Apache 2.0"
+    ],
+    "description": "Larger hybrid (thinking) Qwen3 model.",
+    "pros": [
+      "Stronger general reasoning and writing than the 4B"
+    ],
+    "cons": [
+      "Our test: 58% page type, below the 4B Instruct: called almost every page content",
+      "Our test: the download stalled at 12-46 kB/s on Hugging Face's Xet; finished with huggingface-cli (Xet is now off)",
+      "Needs most of a 12 GB GPU: stop paddle-vl-server first",
+      "Thinking must be turned off for JSON answers (enable_thinking: false)"
+    ]
+  },
+  "google/gemma-3-4b-it": {
+    "kind": "llm",
+    "name": "Gemma 3 4B it",
+    "gated": true,
+    "facts": [
+      "4B params",
+      "bf16",
+      "~9 GB GPU",
+      "Gemma terms"
+    ],
+    "description": "Google's 4B instruction model (text and images).",
+    "pros": [
+      "Good multilingual writing",
+      "Also reads images"
+    ],
+    "cons": [
+      "Our test: 58% page type: calls almost everything content",
+      "bf16 only here: twice the memory of the FP8 Qwen models",
+      "Gated: accept the license and set HF_TOKEN"
+    ]
+  },
+  "RedHatAI/gemma-3-4b-it-FP8-dynamic": {
+    "kind": "llm",
+    "name": "Gemma 3 4B it (FP8, Red Hat)",
+    "facts": [
+      "4B params",
+      "FP8 dynamic",
+      "~5 GB GPU",
+      "vLLM",
+      "Gemma terms"
+    ],
+    "description": "Red Hat's (Neural Magic) FP8 copy of Gemma 3 4B it, made for vLLM: the same model at about half the memory.",
+    "pros": [
+      "About half the GPU memory of the bf16 original (~5 GB vs ~9 GB), nearly the same quality",
+      "Runs on the llm / vlm services as it is (Use, then Recreate)",
+      "Also reads images",
+      "Not gated, unlike Google's original"
+    ],
+    "cons": [
+      "Our test: the bf16 original scored 58% page type, calling almost everything content: expect the same",
+      "Not tried itself yet",
+      "Below Qwen3 4B Instruct (67%) for our structure steps"
+    ]
+  },
+  "Qwen/Qwen3-VL-4B-Instruct-FP8": {
+    "kind": "vlm",
+    "name": "Qwen3-VL 4B Instruct (FP8)",
+    "recommended": true,
+    "facts": [
+      "4B params",
+      "FP8",
+      "~6 GB GPU",
+      "Apache 2.0"
+    ],
+    "description": "Vision-language model for the vlm service: reads page images directly.",
+    "pros": [
+      "Fits a 12 GB GPU",
+      "Reads layout and text together, from the page image"
+    ],
+    "cons": [
+      "Our test: 56% page type with the page image, below the text-only 4B on OCR text",
+      "Our test: 313 s for 12 pages (~11x the text 4B) and 3 pages failed"
+    ]
+  },
+  "Qwen/Qwen3-VL-8B-Instruct": {
+    "kind": "vlm",
+    "name": "Qwen3-VL 8B Instruct",
+    "facts": [
+      "8B params",
+      "bf16",
+      "~18 GB GPU",
+      "Apache 2.0"
+    ],
+    "description": "Larger Qwen3-VL: the vlm service's default, for bigger GPUs.",
+    "pros": [
+      "Better image understanding than the 4B"
+    ],
+    "cons": [
+      "Does not fit a 12 GB GPU in bf16: for AWS L40S / A100, or use the 4B FP8"
+    ]
+  },
+  "KittenML/kitten-tts-2": {
+    "kind": "tts",
+    "name": "KittenTTS 2",
+    "recommended": true,
+    "facts": [
+      "1.7B params",
+      "GPU",
+      "~8 GB GPU",
+      "Arabic voice"
+    ],
+    "description": "Text to speech for /tts, best quality; streaming on the Try page.",
+    "pros": [
+      "Our test: the Arabic voice sounds good",
+      "Our test: streaming: first audio after 2.3-2.9 s (PyTorch), pieces play while the rest is generated",
+      "Most natural voice of the KittenTTS family"
+    ],
+    "cons": [
+      "Our test: slow on PyTorch: ~6 s for a short sentence, ~7.5 s for 8.7 s of audio",
+      "Our test: short texts sometimes rambled (9.7 s of audio for 43 characters): now capped by text length",
+      "Our test: on the vLLM 0.11 image pip installs kittenml 0.9.3, which quietly ignores the vLLM backend: the tts image is on vLLM 0.31 (speed not measured yet)",
+      "Our test: kittenml only splits text over 380 characters, at . ! ?: our server splits it (Arabic punctuation too)",
+      "Needs ~8 GB of GPU: stop llm first on 12 GB"
+    ]
+  },
+  "KittenML/kitten-tts-2-mini": {
+    "kind": "tts",
+    "name": "KittenTTS 2 mini",
+    "facts": [
+      "CPU",
+      "ONNX"
+    ],
+    "description": "Small KittenTTS 2 that runs on CPU.",
+    "pros": [
+      "No GPU needed",
+      "Fast; speed and language options"
+    ],
+    "cons": [
+      "Less natural than kitten-tts-2",
+      "Our test: not tried yet"
+    ]
+  },
+  "KittenML/kitten-tts-2-nano": {
+    "kind": "tts",
+    "name": "KittenTTS 2 nano",
+    "facts": [
+      "CPU",
+      "ONNX"
+    ],
+    "description": "Smaller CPU KittenTTS 2.",
+    "pros": [
+      "Very small and fast on CPU"
+    ],
+    "cons": [
+      "Lower quality than mini",
+      "Our test: not tried yet"
+    ]
+  },
+  "KittenML/kitten-tts-2-pico": {
+    "kind": "tts",
+    "name": "KittenTTS 2 pico",
+    "facts": [
+      "CPU",
+      "ONNX"
+    ],
+    "description": "Smallest KittenTTS 2.",
+    "pros": [
+      "Tiny: runs almost anywhere"
+    ],
+    "cons": [
+      "Lowest quality of the family",
+      "Our test: not tried yet"
+    ]
+  },
+  "ResembleAI/chatterbox-turbo": {
+    "kind": "tts",
+    "name": "Chatterbox Turbo (Resemble AI)",
+    "use": false,
+    "facts": [
+      "~350M params",
+      "GPU",
+      "English",
+      "voice cloning",
+      "MIT"
+    ],
+    "description": "Fast open-source text to speech from Resemble AI: clones a voice from a few seconds of reference audio.",
+    "pros": [
+      "Voice cloning from a short clip",
+      "Tags such as [laugh] / [cough]",
+      "Fast (distilled decoder), MIT license"
+    ],
+    "cons": [
+      "English only: for Arabic, Chatterbox Multilingual",
+      "Doesn't run on our tts service (KittenTTS only): needs its own server (chatterbox-tts package)",
+      "Not tried yet"
+    ]
+  }
+}

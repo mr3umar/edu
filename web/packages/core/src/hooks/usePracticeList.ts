@@ -20,9 +20,17 @@ export type PracticeListLoad =
   | { status: 'ready'; items: PracticeSession[]; next?: string; loadingMore?: boolean; moreError?: string }
   | { status: 'error'; message: string };
 
+// Older than a month (its last day: finished, else started) goes to the archive (the user, 2026-11-30): the list shows
+// the month's sessions, the archive the older ones; the list is newest first, so the archive's start where it ends.
+export const PRACTICE_ARCHIVE_DAYS = 30;
+const archived = (session: PracticeSession, now: number) => {
+  const at = Date.parse(session.finishedAt ?? session.createdAt ?? '');
+  return !Number.isNaN(at) && now - at > PRACTICE_ARCHIVE_DAYS * 86_400_000;
+};
+
 const listed = (session: PracticeSession) => session.status !== 'failed' && (session.status !== 'abandoned' || isCompleted(session));
 
-export function usePracticeList({ kind, lang }: { kind?: PracticeKind; lang: AppLang }) {
+export function usePracticeList({ kind, lang, archive = false }: { kind?: PracticeKind; lang: AppLang; archive?: boolean }) {
   const userUid = useLearnerUid();
   const revision = useSyncExternalStore(subscribePractices, practicesRevision);
   const [load, setLoad] = useState<PracticeListLoad>({ status: 'loading' });
@@ -69,9 +77,23 @@ export function usePracticeList({ kind, lang }: { kind?: PracticeKind; lang: App
     );
   };
 
-  const items = load.status === 'ready' ? load.items.filter(listed) : [];
+  const now = Date.now();
+  const all = load.status === 'ready' ? load.items.filter(listed) : [];
+  const items = all.filter(session => archived(session, now) === archive);
+  // the list: reached the older ones, nothing more to load here (the archive has them)
+  const reachedOld = !archive && all.some(session => archived(session, now));
+  // the archive: a page with none of the older ones yet, the next loaded on its own
+  const waiting = archive && load.status === 'ready' && !!load.next && !load.moreError && items.length === 0;
+  useEffect(() => {
+    if (waiting) loadMore();
+  });
+  const shown: PracticeListLoad = load.status !== 'ready'
+    ? load
+    : waiting ? { status: 'loading' } : reachedOld ? { ...load, next: undefined } : load;
   return {
-    load,
+    load: shown,
+    // the list: whether there may be older ones (to offer the archive)
+    hasArchive: !archive && load.status === 'ready' && (reachedOld || !!load.next),
     unfinished: items.filter(session => !isCompleted(session)),
     completed: items.filter(isCompleted),
     loadMore,

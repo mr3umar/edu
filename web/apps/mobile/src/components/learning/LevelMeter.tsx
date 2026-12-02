@@ -1,13 +1,11 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../ui/text';
 import type { KnowledgeLevel } from '@edu-ai/core/api/knowledgeItem';
+import { LEVEL_NAMES } from '@edu-ai/core/lib/learningNames';
 import type { AppLang } from '@edu-ai/core/lang';
 
-const LABELS: Record<KnowledgeLevel | 'none', Record<AppLang, string>> = {
-  none: { en: 'Not started', ar: 'لم يبدأ' },
-  low: { en: 'Beginning', ar: 'مبتدئ' },
-  medium: { en: 'Getting there', ar: 'متوسط' },
-  high: { en: 'Mastered', ar: 'متقن' },
-};
+// The names are core's (the same on every platform).
+const LABELS = LEVEL_NAMES;
 const STEPS: Record<KnowledgeLevel, number> = { low: 1, medium: 2, high: 3 };
 
 // The learner's level on an item, as on the web (docs/learning.md, Level

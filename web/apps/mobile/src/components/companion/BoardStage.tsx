@@ -1,69 +1,61 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../ui/text';
 import type { BoardData, BoardLines } from '@edu-ai/core/types/book';
 import { textDirection } from '@edu-ai/core/lib/textDirection';
 import { looksLikeHtml } from '@edu-ai/core/lib/richText';
 import { plainText } from '../../lib/itemLine';
 import { HtmlView } from '../HtmlView';
 import { getAppLang } from '../../lib/appLanguage';
-import { motion } from '../../lib/motion';
+import { useThemeColors } from '../../lib/theme';
 import { BoardView } from './BoardView';
 import { COMPANION_COPY } from './copy';
-import { LucidePlayIcon, RotateBackIcon, RotateForwardIcon } from './icons';
+import { htmlDirection, inAppDirection } from './textDir';
+import { textDirStyle } from '../../lib/textDir';
 
-// How long after a pause the controls come up (a blip between lines doesn't
-// flash them), as the web's.
-const CONTROLS_DELAY_MS = 150;
-
-// The board with its playback over it (the web's "Controls over the board",
-// docs/tutor-panel.md): while it plays, nothing covers the board and a tap
-// on it pauses; paused, over a faint shade, the web's round dark buttons:
-// Play big (60) in the middle, Previous / Next (44, lucide's RotateCcw /
-// RotateCw) at the edges, left and right in either language (a side with
-// nowhere to go left out), and the step's place at the top; Play resumes
-// and they go. Under it, only with
-// captions on (`caption`: the muted voice's line), the line being said.
-// `earlier`: an earlier step's board kept up, at 30%.
+// The board (the web's, docs/tutor-panel.md): while it plays, a tap on it
+// pauses. Under it its Previous / Play / Next when given (`controls`: the
+// live answer's; a saved step's are in the panel's bar, the web's), then,
+// only with captions on (`caption`: the muted voice's line), the line being
+// said.
 export function BoardStage({
   board,
   dir,
   lines,
   height,
-  earlier = false,
   playing,
   onToggle,
-  onPrevious,
-  onNext,
-  position,
+  controls,
   caption,
   options,
   onChoose,
+  onElementClick,
+  sounds,
+  source,
 }: {
   board?: BoardData;
   dir: 'rtl' | 'ltr';
   lines?: BoardLines;
   height: number;
-  earlier?: boolean;
   playing: boolean;
-  // None: nothing playing or paused (the answer over): just the board.
+  // Pauses it, playing (a tap on it).
   onToggle?: () => void;
-  onPrevious?: () => void;
-  onNext?: () => void;
-  position?: string;
+  controls?: ReactNode;
   caption?: string;
   // The answer's options, in the board's place (the web's board slot: a
   // step has one or the other); a tap asks with it.
   options?: string[];
   onChoose?: (option: string) => void;
+  // A button on the board tapped (its id and what it says): asks the
+  // companion about it (the web's).
+  onElementClick?: (id: string, text: string) => void;
+  // Its effects' sounds play (the companion not muted; made in the board page).
+  sounds?: boolean;
+  // Whose board it is (see BoardView).
+  source?: string;
 }) {
+  const captionColor = useThemeColors().text;
   const t = COMPANION_COPY[getAppLang()];
-  const [controls, setControls] = useState(!playing);
-  useEffect(() => {
-    if (playing) return setControls(false);
-    const timer = setTimeout(() => setControls(true), CONTROLS_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [playing]);
 
   return (
     <View className="gap-2">
@@ -92,12 +84,13 @@ export function BoardStage({
                       fontSize={15}
                       lineHeight={22}
                       fontWeight={500}
+                      dir={htmlDirection(option)}
                       fallback={<Text className="font-body-medium text-[15px] leading-[22px] text-[#1a1a1a]">{text}</Text>}
                       loading={<Text className="font-body-medium text-[15px] leading-[22px] text-[#1a1a1a]">{text}</Text>}
                     />
                   ) : (
-                    <Text className="font-body-medium text-[15px] leading-[22px] text-[#1a1a1a]" style={{ writingDirection: textDirection(text) }}>
-                      {text}
+                    <Text className="font-body-medium text-[15px] leading-[22px] text-[#1a1a1a]" style={textDirStyle(textDirection(text))}>
+                      {inAppDirection(text)}
                     </Text>
                   )}
                 </Pressable>
@@ -105,57 +98,49 @@ export function BoardStage({
             })}
           </ScrollView>
         ) : board ? (
-          <View style={{ opacity: earlier ? 0.3 : 1, flex: 1 }}>
-            <BoardView board={board} dir={dir} lines={lines} height={height} unsupportedText={t.boardUnsupported} />
+          <View style={{ flex: 1 }}>
+            {/* Its taps from the board page: a button asks the companion; anywhere
+                else, playing, pauses (a cover over it did, which kept the
+                buttons from being tapped). */}
+            <BoardView
+              board={board}
+              dir={dir}
+              lines={lines}
+              height={height}
+              unsupportedText={t.boardUnsupported}
+              onTap={playing ? onToggle : undefined}
+              onElementClick={onElementClick}
+              sounds={sounds}
+              source={source}
+            />
           </View>
         ) : (
           <View className="flex-1 items-center justify-center">
             <Text className="font-body text-[13px] text-[#5B6072]">{t.noBoard}</Text>
           </View>
         )}
-        {/* Over the board (the web view keeps its own taps): playing, a tap pauses. */}
-        {!options?.length && playing && onToggle && <Pressable accessibilityRole="button" accessibilityLabel={t.pause} onPress={onToggle} style={{ position: 'absolute', inset: 0 }} />}
-        {!options?.length && !playing && controls && onToggle && (
-          <Animated.View entering={FadeIn.duration(motion.quick)} exiting={FadeOut.duration(motion.press)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.08)' }}>
-            {!!position && (
-              <Text className="absolute start-3 top-2.5 font-body-medium text-xs text-[#5B6072]" style={{ fontVariant: ['tabular-nums'] }}>
-                {position}
-              </Text>
-            )}
-            <View className="flex-1 flex-row items-center justify-between px-2.5" style={{ direction: 'ltr' }}>
-              <Edge label={t.previous} onPress={onPrevious}>
-                <RotateBackIcon color="#FFFFFF" />
-              </Edge>
-              <Pressable accessibilityRole="button" accessibilityLabel={t.play} onPress={onToggle} className="size-15 items-center justify-center rounded-full active:scale-94" style={BUTTON}>
-                <LucidePlayIcon color="#FFFFFF" />
-              </Pressable>
-              <Edge label={t.next} onPress={onNext}>
-                <RotateForwardIcon color="#FFFFFF" />
-              </Edge>
-            </View>
-          </Animated.View>
-        )}
+        {/* No board: playing, a tap pauses (on a board, the board page tells its taps). */}
+        {!options?.length && !board && playing && onToggle && <Pressable accessibilityRole="button" accessibilityLabel={t.pause} onPress={onToggle} style={{ position: 'absolute', inset: 0 }} />}
       </View>
-      {!!caption && (
-        <Text className="px-1 font-body text-[14px] leading-6 text-text" style={{ writingDirection: textDirection(caption) }} accessibilityLiveRegion="polite">
+      {controls}
+      {!!caption && (looksLikeHtml(caption) ? (
+        // MathML in the line: drawn as maths (it showed as code).
+        <View className="px-1" accessibilityLiveRegion="polite">
+          <HtmlView
+            content={{ html: caption }}
+            color={captionColor}
+            fontSize={14}
+            lineHeight={24}
+            dir={htmlDirection(caption)}
+            fallback={<Text className="font-body text-[14px] leading-6 text-text">{plainText(caption)}</Text>}
+            loading={<Text className="font-body text-[14px] leading-6 text-text">{plainText(caption)}</Text>}
+          />
+        </View>
+      ) : (
+        <Text className="px-1 font-body text-[14px] leading-6 text-text" style={textDirStyle(textDirection(caption))} accessibilityLiveRegion="polite">
           {caption}
         </Text>
-      )}
+      ))}
     </View>
-  );
-}
-
-// Previous or Next at the board's edge; none where there's nowhere to go.
-// The web's board buttons: a dark round, white icon, a soft shadow (iOS's:
-// Android's elevation drew its outline through the see-through round, a
-// polygon inside the button).
-const BUTTON = { backgroundColor: 'rgba(20,20,24,0.62)', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } };
-
-function Edge({ label, onPress, children }: { label: string; onPress?: () => void; children: React.ReactNode }) {
-  if (!onPress) return <View className="size-11" />;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} className="size-11 items-center justify-center rounded-full active:scale-94" style={BUTTON}>
-      {children}
-    </Pressable>
   );
 }
